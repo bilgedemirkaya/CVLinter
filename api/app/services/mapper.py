@@ -1,0 +1,226 @@
+"""Map Affinda's raw document JSON to our ParseResponse.
+
+Affinda wraps most values in annotations ({raw, parsed, confidence, ...}) and
+field names differ between extractor generations (e.g. `jobTitle` vs
+`workExperienceJobTitle`), so lookups tolerate both shapes. The raw document
+is always returned alongside the mapped fields, so any mapping gap is visible
+and quick to fix.
+"""
+
+import re
+from typing import Any
+
+from app.models import (
+    ContactInfo,
+    Education,
+    ParseResponse,
+    Project,
+    SkillCategory,
+    WorkExperience,
+)
+
+
+def _unwrap(value: Any) -> Any:
+    """Unwrap an Affinda annotation ({raw, parsed, ...}) to its value."""
+    if isinstance(value, dict) and ("parsed" in value or "raw" in value):
+        parsed = value.get("parsed")
+        return parsed if parsed is not None else value.get("raw")
+    return value
+
+
+def _text(value: Any) -> str | None:
+    """Coerce an Affinda value (annotation, dict, or scalar) to display text."""
+    value = _unwrap(value)
+    if isinstance(value, dict):
+        for key in (
+            "raw",
+            "formatted",
+            "name",
+            "text",
+            "value",
+            "education",
+            "url",
+            "formattedNumber",
+            "rawText",
+        ):
+            if isinstance(value.get(key), str) and value[key]:
+                return value[key]
+        # candidateName parsed shape: {firstName, familyName, ...} where each
+        # part may itself be an annotation — recurse to unwrap.
+        parts = (
+            _text(value.get(key)) for key in ("firstName", "middleName", "familyName")
+        )
+        name = " ".join(p for p in parts if p)
+        return name or None
+    if isinstance(value, (str, int, float)):
+        text = str(value).strip()
+        return text or None
+    return None
+
+
+def _first(entry: dict[str, Any], *keys: str) -> Any:
+    for key in keys:
+        if entry.get(key) is not None:
+            return entry[key]
+    return None
+
+
+def _text_list(value: Any) -> list[str]:
+    items = _unwrap(value)
+    if not isinstance(items, list):
+        items = [items] if items is not None else []
+    return [text for item in items if (text := _text(item))]
+
+
+def _date_range(entry: dict[str, Any], *keys: str) -> tuple[str | None, str | None]:
+    """Extract (start, end) from a dateRange annotation or v2-style `dates`."""
+    dr = _unwrap(_first(entry, *keys, "dates"))
+    if not isinstance(dr, dict):
+        return None, None
+
+    if "start" in dr or "end" in dr:
+        start = dr.get("start") if isinstance(dr.get("start"), dict) else {}
+        end = dr.get("end") if isinstance(dr.get("end"), dict) else {}
+        start = _unwrap(start) or {}
+        end = _unwrap(end) or {}
+        end_text = "Present" if end.get("isCurrent") else _text(end.get("date"))
+        return _text(start.get("date")), end_text
+
+    end_text = "Present" if dr.get("isCurrent") else _text(dr.get("endDate"))
+    return _text(dr.get("startDate")), end_text
+
+
+_BULLET_PREFIX = re.compile(r"^[\s•‣◦⁃·\-\*\+>]+")
+
+
+def _bullets(value: Any) -> list[str]:
+    text = _text(value)
+    if not text:
+        return []
+    lines = (_BULLET_PREFIX.sub("", line).strip() for line in text.splitlines())
+    return [line for line in lines if line]
+
+
+def _entries(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    entries = _unwrap(data.get(key))
+    if not isinstance(entries, list):
+        return []
+    return [_unwrap(e) for e in entries if isinstance(_unwrap(e), dict)]
+
+
+_URL_PATTERN = re.compile(r"https?://\S+|(?:github\.com|gitlab\.com)/\S+")
+
+
+def _map_contact(data: dict[str, Any]) -> ContactInfo:
+    return ContactInfo(
+        name=_text(_first(data, "candidateName", "name")),
+        email=next(iter(_text_list(_first(data, "email", "emails"))), None),
+        phone=next(iter(_text_list(_first(data, "phoneNumber", "phoneNumbers"))), None),
+        location=_text(data.get("location")),
+        websites=_text_list(_first(data, "website", "websites", "linkedin")),
+    )
+
+
+def _map_work_experience(data: dict[str, Any]) -> list[WorkExperience]:
+    result = []
+    for entry in _entries(data, "workExperience"):
+        start, end = _date_range(
+            entry, "workExperienceDates", "workExperienceDateRange"
+        )
+        result.append(
+            WorkExperience(
+                employer=_text(
+                    _first(entry, "workExperienceOrganization", "organization")
+                ),
+                title=_text(_first(entry, "workExperienceJobTitle", "jobTitle")),
+                start_date=start,
+                end_date=end,
+                bullets=_bullets(
+                    _first(entry, "workExperienceDescription", "jobDescription")
+                ),
+            )
+        )
+    return result
+
+
+def _map_education(data: dict[str, Any]) -> list[Education]:
+    result = []
+    for entry in _entries(data, "education"):
+        start, end = _date_range(entry, "educationDates", "educationDateRange")
+        # Majors arrive as fragments with stray punctuation from the raw text
+        # (e.g. "Engineering,", "Computer") — clean each before joining.
+        majors = [m.strip(" ,;.") for m in _text_list(entry.get("educationMajor"))]
+        result.append(
+            Education(
+                institution=_text(
+                    _first(entry, "educationOrganization", "organization")
+                ),
+                degree=_text(_first(entry, "educationAccreditation", "accreditation")),
+                field_of_study=", ".join(m for m in majors if m) or None,
+                start_date=start,
+                end_date=end,
+            )
+        )
+    return result
+
+
+def _map_projects(data: dict[str, Any]) -> list[Project]:
+    result = []
+    for entry in _entries(data, "project"):
+        start, end = _date_range(entry, "projectDates", "projectDateRange")
+        description = _text(_first(entry, "projectDescription", "description"))
+        bullets = _bullets(description)
+        url_match = _URL_PATTERN.search(description or "")
+        # A single bullet reads as a one-liner (use the cleaned line, without
+        # the "• " prefix); multiple bullets render as a list.
+        result.append(
+            Project(
+                name=_text(_first(entry, "projectTitle", "title", "name")),
+                description=bullets[0] if len(bullets) == 1 else None,
+                bullets=bullets if len(bullets) > 1 else [],
+                url=url_match.group() if url_match else None,
+                start_date=start,
+                end_date=end,
+            )
+        )
+    return result
+
+
+def _map_skills(data: dict[str, Any]) -> tuple[list[SkillCategory], list[str]]:
+    grouped: dict[str | None, list[str]] = {}
+    flat: list[str] = []
+    seen: set[str] = set()  # skills repeat once per CV mention; show each once
+    for item in _unwrap(_first(data, "skill", "skills")) or []:
+        unwrapped = _unwrap(item)
+        name = _text(unwrapped)
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        category = (
+            unwrapped.get("category") if isinstance(unwrapped, dict) else None
+        )
+        grouped.setdefault(category if isinstance(category, str) else None, []).append(
+            name
+        )
+        flat.append(name)
+    categories = [
+        SkillCategory(category=category, skills=skills)
+        for category, skills in grouped.items()
+    ]
+    return categories, flat
+
+
+def map_resume(doc: dict[str, Any]) -> ParseResponse:
+    data = doc.get("data") or {}
+    skill_categories, skills_flat = _map_skills(data)
+
+    return ParseResponse(
+        contact=_map_contact(data),
+        summary=_text(data.get("summary")),
+        work_experience=_map_work_experience(data),
+        education=_map_education(data),
+        projects=_map_projects(data),
+        skill_categories=skill_categories,
+        skills_flat=skills_flat,
+        raw=doc,
+    )

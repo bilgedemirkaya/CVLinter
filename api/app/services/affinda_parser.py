@@ -1,0 +1,138 @@
+"""Affinda parse service.
+
+Wraps the official Affinda client: uploads a CV to our workspace with the
+Resume Parser document type, returns the full document response as a dict.
+Results are cached in memory by file hash — each parse costs a credit, and
+during dev we upload the same files constantly.
+"""
+
+import asyncio
+import hashlib
+import io
+import os
+from typing import Any
+
+from affinda import AffindaAPI, TokenCredential
+from azure.core.exceptions import (
+    HttpResponseError,
+    ServiceRequestError,
+    ServiceResponseError,
+)
+from fastapi import HTTPException
+
+PARSE_TIMEOUT_SECONDS = 180.0
+
+
+class AffindaParser:
+    def __init__(self) -> None:
+        missing = [
+            name
+            for name in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID")
+            if not os.environ.get(name)
+        ]
+        if missing:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Server is missing {', '.join(missing)}. Add them to the "
+                "repo-root .env and restart the API.",
+            )
+        self.workspace = os.environ["AFFINDA_WORKSPACE_ID"]
+        self.document_type = os.environ.get("AFFINDA_DOC_TYPE_ID") or None
+        self.client = AffindaAPI(
+            credential=TokenCredential(token=os.environ["AFFINDA_API_KEY"]),
+            base_url=os.environ.get("AFFINDA_BASE_URL", "https://api.affinda.com"),
+        )
+        self._cache: dict[str, dict[str, Any]] = {}  # in-memory only for today
+
+    async def parse_cv(self, file_bytes: bytes, filename: str) -> dict[str, Any]:
+        """Parse a CV, returning the full Affinda document as a dict."""
+        # Cache by file hash — re-uploading the same CV should NOT re-parse.
+        file_hash = hashlib.sha256(file_bytes).hexdigest()
+        if file_hash in self._cache:
+            return self._cache[file_hash]
+
+        # The official client is sync (requests-based); keep it off the event loop.
+        try:
+            doc = await asyncio.wait_for(
+                asyncio.to_thread(self._create_document, file_bytes, filename),
+                timeout=PARSE_TIMEOUT_SECONDS,
+            )
+        except TimeoutError as exc:
+            raise HTTPException(
+                status_code=504, detail="Affinda took too long to parse the CV."
+            ) from exc
+        except HttpResponseError as exc:
+            status = exc.status_code or 502
+            if status in (401, 403):
+                detail = "Affinda rejected our API key. Check AFFINDA_API_KEY in .env."
+            else:
+                detail = f"Affinda error ({status}): {_error_body(exc)}"
+            raise HTTPException(status_code=502, detail=detail) from exc
+        except (ServiceRequestError, ServiceResponseError) as exc:
+            raise HTTPException(
+                status_code=502, detail=f"Could not reach Affinda: {exc}"
+            ) from exc
+
+        raw = _document_to_dict(doc)
+        error_detail = (raw.get("error") or {}).get("errorDetail")
+        if error_detail or (raw.get("meta") or {}).get("failed"):
+            raise HTTPException(
+                status_code=422,
+                detail="Affinda could not parse this file: "
+                f"{error_detail or 'unknown error'}",
+            )
+
+        self._cache[file_hash] = raw
+        return raw
+
+    def _create_document(self, file_bytes: bytes, filename: str) -> Any:
+        buffer = io.BytesIO(file_bytes)
+        # Without a name, the multipart layer sends the file as a plain text
+        # field and Affinda rejects it with "Unable to decode the b64-encoded
+        # file".
+        buffer.name = filename
+        return self.client.create_document(
+            file=buffer,
+            file_name=filename,
+            workspace=self.workspace,
+            document_type=self.document_type,
+            wait=True,
+            # NOT compact: the full response carries per-field confidence
+            # metadata, which is how we detect mis-parses for the preview.
+            compact=False,
+        )
+
+
+def _error_body(exc: HttpResponseError) -> str:
+    """Pull Affinda's error detail out of the response, falling back safely."""
+    try:
+        body = exc.response.json()
+        errors = body.get("errors")
+        if isinstance(errors, list) and errors:
+            return "; ".join(
+                f"{e.get('attr') or 'request'}: {e.get('detail')}" for e in errors
+            )
+    except Exception:
+        pass
+    return exc.message
+
+
+def _document_to_dict(doc: Any) -> dict[str, Any]:
+    """Serialize the client's Document model to wire-format (camelCase) JSON."""
+    if isinstance(doc, dict):
+        return doc
+    serialize = getattr(doc, "serialize", None)
+    if callable(serialize):
+        return serialize(keep_readonly=True)
+    return doc.as_dict()
+
+
+_parser: AffindaParser | None = None
+
+
+def get_parser() -> AffindaParser:
+    """Lazy singleton so a missing .env fails per-request, not at import."""
+    global _parser
+    if _parser is None:
+        _parser = AffindaParser()
+    return _parser
