@@ -49,6 +49,11 @@ export interface SkillCategory {
   skills: string[];
 }
 
+export interface OriginalSection {
+  title: string;
+  blocks: string[];
+}
+
 export interface ParseSignal {
   field_path: string;
   severity: "error" | "warning" | "info";
@@ -65,6 +70,7 @@ export interface ParseResponse {
   projects: Project[];
   skill_categories: SkillCategory[];
   skills_flat: string[];
+  original_sections: OriginalSection[];
   parse_signals: ParseSignal[];
   raw: Record<string, unknown>;
 }

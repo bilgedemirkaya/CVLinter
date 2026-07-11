@@ -41,6 +41,13 @@ class SkillCategory(BaseModel):
     skills: list[str] = []
 
 
+class OriginalSection(BaseModel):
+    """A section of the CV as the parser originally extracted it (raw text)."""
+
+    title: str  # "Summary", "Experience", ...
+    blocks: list[str] = []  # one block per entry, in CV order
+
+
 class ParseSignal(BaseModel):
     """A detected likely mis-parse, for red highlighting in the preview."""
 
@@ -59,5 +66,6 @@ class ParseResponse(BaseModel):
     projects: list[Project] = []
     skill_categories: list[SkillCategory] = []
     skills_flat: list[str] = []  # all skills flattened, for keyword matching
+    original_sections: list[OriginalSection] = []  # left column of the preview
     parse_signals: list[ParseSignal] = []  # populated by parse-signal detection
     raw: dict[str, Any] = {}

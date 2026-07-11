@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ApiError, parseCV, type ParseResponse } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
+import { ParserPreview } from "@/components/ParserPreview";
 
 type State =
   | { status: "idle" }
@@ -27,20 +28,36 @@ export default function Home() {
     }
   }
 
+  const done = state.status === "done";
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col px-6 py-16">
-      <header className="mb-10">
-        <h1 className="text-2xl font-semibold tracking-tight">Cvlinter</h1>
-        <p className="mt-2 text-neutral-400">
-          See exactly what an ATS extracts from your CV.
-        </p>
+    <main
+      className={`mx-auto flex min-h-screen flex-col px-6 py-16 transition-all ${done ? "max-w-6xl" : "max-w-2xl"}`}
+    >
+      <header className="mb-10 flex items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Cvlinter</h1>
+          <p className="mt-2 text-neutral-400">
+            See exactly what an ATS extracts from your CV.
+          </p>
+        </div>
+        {done && (
+          <button
+            onClick={() => setState({ status: "idle" })}
+            className="shrink-0 rounded border border-neutral-700 px-3 py-1 font-mono text-xs text-neutral-400 transition-colors hover:border-neutral-500 hover:text-neutral-200"
+          >
+            parse another CV
+          </button>
+        )}
       </header>
 
-      <UploadZone
-        onFile={handleFile}
-        onReject={(message) => setState({ status: "error", message })}
-        disabled={state.status === "parsing"}
-      />
+      {!done && (
+        <UploadZone
+          onFile={handleFile}
+          onReject={(message) => setState({ status: "error", message })}
+          disabled={state.status === "parsing"}
+        />
+      )}
 
       {state.status === "parsing" && (
         <div className="mt-6 flex items-center gap-3 text-sm text-neutral-400">
@@ -59,38 +76,12 @@ export default function Home() {
       )}
 
       {state.status === "done" && (
-        <section className="mt-6 rounded-md border border-neutral-800 px-4 py-3 text-sm">
-          <p className="text-neutral-300">
+        <>
+          <p className="mb-4 text-sm text-neutral-500">
             Parsed <span className="font-mono">{state.filename}</span>
           </p>
-          {/* Placeholder until the parser preview (next step) lands. */}
-          <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1 font-mono text-xs text-neutral-500 sm:grid-cols-4">
-            <div>
-              <dt className="inline">name: </dt>
-              <dd className="inline text-neutral-300">
-                {state.result.contact.name ?? "—"}
-              </dd>
-            </div>
-            <div>
-              <dt className="inline">jobs: </dt>
-              <dd className="inline text-neutral-300">
-                {state.result.work_experience.length}
-              </dd>
-            </div>
-            <div>
-              <dt className="inline">education: </dt>
-              <dd className="inline text-neutral-300">
-                {state.result.education.length}
-              </dd>
-            </div>
-            <div>
-              <dt className="inline">skills: </dt>
-              <dd className="inline text-neutral-300">
-                {state.result.skills_flat.length}
-              </dd>
-            </div>
-          </dl>
-        </section>
+          <ParserPreview result={state.result} />
+        </>
       )}
     </main>
   );

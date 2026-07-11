@@ -1,0 +1,350 @@
+"""Mis-parse detection: inspect the raw Affinda output and flag fields that
+were likely read wrong.
+
+Confidence metadata comes first (Affinda tells us when it's unsure), then
+heuristics for the failure modes that confidence misses — swapped fields,
+missing essentials, and skill normalizations that landed in the wrong domain
+(e.g. "GCP" read as "Good Clinical Practices").
+
+Messages are user-facing: plain, precise, non-alarming.
+"""
+
+import re
+from typing import Any
+
+from app.models import ParseResponse, ParseSignal
+
+LOW_CONFIDENCE = 0.75
+
+# Fields worth a low-confidence flag. Inferred enums (workExperienceType,
+# educationLevel) are Affinda's own guesses, not CV content — skip those.
+_CONFIDENCE_CHECKED_FIELDS = {
+    "workExperienceJobTitle": "title",
+    "workExperienceOrganization": "employer",
+    "workExperienceDates": "dates",
+    "educationOrganization": "institution",
+    "educationAccreditation": "degree",
+    "educationMajor": "field_of_study",
+    "educationDates": "dates",
+    "projectTitle": "name",
+}
+
+_TITLE_WORDS = re.compile(
+    r"\b(engineer|developer|manager|architect|analyst|designer|scientist|"
+    r"consultant|director|lead|intern|administrator)\b",
+    re.IGNORECASE,
+)
+_COMPANY_SUFFIX = re.compile(r"\b(inc|ltd|llc|gmbh|corp)\.?$|\.(com|io|ai|dev)\b", re.IGNORECASE)
+
+# Skill categories that don't belong on a software CV. A tech term normalized
+# into one of these (GCP -> "Good Clinical Practices", Health Care) is a
+# strong mis-read signal.
+_SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration"}
+
+
+def _signal(
+    field_path: str, severity: str, detected: Any, message: str, why: str
+) -> ParseSignal:
+    return ParseSignal(
+        field_path=field_path,
+        severity=severity,  # type: ignore[arg-type]
+        detected_value=str(detected) if detected is not None else "(empty)",
+        message=message,
+        why_it_matters=why,
+    )
+
+
+def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
+    signals = []
+    contact = parsed.contact
+    if not contact.name:
+        signals.append(
+            _signal(
+                "contact.name",
+                "error",
+                None,
+                "No name was extracted.",
+                "The ATS files your application under your name; without one, "
+                "your CV may not be linked to you at all.",
+            )
+        )
+    if not contact.email:
+        signals.append(
+            _signal(
+                "contact.email",
+                "error",
+                None,
+                "No email address was extracted.",
+                "Without an email the ATS has no way to contact you — many "
+                "systems silently drop such applications.",
+            )
+        )
+    if not contact.phone:
+        signals.append(
+            _signal(
+                "contact.phone",
+                "warning",
+                None,
+                "No phone number was extracted.",
+                "Recruiters expect one; some ATS filters treat a missing phone "
+                "as an incomplete profile.",
+            )
+        )
+    if not contact.location:
+        signals.append(
+            _signal(
+                "contact.location",
+                "info",
+                None,
+                "No location was extracted.",
+                "Recruiter searches often filter by location; without one you "
+                "may not appear in local-role searches.",
+            )
+        )
+    return signals
+
+
+def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
+    signals = []
+    for i, job in enumerate(parsed.work_experience):
+        path = f"work_experience[{i}]"
+        label = job.employer or job.title or f"entry {i + 1}"
+
+        if job.employer and _TITLE_WORDS.search(job.employer):
+            signals.append(
+                _signal(
+                    f"{path}.employer",
+                    "error",
+                    job.employer,
+                    f'"{job.employer}" was extracted as an employer, but it '
+                    "reads like a job title. Likely cause: your title and "
+                    "company sit on the same line.",
+                    "If the ATS files your title as a company, your role won't "
+                    "surface in recruiter searches for that title.",
+                )
+            )
+        if job.title and _COMPANY_SUFFIX.search(job.title):
+            signals.append(
+                _signal(
+                    f"{path}.title",
+                    "error",
+                    job.title,
+                    f'"{job.title}" was extracted as your job title, but it '
+                    "looks like a company name.",
+                    "Recruiters search by title; a company name in that field "
+                    "means the role won't match.",
+                )
+            )
+        if not job.start_date and not job.end_date:
+            signals.append(
+                _signal(
+                    f"{path}.dates",
+                    "warning",
+                    None,
+                    f"No dates were extracted for {label}.",
+                    "ATS ranking usually weights recency; undated roles are "
+                    "often ignored in experience calculations.",
+                )
+            )
+        if not job.bullets:
+            signals.append(
+                _signal(
+                    f"{path}.bullets",
+                    "warning",
+                    None,
+                    f"No bullet points were extracted for {label}.",
+                    "Everything you did in this role is invisible to keyword "
+                    "matching.",
+                )
+            )
+        elif any(len(b) < 20 for b in job.bullets):
+            short = next(b for b in job.bullets if len(b) < 20)
+            signals.append(
+                _signal(
+                    f"{path}.bullets",
+                    "info",
+                    short,
+                    f'A bullet under {label} came out very short ("{short}") — '
+                    "it may have been split mid-line.",
+                    "Fragmented bullets lose the keywords they were meant to "
+                    "carry.",
+                )
+            )
+    return signals
+
+
+def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
+    signals = []
+    for i, edu in enumerate(parsed.education):
+        path = f"education[{i}]"
+        label = edu.institution or f"entry {i + 1}"
+        if not edu.start_date and not edu.end_date:
+            signals.append(
+                _signal(
+                    f"{path}.dates",
+                    "warning",
+                    None,
+                    f"No dates were extracted for {label}.",
+                    "Some ATS treat undated education as incomplete and rank "
+                    "it lower.",
+                )
+            )
+        if not edu.degree and not edu.field_of_study:
+            signals.append(
+                _signal(
+                    f"{path}.degree",
+                    "warning",
+                    None,
+                    f"No degree or field of study was extracted for {label}.",
+                    'Degree filters (e.g. "BS/MS in CS") will pass over this '
+                    "entry.",
+                )
+            )
+    return signals
+
+
+def _iter_entry_annotations(data: dict[str, Any]) -> list[tuple[str, str, dict]]:
+    """Yield (field_path, our_field_name, annotation) for entry sub-fields."""
+    out = []
+    for key, path_prefix in (
+        ("workExperience", "work_experience"),
+        ("education", "education"),
+        ("project", "projects"),
+    ):
+        entries = data.get(key)
+        if not isinstance(entries, list):
+            continue
+        for i, entry in enumerate(entries):
+            parsed = entry.get("parsed") if isinstance(entry, dict) else None
+            if not isinstance(parsed, dict):
+                continue
+            for affinda_field, our_field in _CONFIDENCE_CHECKED_FIELDS.items():
+                annotations = parsed.get(affinda_field)
+                if isinstance(annotations, dict):
+                    annotations = [annotations]
+                if not isinstance(annotations, list):
+                    continue
+                for ann in annotations:
+                    if isinstance(ann, dict):
+                        out.append((f"{path_prefix}[{i}].{our_field}", our_field, ann))
+    return out
+
+
+def _confidence_signals(data: dict[str, Any]) -> list[ParseSignal]:
+    signals = []
+    for field_path, _field, ann in _iter_entry_annotations(data):
+        confidence = ann.get("confidence")
+        raw = ann.get("raw")
+        if isinstance(confidence, (int, float)) and confidence < LOW_CONFIDENCE:
+            signals.append(
+                _signal(
+                    field_path,
+                    "warning",
+                    raw,
+                    f'The parser read "{raw}" here but was only '
+                    f"{int(confidence * 100)}% confident.",
+                    "Low-confidence fields are the ones ATSs most often get "
+                    "wrong — check this against what your CV actually says.",
+                )
+            )
+    return signals
+
+
+def _tokens(text: str) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9+#]+", text.lower()) if t}
+
+
+def _token_match(x: str, y: str) -> bool:
+    if x == y:
+        return True
+    # "c++"/"c#" ~ "c"
+    if x.strip("+#") == y.strip("+#"):
+        return True
+    # "rest"/"restful", "api"/"apis", "architecting"/"architecture"
+    if min(len(x), len(y)) >= 3 and (x.startswith(y) or y.startswith(x)):
+        return True
+    return len(x) >= 6 and len(y) >= 6 and x[:6] == y[:6]
+
+
+def _is_acronym_of(raw: str, name: str) -> bool:
+    """"AWS" ~ "Amazon Web Services", "AI" ~ "Artificial Intelligence"."""
+    letters = re.sub(r"[^a-z]", "", raw.lower())
+    words = re.findall(r"[a-z]+", name.lower())
+    return len(letters) > 1 and letters == "".join(w[0] for w in words)
+
+
+def _tokens_overlap(a: set[str], b: set[str]) -> bool:
+    return any(_token_match(x, y) for x in a for y in b)
+
+
+def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
+    signals = []
+    seen: set[str] = set()
+    skills = data.get("skill")
+    if not isinstance(skills, list):
+        return []
+    for i, ann in enumerate(skills):
+        if not isinstance(ann, dict):
+            continue
+        raw = ann.get("raw")
+        parsed = ann.get("parsed")
+        if not isinstance(raw, str) or not isinstance(parsed, dict):
+            continue
+        name = parsed.get("name")
+        if not isinstance(name, str) or name.lower() in seen:
+            continue
+
+        category = parsed.get("category")
+        source_section = (parsed.get("source") or {}).get("section")
+        # Skills without a source come from the CV's dedicated skills section
+        # — the ones the candidate explicitly listed.
+        explicitly_listed = source_section is None
+
+        cross_domain = category in _SUSPECT_SKILL_CATEGORIES
+        renamed = not _tokens_overlap(_tokens(raw), _tokens(name))
+        # A clean acronym expansion (AWS -> Amazon Web Services) is a correct
+        # read — unless it landed in the wrong domain (GCP -> Good Clinical
+        # Practices), which the cross_domain check still catches.
+        if renamed and _is_acronym_of(raw, name) and not cross_domain:
+            continue
+
+        if cross_domain or renamed:
+            seen.add(name.lower())
+            # Loud when the candidate explicitly listed the skill, or when a
+            # replaced term landed in the wrong domain; oddities inferred from
+            # prose stay quiet.
+            severity = (
+                "warning"
+                if explicitly_listed or (cross_domain and renamed)
+                else "info"
+            )
+            why = (
+                "Keyword matching runs on the normalized skill, not your "
+                "words — recruiters searching for what you actually wrote "
+                "won't find this."
+            )
+            if cross_domain:
+                article = "an" if category[0].lower() in "aeiou" else "a"
+                message = (
+                    f'"{raw.strip()}" was read as "{name}" — {article} '
+                    f"{category} skill, which doesn't belong on a software CV."
+                )
+            else:
+                message = f'"{raw.strip()}" was read as "{name}".'
+            signals.append(_signal(f"skills[{i}]", severity, name, message, why))
+    return signals
+
+
+_SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
+
+
+def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[ParseSignal]:
+    data = doc.get("data") or {}
+    signals = (
+        _contact_signals(parsed)
+        + _work_signals(parsed)
+        + _education_signals(parsed)
+        + _confidence_signals(data)
+        + _skill_signals(data)
+    )
+    return sorted(signals, key=lambda s: _SEVERITY_ORDER[s.severity])

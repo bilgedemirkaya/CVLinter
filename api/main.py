@@ -10,6 +10,7 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 from app.models import ParseResponse  # noqa: E402
 from app.services.affinda_parser import get_parser
 from app.services.mapper import map_resume
+from app.services.parse_signals import detect_signals
 
 app = FastAPI(title="Cvlinter API")
 
@@ -49,4 +50,6 @@ async def parse_cv(file: UploadFile) -> ParseResponse:
         )
 
     raw = await get_parser().parse_cv(content, file.filename or f"cv{extension}")
-    return map_resume(raw)
+    response = map_resume(raw)
+    response.parse_signals = detect_signals(raw, response)
+    return response

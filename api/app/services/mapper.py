@@ -13,6 +13,7 @@ from typing import Any
 from app.models import (
     ContactInfo,
     Education,
+    OriginalSection,
     ParseResponse,
     Project,
     SkillCategory,
@@ -210,6 +211,68 @@ def _map_skills(data: dict[str, Any]) -> tuple[list[SkillCategory], list[str]]:
     return categories, flat
 
 
+def _raw_of(value: Any) -> str | None:
+    """The original text of an annotation, before any parsing."""
+    if isinstance(value, dict) and isinstance(value.get("raw"), str):
+        return value["raw"].strip() or None
+    return None
+
+
+def _raw_blocks(data: dict[str, Any], key: str) -> list[str]:
+    entries = data.get(key)
+    if not isinstance(entries, list):
+        return []
+    return [raw for e in entries if (raw := _raw_of(e))]
+
+
+_SKILLS_HEADING = re.compile(
+    r"\b(TECHNICAL SKILLS|SKILLS & TOOLS|CORE SKILLS|SKILLS)\b(?!.*\b\1\b)"
+)
+
+
+def build_original_sections(doc: dict[str, Any]) -> list[OriginalSection]:
+    """Reconstruct the CV as extracted, one block per entry, from annotation
+    raw texts (plus a rawText heuristic for the skills section, which has no
+    single annotation)."""
+    data = doc.get("data") or {}
+    sections: list[OriginalSection] = []
+
+    contact_bits = [
+        _raw_of(data.get("candidateName")),
+        *(_raw_of(e) for e in data.get("email") or []),
+        *(_raw_of(p) for p in data.get("phoneNumber") or []),
+        *(_raw_of(w) for w in data.get("website") or []),
+        _raw_of(data.get("location")),
+    ]
+    if any(contact_bits):
+        sections.append(
+            OriginalSection(title="Contact", blocks=[b for b in contact_bits if b])
+        )
+
+    if summary := _raw_of(data.get("summary")):
+        sections.append(OriginalSection(title="Summary", blocks=[summary]))
+
+    for title, key in (
+        ("Experience", "workExperience"),
+        ("Education", "education"),
+        ("Projects", "project"),
+    ):
+        if blocks := _raw_blocks(data, key):
+            sections.append(OriginalSection(title=title, blocks=blocks))
+
+    raw_text = data.get("rawText")
+    if isinstance(raw_text, str):
+        match = _SKILLS_HEADING.search(raw_text)
+        if match:
+            skills_text = raw_text[match.end() :].strip()
+            if skills_text:
+                sections.append(
+                    OriginalSection(title="Skills", blocks=[skills_text])
+                )
+
+    return sections
+
+
 def map_resume(doc: dict[str, Any]) -> ParseResponse:
     data = doc.get("data") or {}
     skill_categories, skills_flat = _map_skills(data)
@@ -222,5 +285,6 @@ def map_resume(doc: dict[str, Any]) -> ParseResponse:
         projects=_map_projects(data),
         skill_categories=skill_categories,
         skills_flat=skills_flat,
+        original_sections=build_original_sections(doc),
         raw=doc,
     )
