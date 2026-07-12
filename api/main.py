@@ -17,10 +17,18 @@ from app.services.parse_signals import detect_signals  # noqa: E402
 
 app = FastAPI(title="Cvlinter API")
 
+# Comma-separated. Origins must match the browser's Origin header exactly,
+# so strip whitespace and trailing slashes that would silently break CORS.
+_default_origins = (
+    "http://localhost:3000,https://cvlinter.com,https://cv-linter.vercel.app"
+)
 app.add_middleware(
     CORSMiddleware,
-    # Comma-separated; in production set ALLOWED_ORIGINS to the Vercel domain.
-    allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000").split(","),
+    allow_origins=[
+        origin.strip().rstrip("/")
+        for origin in os.environ.get("ALLOWED_ORIGINS", _default_origins).split(",")
+        if origin.strip()
+    ],
     allow_methods=["*"],
     allow_headers=["*"],
 )

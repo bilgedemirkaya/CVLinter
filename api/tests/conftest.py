@@ -30,15 +30,23 @@ def client() -> TestClient:
     return TestClient(app)
 
 
+def _load_fixture(name: str) -> dict:
+    """Corpus fixtures hold real people's data and may be deleted before a
+    push — tests that rely on one skip rather than fail when it's absent."""
+    path = FIXTURES / name
+    if not path.exists():
+        pytest.skip(f"corpus fixture {name} not present on this machine")
+    with open(path) as f:
+        return json.load(f)
+
+
 @pytest.fixture(scope="session")
 def sample_doc() -> dict:
     """A real (saved) Affinda parse of a real CV."""
-    with open(FIXTURES / "sample_parse.json") as f:
-        return json.load(f)
+    return _load_fixture("sample_parse.json")
 
 
 @pytest.fixture(scope="session")
 def baris_doc() -> dict:
     """Corpus CV #2: no dedicated skills section, all skills prose-derived."""
-    with open(FIXTURES / "baris_parse.json") as f:
-        return json.load(f)
+    return _load_fixture("baris_parse.json")
