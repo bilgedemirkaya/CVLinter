@@ -4,8 +4,11 @@ import { useMemo, useState } from "react";
 import type { ParseResponse, ParseSignal } from "@/lib/api";
 
 /* The side-by-side parser preview: original CV text on the left, structured
-   extraction on the right, likely mis-parses highlighted in red. Red is
-   reserved for exactly this — everything else stays restrained. */
+   extraction on the right, mis-parses highlighted. Three levels:
+   error (warm red)  — the parser got it factually wrong
+   warning (amber)   — worth double-checking
+   info (teal)       — a quiet note
+   Per STYLING_GUIDE.md, error is the one place bold color is warranted. */
 
 interface ParserPreviewProps {
   result: ParseResponse;
@@ -13,18 +16,39 @@ interface ParserPreviewProps {
 
 type SignalMap = Map<string, ParseSignal[]>;
 
+const DOT: Record<ParseSignal["severity"], string> = {
+  error: "bg-error",
+  warning: "bg-warn",
+  info: "bg-info",
+};
+
 let revealCounter = 0;
 function revealStyle(index: number) {
   return { animationDelay: `${Math.min(index * 0.08, 1.5)}s` };
 }
 
 function SignalNote({ signal }: { signal: ParseSignal }) {
-  const tone =
-    signal.severity === "info" ? "text-neutral-500" : "text-red-400/90";
   return (
-    <div className={`mt-1 text-xs leading-relaxed ${tone}`}>
-      <p>{signal.message}</p>
-      <p className="mt-0.5 opacity-75">{signal.why_it_matters}</p>
+    <div className="mt-1.5 flex gap-2">
+      <span
+        className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${DOT[signal.severity]}`}
+      />
+      <div className="text-sm leading-snug">
+        <p
+          className={
+            signal.severity === "error"
+              ? "text-error"
+              : signal.severity === "warning"
+                ? "text-warn"
+                : "text-ink-soft"
+          }
+        >
+          {signal.message}
+        </p>
+        <p className="mt-0.5 text-xs leading-relaxed text-ink-faint">
+          {signal.why_it_matters}
+        </p>
+      </div>
     </div>
   );
 }
@@ -40,25 +64,39 @@ function Field({
   signals?: ParseSignal[];
   index: number;
 }) {
-  const flagged = signals?.some((s) => s.severity !== "info");
+  const worst = signals?.reduce(
+    (acc, s) =>
+      s.severity === "error" || acc === "error"
+        ? "error"
+        : s.severity === "warning" || acc === "warning"
+          ? "warning"
+          : acc,
+    "info" as ParseSignal["severity"],
+  );
+  const valueClass =
+    signals && worst === "error"
+      ? "rounded-sm bg-error/8 px-1 text-error"
+      : signals && worst === "warning"
+        ? "rounded-sm bg-warn/8 px-1 text-warn"
+        : value
+          ? "text-ink"
+          : "text-ink-faint";
   return (
     <div className="reveal" style={revealStyle(index)}>
       <div className="flex gap-2 font-mono text-sm">
-        <span className="shrink-0 text-neutral-500">{label}:</span>
-        <span
-          className={
-            flagged
-              ? "rounded-sm bg-red-950/50 px-1 text-red-300"
-              : value
-                ? "text-neutral-200"
-                : "text-neutral-600"
-          }
-        >
-          {value ?? "—"}
-        </span>
+        <span className="shrink-0 text-ink-faint">{label}:</span>
+        <span className={`tabular-nums ${valueClass}`}>{value ?? "—"}</span>
       </div>
       {signals?.map((s, i) => <SignalNote key={i} signal={s} />)}
     </div>
+  );
+}
+
+function Eyebrow({ children }: { children: React.ReactNode }) {
+  return (
+    <h3 className="mb-4 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
+      {children}
+    </h3>
   );
 }
 
@@ -73,19 +111,80 @@ function Card({
 }) {
   return (
     <section
-      className="reveal rounded-md border border-neutral-800 p-4"
+      className="reveal rounded-lg border border-line bg-surface p-6"
       style={revealStyle(index)}
     >
-      <h3 className="mb-3 font-mono text-xs uppercase tracking-widest text-neutral-500">
-        {title}
-      </h3>
+      <Eyebrow>{title}</Eyebrow>
       <div className="space-y-2">{children}</div>
     </section>
   );
 }
 
+function SummaryLine({ signals }: { signals: ParseSignal[] }) {
+  const errors = signals.filter((s) => s.severity === "error").length;
+  const warnings = signals.filter((s) => s.severity === "warning").length;
+  const infos = signals.filter((s) => s.severity === "info").length;
+
+  if (errors + warnings === 0) {
+    return (
+      <p className="flex items-start gap-2 font-mono text-sm text-ink-faint">
+        <span className="mt-[6px] h-2 w-2 shrink-0 rounded-full bg-good" />
+        Cleanly parsed. Your formatting is doing its job.
+      </p>
+    );
+  }
+
+  const lead =
+    errors > 0
+      ? `The ATS got most of your CV — but ${errors} ${errors === 1 ? "field" : "fields"} came out wrong${warnings > 0 ? `, and ${warnings} more ${warnings === 1 ? "is" : "are"} worth a look` : ""}.`
+      : `Nothing came out plainly wrong, but ${warnings} ${warnings === 1 ? "field is" : "fields are"} worth double-checking.`;
+
+  const items: { count: number; label: string; dot: string }[] = [
+    { count: errors, label: "parsed wrong", dot: "bg-error" },
+    { count: warnings, label: "double-check", dot: "bg-warn" },
+    { count: infos, label: infos === 1 ? "quiet note" : "quiet notes", dot: "bg-info" },
+  ];
+
+  return (
+    <div>
+      <p className="text-ink">{lead}</p>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+        {items
+          .filter((item) => item.count > 0)
+          .map((item) => (
+            <span
+              key={item.label}
+              className="flex items-center gap-2 font-mono text-xs tracking-[0.02em] text-ink-soft"
+            >
+              <span className={`h-2 w-2 rounded-full ${item.dot}`} />
+              <span className="tabular-nums">{item.count}</span> {item.label}
+            </span>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 export function ParserPreview({ result }: ParserPreviewProps) {
   const [showRaw, setShowRaw] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  async function copyRaw() {
+    const json = JSON.stringify(result.raw, null, 2);
+    try {
+      await navigator.clipboard.writeText(json);
+    } catch {
+      // Clipboard API needs focus + permission; fall back to a hidden textarea.
+      const textarea = document.createElement("textarea");
+      textarea.value = json;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      textarea.remove();
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
 
   const signalsByPath: SignalMap = useMemo(() => {
     const map: SignalMap = new Map();
@@ -101,66 +200,57 @@ export function ParserPreview({ result }: ParserPreviewProps) {
   const skillSignals = result.parse_signals.filter((s) =>
     s.field_path.startsWith("skills["),
   );
-  const flaggedSkillNames = new Set(
+  const misreadSkillNames = new Set(
     skillSignals
-      .filter((s) => s.severity !== "info")
+      .filter((s) => s.severity === "error")
       .map((s) => s.detected_value),
   );
-  const errors = result.parse_signals.filter((s) => s.severity === "error");
-  const warnings = result.parse_signals.filter((s) => s.severity === "warning");
 
   revealCounter = 0;
   const next = () => revealCounter++;
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <p className="text-sm text-neutral-400">
-          {errors.length + warnings.length > 0 ? (
-            <>
-              <span className="text-red-400">
-                {errors.length + warnings.length} likely{" "}
-                {errors.length + warnings.length === 1
-                  ? "mis-parse"
-                  : "mis-parses"}
-              </span>{" "}
-              found — highlighted below.
-            </>
-          ) : (
-            "No obvious mis-parses found."
-          )}
-        </p>
+      <div className="mb-8 flex items-start justify-between gap-6">
+        <SummaryLine signals={result.parse_signals} />
         <button
           onClick={() => setShowRaw((v) => !v)}
-          className="shrink-0 rounded border border-neutral-700 px-3 py-1 font-mono text-xs text-neutral-400 transition-colors hover:border-neutral-500 hover:text-neutral-200"
+          data-kbd="raw"
+          className="shrink-0 rounded-md border border-line-strong px-3 py-1.5 font-mono text-sm font-medium text-ink-soft transition-colors duration-120 ease-out hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
         >
-          {showRaw ? "hide raw" : "show raw"}
+          {showRaw ? "hide raw response" : "show raw response"}
         </button>
       </div>
 
       {showRaw && (
-        <pre className="mb-6 max-h-96 overflow-auto rounded-md border border-neutral-800 bg-neutral-950 p-4 font-mono text-xs leading-relaxed text-neutral-400">
-          {JSON.stringify(result.raw, null, 2)}
-        </pre>
+        <div className="relative mb-8">
+          <button
+            onClick={copyRaw}
+            className="absolute right-3 top-3 rounded-md border border-line-strong bg-surface px-3 py-1 font-mono text-xs font-medium text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {copied ? "copied" : "copy json"}
+          </button>
+          <pre className="max-h-96 overflow-auto rounded-md border border-line bg-elevated p-4 font-mono text-sm leading-relaxed text-ink-soft">
+            {JSON.stringify(result.raw, null, 2)}
+          </pre>
+        </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid items-start gap-8 lg:grid-cols-2">
         {/* Left: the CV as the parser read it */}
         <div>
-          <h2 className="mb-3 font-mono text-xs uppercase tracking-widest text-neutral-600">
-            Your CV, as extracted
-          </h2>
-          <div className="space-y-5 rounded-md border border-neutral-800/60 p-4">
+          <Eyebrow>Your CV, as extracted</Eyebrow>
+          <div className="space-y-6 rounded-lg border border-line bg-surface p-6">
             {result.original_sections.map((section) => (
               <section key={section.title}>
-                <h3 className="mb-2 font-mono text-xs uppercase tracking-widest text-neutral-600">
+                <h4 className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
                   {section.title}
-                </h3>
+                </h4>
                 <div className="space-y-3">
                   {section.blocks.map((block, i) => (
                     <p
                       key={i}
-                      className="whitespace-pre-wrap text-sm leading-relaxed text-neutral-400"
+                      className="whitespace-pre-wrap text-sm leading-relaxed text-ink-soft"
                     >
                       {block}
                     </p>
@@ -173,9 +263,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
 
         {/* Right: what the ATS structured out of it */}
         <div>
-          <h2 className="mb-3 font-mono text-xs uppercase tracking-widest text-neutral-600">
-            What the ATS sees
-          </h2>
+          <Eyebrow>What the ATS sees</Eyebrow>
           <div className="space-y-4">
             <Card title="Contact" index={next()}>
               <Field label="name" value={result.contact.name} signals={at("contact.name")} index={next()} />
@@ -188,7 +276,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
             {result.summary && (
               <Card title="Summary" index={next()}>
                 <p
-                  className="reveal text-sm leading-relaxed text-neutral-300"
+                  className="reveal text-sm leading-relaxed text-ink-soft"
                   style={revealStyle(next())}
                 >
                   {result.summary}
@@ -200,7 +288,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
               {result.work_experience.map((job, i) => (
                 <div
                   key={i}
-                  className={i > 0 ? "border-t border-neutral-800/60 pt-3" : ""}
+                  className={i > 0 ? "border-t border-line pt-4" : ""}
                 >
                   <Field label="employer" value={job.employer} signals={at(`work_experience[${i}].employer`)} index={next()} />
                   <Field label="title" value={job.title} signals={at(`work_experience[${i}].title`)} index={next()} />
@@ -211,10 +299,10 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                     index={next()}
                   />
                   <div className="reveal" style={revealStyle(next())}>
-                    <ul className="mt-1 space-y-1">
+                    <ul className="mt-1.5 space-y-1.5">
                       {job.bullets.map((b, j) => (
-                        <li key={j} className="pl-3 text-sm leading-relaxed text-neutral-400">
-                          <span className="-ml-3 mr-1 text-neutral-600">·</span>
+                        <li key={j} className="pl-3 text-sm leading-relaxed text-ink-soft">
+                          <span className="-ml-3 mr-1 text-ink-faint">·</span>
                           {b}
                         </li>
                       ))}
@@ -231,7 +319,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
               {result.education.map((edu, i) => (
                 <div
                   key={i}
-                  className={i > 0 ? "border-t border-neutral-800/60 pt-3" : ""}
+                  className={i > 0 ? "border-t border-line pt-4" : ""}
                 >
                   <Field label="institution" value={edu.institution} index={next()} />
                   <Field label="degree" value={edu.degree} signals={at(`education[${i}].degree`)} index={next()} />
@@ -253,22 +341,22 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                 {result.projects.map((project, i) => (
                   <div
                     key={i}
-                    className={i > 0 ? "border-t border-neutral-800/60 pt-3" : ""}
+                    className={i > 0 ? "border-t border-line pt-4" : ""}
                   >
                     <Field label="name" value={project.name} index={next()} />
                     {(project.start_date || project.end_date) && (
                       <Field label="dates" value={`${project.start_date ?? "?"} → ${project.end_date ?? "?"}`} index={next()} />
                     )}
                     {project.description && (
-                      <p className="reveal text-sm leading-relaxed text-neutral-400" style={revealStyle(next())}>
+                      <p className="reveal text-sm leading-relaxed text-ink-soft" style={revealStyle(next())}>
                         {project.description}
                       </p>
                     )}
                     {project.bullets.length > 0 && (
-                      <ul className="reveal space-y-1" style={revealStyle(next())}>
+                      <ul className="reveal space-y-1.5" style={revealStyle(next())}>
                         {project.bullets.map((b, j) => (
-                          <li key={j} className="pl-3 text-sm leading-relaxed text-neutral-400">
-                            <span className="-ml-3 mr-1 text-neutral-600">·</span>
+                          <li key={j} className="pl-3 text-sm leading-relaxed text-ink-soft">
+                            <span className="-ml-3 mr-1 text-ink-faint">·</span>
                             {b}
                           </li>
                         ))}
@@ -280,14 +368,18 @@ export function ParserPreview({ result }: ParserPreviewProps) {
             )}
 
             <Card title="Skills" index={next()}>
+              <p className="text-xs leading-relaxed text-ink-faint">
+                As normalized by the parser — red means it replaced what you
+                actually wrote.
+              </p>
               <div className="reveal flex flex-wrap gap-1.5" style={revealStyle(next())}>
                 {result.skills_flat.map((skill) => (
                   <span
                     key={skill}
-                    className={`rounded px-2 py-0.5 font-mono text-xs ${
-                      flaggedSkillNames.has(skill)
-                        ? "bg-red-950/50 text-red-300"
-                        : "bg-neutral-900 text-neutral-300"
+                    className={`rounded-sm px-2 py-0.5 font-mono text-xs ${
+                      misreadSkillNames.has(skill)
+                        ? "bg-error/8 text-error"
+                        : "bg-elevated text-ink-soft"
                     }`}
                   >
                     {skill}
@@ -295,19 +387,23 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                 ))}
               </div>
               {skillSignals.length > 0 && (
-                <div className="reveal mt-3 space-y-1.5 border-t border-neutral-800/60 pt-3" style={revealStyle(next())}>
+                <div className="reveal mt-4 space-y-1.5 border-t border-line pt-4" style={revealStyle(next())}>
                   {skillSignals.map((s, i) => (
-                    <p
-                      key={i}
-                      className={`text-xs leading-relaxed ${s.severity === "info" ? "text-neutral-500" : "text-red-400/90"}`}
-                    >
-                      {s.message}
-                    </p>
+                    <div key={i} className="flex gap-2">
+                      <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${DOT[s.severity]}`} />
+                      <p
+                        className={`text-sm leading-snug ${
+                          s.severity === "error" ? "text-error" : "text-ink-soft"
+                        }`}
+                      >
+                        {s.message}
+                      </p>
+                    </div>
                   ))}
                   {/* The "why" is the same for every skill signal — say it once. */}
                   {[...new Set(skillSignals.map((s) => s.why_it_matters))].map(
                     (why) => (
-                      <p key={why} className="pt-1 text-xs leading-relaxed text-neutral-500">
+                      <p key={why} className="pt-1.5 text-xs leading-relaxed text-ink-faint">
                         {why}
                       </p>
                     ),

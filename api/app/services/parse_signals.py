@@ -34,12 +34,25 @@ _TITLE_WORDS = re.compile(
     r"consultant|director|lead|intern|administrator)\b",
     re.IGNORECASE,
 )
-_COMPANY_SUFFIX = re.compile(r"\b(inc|ltd|llc|gmbh|corp)\.?$|\.(com|io|ai|dev)\b", re.IGNORECASE)
+_COMPANY_SUFFIX = re.compile(
+    r"\b(inc|ltd|llc|gmbh|corp)\.?$|\.(com|io|ai|dev)\b", re.IGNORECASE
+)
 
 # Skill categories that don't belong on a software CV. A tech term normalized
 # into one of these (GCP -> "Good Clinical Practices", Health Care) is a
 # strong mis-read signal.
 _SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration"}
+
+# "Excel" -> "Microsoft Excel" is a correct read even though the category is
+# Administration: the extra word is just the vendor. Suppress when the only
+# words the normalization added are these.
+_VENDOR_WORDS = {"microsoft", "adobe", "google", "amazon", "apache", "oracle", "ibm", "meta"}
+
+# Correct normalizations our token heuristics can't see (curated from the
+# corpus as we find them).
+_KNOWN_GOOD_READS = {
+    ("es6", "ecmascript 2015"),
+}
 
 
 def _signal(
@@ -153,8 +166,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     "warning",
                     None,
                     f"No bullet points were extracted for {label}.",
-                    "Everything you did in this role is invisible to keyword "
-                    "matching.",
+                    "Everything you did in this role is invisible to keyword matching.",
                 )
             )
         elif any(len(b) < 20 for b in job.bullets):
@@ -166,8 +178,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     short,
                     f'A bullet under {label} came out very short ("{short}") — '
                     "it may have been split mid-line.",
-                    "Fragmented bullets lose the keywords they were meant to "
-                    "carry.",
+                    "Fragmented bullets lose the keywords they were meant to carry.",
                 )
             )
     return signals
@@ -185,8 +196,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     "warning",
                     None,
                     f"No dates were extracted for {label}.",
-                    "Some ATS treat undated education as incomplete and rank "
-                    "it lower.",
+                    "Some ATS treat undated education as incomplete and rank it lower.",
                 )
             )
         if not edu.degree and not edu.field_of_study:
@@ -196,8 +206,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     "warning",
                     None,
                     f"No degree or field of study was extracted for {label}.",
-                    'Degree filters (e.g. "BS/MS in CS") will pass over this '
-                    "entry.",
+                    'Degree filters (e.g. "BS/MS in CS") will pass over this entry.',
                 )
             )
     return signals
@@ -267,7 +276,7 @@ def _token_match(x: str, y: str) -> bool:
 
 
 def _is_acronym_of(raw: str, name: str) -> bool:
-    """"AWS" ~ "Amazon Web Services", "AI" ~ "Artificial Intelligence"."""
+    """ "AWS" ~ "Amazon Web Services", "AI" ~ "Artificial Intelligence"."""
     letters = re.sub(r"[^a-z]", "", raw.lower())
     words = re.findall(r"[a-z]+", name.lower())
     return len(letters) > 1 and letters == "".join(w[0] for w in words)
@@ -300,30 +309,50 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
         # — the ones the candidate explicitly listed.
         explicitly_listed = source_section is None
 
+        # Generic lowercase prose fragments ("data", "user", "large") aren't
+        # skills the candidate claimed — Affinda inventing a skill from them
+        # is noise, not a mis-parse worth showing. Real tech terms carry a
+        # capital, digit, or symbol (PyTorch, LLMs, C++, k8s).
+        if not explicitly_listed and not re.search(r"[A-Z0-9+#]", raw):
+            continue
+
+        raw_tokens, name_tokens = _tokens(raw), _tokens(name)
         cross_domain = category in _SUSPECT_SKILL_CATEGORIES
-        renamed = not _tokens_overlap(_tokens(raw), _tokens(name))
+        renamed = not _tokens_overlap(raw_tokens, name_tokens)
         # A clean acronym expansion (AWS -> Amazon Web Services) is a correct
         # read — unless it landed in the wrong domain (GCP -> Good Clinical
         # Practices), which the cross_domain check still catches.
         if renamed and _is_acronym_of(raw, name) and not cross_domain:
             continue
+        # Corpus-curated correct reads (e.g. ES6 -> ECMAScript 2015).
+        if any(t in raw_tokens for t, n in _KNOWN_GOOD_READS if n == name.lower()):
+            continue
+        # Not renamed and the normalization only added vendor words
+        # (Excel -> Microsoft Excel): a correct read, whatever the category.
+        if not renamed and cross_domain:
+            added = {
+                t
+                for t in name_tokens
+                if not _tokens_overlap({t}, raw_tokens)
+            }
+            if added <= _VENDOR_WORDS:
+                continue
 
         if cross_domain or renamed:
             seen.add(name.lower())
-            # Loud when the candidate explicitly listed the skill, or when a
-            # replaced term landed in the wrong domain; oddities inferred from
-            # prose stay quiet.
-            severity = (
-                "warning"
-                if explicitly_listed or (cross_domain and renamed)
-                else "info"
-            )
+            # A skill the candidate explicitly listed being misread is a
+            # factual error, as is a replaced term landing in the wrong
+            # domain. Oddities inferred from prose stay quiet notes.
+            if explicitly_listed or (renamed and cross_domain):
+                severity = "error"
+            else:
+                severity = "info"
             why = (
                 "Keyword matching runs on the normalized skill, not your "
                 "words — recruiters searching for what you actually wrote "
                 "won't find this."
             )
-            if cross_domain:
+            if isinstance(category, str) and cross_domain:
                 article = "an" if category[0].lower() in "aeiou" else "a"
                 message = (
                     f'"{raw.strip()}" was read as "{name}" — {article} '

@@ -197,9 +197,7 @@ def _map_skills(data: dict[str, Any]) -> tuple[list[SkillCategory], list[str]]:
         if not name or name.lower() in seen:
             continue
         seen.add(name.lower())
-        category = (
-            unwrapped.get("category") if isinstance(unwrapped, dict) else None
-        )
+        category = unwrapped.get("category") if isinstance(unwrapped, dict) else None
         grouped.setdefault(category if isinstance(category, str) else None, []).append(
             name
         )
@@ -266,9 +264,7 @@ def build_original_sections(doc: dict[str, Any]) -> list[OriginalSection]:
         if match:
             skills_text = raw_text[match.end() :].strip()
             if skills_text:
-                sections.append(
-                    OriginalSection(title="Skills", blocks=[skills_text])
-                )
+                sections.append(OriginalSection(title="Skills", blocks=[skills_text]))
 
     return sections
 

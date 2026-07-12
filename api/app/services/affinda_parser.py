@@ -9,7 +9,9 @@ during dev we upload the same files constantly.
 import asyncio
 import hashlib
 import io
+import json
 import os
+from pathlib import Path
 from typing import Any
 
 from affinda import AffindaAPI, TokenCredential
@@ -38,18 +40,44 @@ class AffindaParser:
             )
         self.workspace = os.environ["AFFINDA_WORKSPACE_ID"]
         self.document_type = os.environ.get("AFFINDA_DOC_TYPE_ID") or None
+        # In production we don't keep CVs in the Affinda workspace. Off by
+        # default for dev, where re-fetching a document by id is useful.
+        self.delete_after_parse = os.environ.get(
+            "AFFINDA_DELETE_AFTER_PARSE", ""
+        ).lower() in ("1", "true", "yes")
         self.client = AffindaAPI(
             credential=TokenCredential(token=os.environ["AFFINDA_API_KEY"]),
             base_url=os.environ.get("AFFINDA_BASE_URL", "https://api.affinda.com"),
         )
-        self._cache: dict[str, dict[str, Any]] = {}  # in-memory only for today
+        self._cache: dict[str, dict[str, Any]] = {}
+        # Memory alone doesn't survive --reload restarts, and every lost cache
+        # entry is a paid re-parse. A file per hash keeps dev credits intact.
+        self._cache_dir = Path(os.environ.get("PARSE_CACHE_DIR", ".cache"))
+
+    def _cache_get(self, file_hash: str) -> dict[str, Any] | None:
+        if file_hash in self._cache:
+            return self._cache[file_hash]
+        path = self._cache_dir / f"{file_hash}.json"
+        if path.exists():
+            doc: dict[str, Any] = json.loads(path.read_text())
+            self._cache[file_hash] = doc
+            return doc
+        return None
+
+    def _cache_put(self, file_hash: str, doc: dict[str, Any]) -> None:
+        self._cache[file_hash] = doc
+        try:
+            self._cache_dir.mkdir(exist_ok=True)
+            (self._cache_dir / f"{file_hash}.json").write_text(json.dumps(doc))
+        except OSError:
+            pass  # a read-only filesystem shouldn't break parsing
 
     async def parse_cv(self, file_bytes: bytes, filename: str) -> dict[str, Any]:
         """Parse a CV, returning the full Affinda document as a dict."""
         # Cache by file hash — re-uploading the same CV should NOT re-parse.
         file_hash = hashlib.sha256(file_bytes).hexdigest()
-        if file_hash in self._cache:
-            return self._cache[file_hash]
+        if (cached := self._cache_get(file_hash)) is not None:
+            return cached
 
         # The official client is sync (requests-based); keep it off the event loop.
         try:
@@ -82,7 +110,7 @@ class AffindaParser:
                 f"{error_detail or 'unknown error'}",
             )
 
-        self._cache[file_hash] = raw
+        self._cache_put(file_hash, raw)
         return raw
 
     def _create_document(self, file_bytes: bytes, filename: str) -> Any:
@@ -100,13 +128,17 @@ class AffindaParser:
             # NOT compact: the full response carries per-field confidence
             # metadata, which is how we detect mis-parses for the preview.
             compact=False,
+            delete_after_parse=self.delete_after_parse,
         )
 
 
 def _error_body(exc: HttpResponseError) -> str:
     """Pull Affinda's error detail out of the response, falling back safely."""
     try:
-        body = exc.response.json()
+        # azure-core's response stub doesn't declare .json(), but the runtime
+        # response objects have it.
+        json_of = getattr(exc.response, "json", None)
+        body = json_of() if callable(json_of) else {}
         errors = body.get("errors")
         if isinstance(errors, list) and errors:
             return "; ".join(

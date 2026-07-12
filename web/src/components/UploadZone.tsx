@@ -19,11 +19,15 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
     if (!file || disabled) return;
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
-      onReject(`Unsupported file type "${extension}". Upload a PDF or DOCX.`);
+      onReject(
+        `That's a ${extension || "file without an extension"} — the parser reads PDF and DOCX. Export your CV as one of those and try again.`,
+      );
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
-      onReject("File is larger than 10MB. Upload a smaller CV.");
+      onReject(
+        "That file is over 10MB. A text-based CV is usually well under 1MB — large files are often image-heavy exports.",
+      );
       return;
     }
     onFile(file);
@@ -34,6 +38,7 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
       role="button"
       tabIndex={0}
       aria-label="Upload your CV"
+      data-kbd="upload"
       onClick={() => !disabled && inputRef.current?.click()}
       onKeyDown={(e) => {
         if ((e.key === "Enter" || e.key === " ") && !disabled) {
@@ -51,8 +56,8 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
         setDragging(false);
         handleFile(e.dataTransfer.files[0]);
       }}
-      className={`w-full cursor-pointer rounded-lg border border-dashed px-8 py-14 text-center transition-colors
-        ${dragging ? "border-indigo-500 bg-indigo-500/5" : "border-neutral-700 hover:border-neutral-500"}
+      className={`w-full cursor-pointer rounded-lg border border-dashed px-8 py-14 text-center transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base
+        ${dragging ? "border-accent bg-accent/10" : "border-line-strong hover:border-ink-faint"}
         ${disabled ? "pointer-events-none opacity-50" : ""}`}
     >
       <input
@@ -65,11 +70,13 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
           e.target.value = ""; // allow re-selecting the same file
         }}
       />
-      <p className="text-neutral-200">
-        Drop your CV here, or <span className="text-indigo-400">browse</span>
+      <p className="mx-auto max-w-md text-ink-soft">
+        Drop your CV. We&apos;ll show you exactly what an applicant tracking
+        system extracts from it — including the parts it gets wrong.
       </p>
-      <p className="mt-2 font-mono text-xs text-neutral-500">
-        PDF or DOCX, up to 10MB
+      <p className="mt-4 font-mono text-xs tracking-[0.02em] text-ink-faint">
+        PDF or DOCX · up to 10MB ·{" "}
+        <span className="text-accent">browse files</span>
       </p>
     </div>
   );

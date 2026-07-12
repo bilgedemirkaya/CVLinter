@@ -1,0 +1,110 @@
+"""Mis-parse detection: the rules that make the preview worth showing."""
+
+from app.services.mapper import map_resume
+from app.services.parse_signals import detect_signals
+
+
+def _signals(doc):
+    return detect_signals(doc, map_resume(doc))
+
+
+def test_real_fixture_signals(sample_doc):
+    signals = _signals(sample_doc)
+    errors = [s for s in signals if s.severity == "error"]
+    by_path = {s.field_path for s in signals}
+    skill_msgs = " | ".join(
+        s.message for s in signals if s.field_path.startswith("skills")
+    )
+
+    # missing essentials
+    assert "contact.phone" in by_path
+    assert any(
+        s.field_path == "contact.location" and s.severity == "info" for s in signals
+    )
+    assert "education[2].dates" in by_path  # undated Hacettepe entry
+
+    # Affinda's own low confidence on the mangled majors
+    assert any("63% confident" in s.message for s in signals)
+
+    # skill normalization howlers are errors
+    assert len(errors) == 6
+    for wrong in (
+        "Microsoft Office",
+        "Good Clinical Practices",
+        "Linux Kernel",
+        "Vector Graphics",
+    ):
+        assert wrong in skill_msgs
+
+    # correct normalizations are NOT flagged
+    assert "Amazon Web Services" not in skill_msgs  # AWS acronym
+    assert '"C++"' not in skill_msgs
+    assert "RESTful" not in skill_msgs
+
+    # sorted most-severe first
+    order = {"error": 0, "warning": 1, "info": 2}
+    severities = [order[s.severity] for s in signals]
+    assert severities == sorted(severities)
+
+
+def test_employer_title_swap_heuristics():
+    doc = {
+        "data": {
+            "workExperience": [
+                {
+                    "organization": "Senior Software Engineer",
+                    "jobTitle": "Stripe Inc",
+                    "dates": {"startDate": "2021-01-01"},
+                    "jobDescription": "• Did things at scale for years",
+                }
+            ]
+        }
+    }
+    messages = [s.message for s in _signals(doc)]
+    assert any("reads like a job title" in m for m in messages)
+    assert any("looks like a company name" in m for m in messages)
+
+
+def test_no_swap_false_positive_on_real_cv(sample_doc):
+    messages = [s.message for s in _signals(sample_doc)]
+    assert not any("reads like a job title" in m for m in messages)
+
+
+def test_prose_fragment_skills_are_suppressed(baris_doc):
+    """Corpus CV #2: no skills section, so every skill comes from prose.
+    Generic lowercase fragments must not be flagged at all."""
+    signals = _signals(baris_doc)
+    skill_msgs = [s for s in signals if s.field_path.startswith("skills")]
+    messages = " | ".join(s.message for s in skill_msgs)
+
+    # lowercase prose fragments Affinda invented skills from — suppressed
+    assert '"data"' not in messages  # was flagged as "Audio Transcription"
+    assert '"user"' not in messages  # was flagged as "Authentications"
+    assert '"large"' not in messages  # was flagged as "Big Data"
+    assert '"inference systems"' not in messages
+
+    # real terms that were misread stay visible as quiet notes
+    assert "LMMS" in messages  # LLMs -> LMMS (a music app)
+    assert all(s.severity == "info" for s in skill_msgs)  # nothing explicit
+
+    # note volume is manageable, not a wall of 20
+    assert len(skill_msgs) <= 12, messages
+
+
+def test_corpus_invariants(sample_doc, baris_doc):
+    """Every fixture must map and detect without crashing, sorted by severity."""
+    order = {"error": 0, "warning": 1, "info": 2}
+    for doc in (sample_doc, baris_doc):
+        parsed = map_resume(doc)
+        signals = detect_signals(doc, parsed)
+        assert parsed.contact.name
+        severities = [order[s.severity] for s in signals]
+        assert severities == sorted(severities)
+
+
+def test_missing_contact_essentials_are_errors():
+    signals = _signals({"data": {}})
+    paths = {s.field_path: s.severity for s in signals}
+    assert paths["contact.name"] == "error"
+    assert paths["contact.email"] == "error"
+    assert paths["contact.phone"] == "warning"
