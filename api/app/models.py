@@ -56,6 +56,48 @@ class ParseSignal(BaseModel):
     detected_value: str  # what Affinda pulled
     message: str  # user-facing: what likely went wrong
     why_it_matters: str  # why an ATS handling this poorly hurts them
+    # Scoring inputs: whether this signal concerns one item of its section
+    # (one role of five) or the section as a whole, and the parser's own
+    # confidence when that's what triggered the signal.
+    affects_single_item: bool = False
+    confidence: float | None = None
+
+
+class Deduction(BaseModel):
+    """One signal's effect on a section score — the score stays traceable."""
+
+    field_path: str
+    severity: Literal["error", "warning", "info"]
+    points: int  # deducted from the section's 100
+    message: str
+
+
+class SectionScore(BaseModel):
+    section: str  # "contact" | "experience" | "education" | "skills" | "projects"
+    score: int  # 0-100
+    grade: str  # A / B / C / D / F
+    weight: float  # share of the overall score (present sections sum to 1)
+    deductions: list[Deduction] = []
+
+
+class ParseScore(BaseModel):
+    overall: int  # 0-100, weighted mean of section scores
+    grade: str
+    sections: list[SectionScore]
+    advisories: list[str] = []  # genuine absences: noted, never penalized
+    method_version: str  # bump when weights/points change; methodology page matches
+
+
+# Headings that indicate a section exists in the CV text even when the
+# structured parse came back empty — the difference between "the parser
+# choked on this section" and "the CV genuinely doesn't have one".
+# Matched case-sensitively: CV section headings are conventionally uppercase,
+# and lowercase matching would false-positive on prose ("5 years of experience").
+SECTION_HEADING_MARKERS = {
+    "experience": ("EXPERIENCE", "EMPLOYMENT", "WORK HISTORY"),
+    "education": ("EDUCATION", "ACADEMIC"),
+    "skills": ("SKILLS", "TECHNOLOGIES", "TECH STACK"),
+}
 
 
 class ParseResponse(BaseModel):
@@ -68,4 +110,10 @@ class ParseResponse(BaseModel):
     skills_flat: list[str] = []  # all skills flattened, for keyword matching
     original_sections: list[OriginalSection] = []  # left column of the preview
     parse_signals: list[ParseSignal] = []  # populated by parse-signal detection
+    score: ParseScore | None = None  # computed from parse_signals
     raw: dict[str, Any] = {}
+
+    def raw_text_has_section(self, section: str) -> bool:
+        """Does the raw extracted text show a heading for this section?"""
+        raw_text = (self.raw.get("data") or {}).get("rawText") or ""
+        return any(m in raw_text for m in SECTION_HEADING_MARKERS.get(section, ()))

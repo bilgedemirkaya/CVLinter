@@ -14,6 +14,7 @@ from app.models import ParseResponse  # noqa: E402
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
 from app.services.parse_signals import detect_signals  # noqa: E402
+from app.services.score import compute_score  # noqa: E402
 
 app = FastAPI(title="Cvlinter API")
 
@@ -84,4 +85,5 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
     raw = await get_parser().parse_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
     response.parse_signals = detect_signals(raw, response)
+    response.score = compute_score(response)
     return response

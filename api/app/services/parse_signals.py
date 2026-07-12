@@ -56,7 +56,14 @@ _KNOWN_GOOD_READS = {
 
 
 def _signal(
-    field_path: str, severity: str, detected: Any, message: str, why: str
+    field_path: str,
+    severity: str,
+    detected: Any,
+    message: str,
+    why: str,
+    *,
+    per_item: bool = False,
+    confidence: float | None = None,
 ) -> ParseSignal:
     return ParseSignal(
         field_path=field_path,
@@ -64,6 +71,8 @@ def _signal(
         detected_value=str(detected) if detected is not None else "(empty)",
         message=message,
         why_it_matters=why,
+        affects_single_item=per_item,
+        confidence=confidence,
     )
 
 
@@ -134,6 +143,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     "company sit on the same line.",
                     "If the ATS files your title as a company, your role won't "
                     "surface in recruiter searches for that title.",
+                    per_item=True,
                 )
             )
         if job.title and _COMPANY_SUFFIX.search(job.title):
@@ -146,6 +156,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     "looks like a company name.",
                     "Recruiters search by title; a company name in that field "
                     "means the role won't match.",
+                    per_item=True,
                 )
             )
         if not job.start_date and not job.end_date:
@@ -157,6 +168,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     f"No dates were extracted for {label}.",
                     "ATS ranking usually weights recency; undated roles are "
                     "often ignored in experience calculations.",
+                    per_item=True,
                 )
             )
         if not job.bullets:
@@ -167,6 +179,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     None,
                     f"No bullet points were extracted for {label}.",
                     "Everything you did in this role is invisible to keyword matching.",
+                    per_item=True,
                 )
             )
         elif any(len(b) < 20 for b in job.bullets):
@@ -179,6 +192,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     f'A bullet under {label} came out very short ("{short}") — '
                     "it may have been split mid-line.",
                     "Fragmented bullets lose the keywords they were meant to carry.",
+                    per_item=True,
                 )
             )
     return signals
@@ -197,6 +211,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     None,
                     f"No dates were extracted for {label}.",
                     "Some ATS treat undated education as incomplete and rank it lower.",
+                    per_item=True,
                 )
             )
         if not edu.degree and not edu.field_of_study:
@@ -207,6 +222,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
                     None,
                     f"No degree or field of study was extracted for {label}.",
                     'Degree filters (e.g. "BS/MS in CS") will pass over this entry.',
+                    per_item=True,
                 )
             )
     return signals
@@ -254,6 +270,8 @@ def _confidence_signals(data: dict[str, Any]) -> list[ParseSignal]:
                     f"{int(confidence * 100)}% confident.",
                     "Low-confidence fields are the ones ATSs most often get "
                     "wrong — check this against what your CV actually says.",
+                    per_item=True,
+                    confidence=float(confidence),
                 )
             )
     return signals
@@ -360,7 +378,9 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
                 )
             else:
                 message = f'"{raw.strip()}" was read as "{name}".'
-            signals.append(_signal(f"skills[{i}]", severity, name, message, why))
+            signals.append(
+                _signal(f"skills[{i}]", severity, name, message, why, per_item=True)
+            )
     return signals
 
 

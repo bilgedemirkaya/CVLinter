@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { ParseResponse, ParseSignal } from "@/lib/api";
+import { ScoreCard } from "@/components/ScoreCard";
 
 /* The side-by-side parser preview: original CV text on the left, structured
    extraction on the right, mis-parses highlighted. Three levels:
@@ -211,6 +212,8 @@ export function ParserPreview({ result }: ParserPreviewProps) {
 
   return (
     <div>
+      {result.score && <ScoreCard score={result.score} />}
+
       <div className="mb-8 flex items-start justify-between gap-6">
         <SummaryLine signals={result.parse_signals} />
         <button

@@ -60,6 +60,31 @@ export interface ParseSignal {
   detected_value: string;
   message: string;
   why_it_matters: string;
+  affects_single_item: boolean;
+  confidence: number | null;
+}
+
+export interface Deduction {
+  field_path: string;
+  severity: "error" | "warning" | "info";
+  points: number;
+  message: string;
+}
+
+export interface SectionScore {
+  section: string;
+  score: number;
+  grade: string;
+  weight: number;
+  deductions: Deduction[];
+}
+
+export interface ParseScore {
+  overall: number;
+  grade: string;
+  sections: SectionScore[];
+  advisories: string[];
+  method_version: string;
 }
 
 export interface ParseResponse {
@@ -72,6 +97,7 @@ export interface ParseResponse {
   skills_flat: string[];
   original_sections: OriginalSection[];
   parse_signals: ParseSignal[];
+  score: ParseScore | null;
   raw: Record<string, unknown>;
 }
 
