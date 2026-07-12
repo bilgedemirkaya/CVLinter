@@ -276,10 +276,10 @@ def _token_match(x: str, y: str) -> bool:
 
 
 def _is_acronym_of(raw: str, name: str) -> bool:
-    """ "AWS" ~ "Amazon Web Services", "AI" ~ "Artificial Intelligence"."""
+    """ "AWS" ~ "Amazon Web Services", "CNNs" ~ "Convolutional Neural Networks"."""
     letters = re.sub(r"[^a-z]", "", raw.lower())
-    words = re.findall(r"[a-z]+", name.lower())
-    return len(letters) > 1 and letters == "".join(w[0] for w in words)
+    initials = "".join(w[0] for w in re.findall(r"[a-z]+", name.lower()))
+    return len(letters) > 1 and initials in (letters, letters.rstrip("s"))
 
 
 def _tokens_overlap(a: set[str], b: set[str]) -> bool:

@@ -91,15 +91,22 @@ def test_prose_fragment_skills_are_suppressed(baris_doc):
     assert len(skill_msgs) <= 12, messages
 
 
-def test_corpus_invariants(sample_doc, baris_doc):
+def test_corpus_invariants():
     """Every fixture must map and detect without crashing, sorted by severity."""
+    import json
+
+    from tests.conftest import FIXTURES
+
     order = {"error": 0, "warning": 1, "info": 2}
-    for doc in (sample_doc, baris_doc):
+    fixtures = sorted(FIXTURES.glob("*_parse.json"))
+    assert fixtures, "no fixtures found"
+    for path in fixtures:
+        doc = json.loads(path.read_text())
         parsed = map_resume(doc)
         signals = detect_signals(doc, parsed)
-        assert parsed.contact.name
+        assert parsed.contact.name, path.name
         severities = [order[s.severity] for s in signals]
-        assert severities == sorted(severities)
+        assert severities == sorted(severities), path.name
 
 
 def test_missing_contact_essentials_are_errors():
