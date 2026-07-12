@@ -12,3 +12,30 @@ dependencies = [
     "python-multipart>=0.0.32",
     "uvicorn>=0.51.0",
 ]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.2.0",
+    "pytest>=9.1.1",
+    "ruff>=0.15.21",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 88
+extend-exclude = ["app/affinda_models"]  # generated code
+
+[tool.ruff.lint]
+extend-select = ["I"]  # import sorting
+
+[tool.mypy]
+files = ["main.py", "app"]
+exclude = ["app/affinda_models"]  # generated code
+check_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["affinda.*", "azure.*", "dotenv"]
+ignore_missing_imports = true

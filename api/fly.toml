@@ -1,0 +1,14 @@
+# Fly.io config for the Cvlinter API. Deploy from api/ with: fly deploy
+app = "cvlinter-api"
+primary_region = "ams" # EU, near Affinda's eu1 region
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
