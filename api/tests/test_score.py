@@ -172,6 +172,25 @@ def test_parse_failure_vs_genuine_absence():
     assert abs(sum(s.weight for s in absent.sections) - 1.0) < 0.001
 
 
+def test_content_lane_never_affects_score(sample_doc):
+    """The architectural promise: content lint is a separate lane."""
+    parsed = _scored(sample_doc)
+    baseline = parsed.score.overall
+
+    parsed.parse_signals = parsed.parse_signals + [
+        ParseSignal(
+            lane="content",
+            field_path="work_experience[0].bullets",
+            severity="error",
+            detected_value="x",
+            message="content lint finding",
+            why_it_matters="w",
+            affects_single_item=True,
+        )
+    ]
+    assert compute_score(parsed).overall == baseline
+
+
 def test_projects_absence_is_silent():
     score = _scored(_cv()).score
     assert all(s.section != "projects" for s in score.sections)

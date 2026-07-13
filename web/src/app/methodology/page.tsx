@@ -194,6 +194,13 @@ export default function MethodologyPage() {
           — undated roles or education, roles with no bullet points.
         </li>
         <li>
+          <span className="font-mono text-ink">duplicated entries</span> — the
+          same role or education entry appearing twice, whether your document
+          lists it twice or the parser split one entry in two. A BS and MS
+          from the same school, or a return stint at a company, are not
+          flagged.
+        </li>
+        <li>
           <span className="font-mono text-ink">low parser confidence</span> —
           the engine itself reports how sure it is per field; anything under
           75% is flagged with its confidence shown, and lower confidence does
@@ -219,7 +226,9 @@ export default function MethodologyPage() {
         </li>
         <li>
           No storage: your CV is parsed in memory, discarded, and never used
-          to train anything.
+          to train anything. To calibrate this method we record which checks
+          fired and what the sections scored — counts only, never your
+          CV&apos;s content.
         </li>
       </ul>
 

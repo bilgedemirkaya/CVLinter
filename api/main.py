@@ -1,3 +1,4 @@
+import logging
 import os
 import time
 from collections import defaultdict, deque
@@ -15,6 +16,11 @@ from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
 from app.services.parse_signals import detect_signals  # noqa: E402
 from app.services.score import compute_score  # noqa: E402
+from app.services.telemetry import log_parse_metrics  # noqa: E402
+
+# Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure
+# app loggers, so give the root logger a handler.
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
 
 app = FastAPI(title="Cvlinter API")
 
@@ -82,8 +88,10 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
             status_code=413, detail="File is larger than 10MB. Upload a smaller CV."
         )
 
+    started = time.perf_counter()
     raw = await get_parser().parse_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
     response.parse_signals = detect_signals(raw, response)
     response.score = compute_score(response)
+    log_parse_metrics(response, extension, time.perf_counter() - started)
     return response

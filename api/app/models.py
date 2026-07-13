@@ -49,8 +49,16 @@ class OriginalSection(BaseModel):
 
 
 class ParseSignal(BaseModel):
-    """A detected likely mis-parse, for red highlighting in the preview."""
+    """A finding about the CV, for highlighting in the preview.
 
+    One engine, two lanes: parse-lane findings are likely mis-parses
+    (parseability) and feed the parse score; content-lane findings are lint
+    suggestions about substance (Phase 2) and never touch the score. Same
+    type, same rendering pipeline, same telemetry path — `lane` is the only
+    difference. (Renames to Finding when the content lane lands.)
+    """
+
+    lane: Literal["parse", "content"] = "parse"
     field_path: str  # e.g. "work_experience[0].employer"
     severity: Literal["error", "warning", "info"]
     detected_value: str  # what Affinda pulled

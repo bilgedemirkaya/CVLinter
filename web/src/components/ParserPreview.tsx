@@ -324,7 +324,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                   key={i}
                   className={i > 0 ? "border-t border-line pt-4" : ""}
                 >
-                  <Field label="institution" value={edu.institution} index={next()} />
+                  <Field label="institution" value={edu.institution} signals={at(`education[${i}].institution`)} index={next()} />
                   <Field label="degree" value={edu.degree} signals={at(`education[${i}].degree`)} index={next()} />
                   {(edu.field_of_study || at(`education[${i}].field_of_study`)) && (
                     <Field label="field" value={edu.field_of_study} signals={at(`education[${i}].field_of_study`)} index={next()} />

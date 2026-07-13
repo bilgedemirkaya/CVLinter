@@ -109,6 +109,44 @@ def test_corpus_invariants():
         assert severities == sorted(severities), path.name
 
 
+def test_duplicate_entries_are_flagged():
+    """First seen on a DOCX CV where every education entry came out twice."""
+    doc = {
+        "data": {
+            "education": [
+                {"organization": "Northeastern University", "accreditation": {"education": "MS"}},
+                {"organization": "Northeastern University", "accreditation": {"education": "MS"}},
+            ],
+            "workExperience": [
+                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2020-01-01"}},
+                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2020-01-01"}},
+            ],
+        }
+    }
+    messages = [s.message for s in _signals(doc) if "appears twice" in s.message]
+    assert len(messages) == 2
+    assert any("Northeastern" in m for m in messages)
+    assert any("Acme" in m for m in messages)
+
+
+def test_legitimate_repeats_are_not_duplicates():
+    doc = {
+        "data": {
+            "education": [
+                # BS and MS from the same school: not a duplicate
+                {"organization": "MIT", "accreditation": {"education": "BS"}},
+                {"organization": "MIT", "accreditation": {"education": "MS"}},
+            ],
+            "workExperience": [
+                # a return stint with different dates: not a duplicate
+                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2018-01-01", "endDate": "2019-01-01"}},
+                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2021-01-01", "isCurrent": True}},
+            ],
+        }
+    }
+    assert not any("appears twice" in s.message for s in _signals(doc))
+
+
 def test_missing_contact_essentials_are_errors():
     signals = _signals({"data": {}})
     paths = {s.field_path: s.severity for s in signals}

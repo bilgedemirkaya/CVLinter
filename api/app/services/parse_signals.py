@@ -228,6 +228,70 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
     return signals
 
 
+def _duplicate_signals(parsed: ParseResponse) -> list[ParseSignal]:
+    """Flag entries that appear twice in the structured output.
+
+    Two possible causes we can't yet tell apart: the document genuinely lists
+    the entry twice (a content mistake worth fixing), or the parser split one
+    entry in two (a parse failure). Warning severity, and the message names
+    both. Keys are deliberately strict (institution+degree,
+    employer+title+dates) so legitimate repeats — a BS and an MS from the
+    same school, a return stint at the same company — never match.
+    """
+    signals = []
+
+    seen_edu: dict[tuple[str, str], str] = {}
+    for i, edu in enumerate(parsed.education):
+        if not edu.institution:
+            continue
+        edu_key = (edu.institution.lower(), (edu.degree or "").lower())
+        if edu_key in seen_edu:
+            signals.append(
+                _signal(
+                    f"education[{i}].institution",
+                    "warning",
+                    edu.institution,
+                    f"{edu.institution} appears twice in education. Either "
+                    "your CV lists it twice — worth removing one — or the "
+                    "parser split a single entry in two.",
+                    "Duplicated entries make the CV look corrupted to a "
+                    "reviewer and can double-count in ATS screening.",
+                    per_item=True,
+                )
+            )
+        else:
+            seen_edu[edu_key] = edu.institution
+
+    seen_work: set[tuple[str, str, str, str]] = set()
+    for i, job in enumerate(parsed.work_experience):
+        if not job.employer:
+            continue
+        work_key = (
+            job.employer.lower(),
+            (job.title or "").lower(),
+            job.start_date or "",
+            job.end_date or "",
+        )
+        if work_key in seen_work:
+            signals.append(
+                _signal(
+                    f"work_experience[{i}].employer",
+                    "warning",
+                    job.employer,
+                    f"The {job.title or ''} role at {job.employer} appears "
+                    "twice. Either your CV lists it twice — worth removing "
+                    "one — or the parser split a single entry in two.",
+                    "Duplicated entries make the CV look corrupted to a "
+                    "reviewer and can double-count in ATS screening.",
+                    per_item=True,
+                )
+            )
+        else:
+            seen_work.add(work_key)
+
+    return signals
+
+
 def _iter_entry_annotations(data: dict[str, Any]) -> list[tuple[str, str, dict]]:
     """Yield (field_path, our_field_name, annotation) for entry sub-fields."""
     out = []
@@ -393,6 +457,7 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[ParseSign
         _contact_signals(parsed)
         + _work_signals(parsed)
         + _education_signals(parsed)
+        + _duplicate_signals(parsed)
         + _confidence_signals(data)
         + _skill_signals(data)
     )

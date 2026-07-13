@@ -1,4 +1,4 @@
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
 
 export class ApiError extends Error {
   constructor(
@@ -54,7 +54,10 @@ export interface OriginalSection {
   blocks: string[];
 }
 
+// One finding engine, two lanes: "parse" findings are mis-parses and feed
+// the score; "content" findings (Phase 2) are lint and never touch it.
 export interface ParseSignal {
+  lane: "parse" | "content";
   field_path: string;
   severity: "error" | "warning" | "info";
   detected_value: string;

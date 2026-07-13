@@ -124,6 +124,10 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
     deductions: dict[str, list[Deduction]] = {s: [] for s in SECTION_WEIGHTS}
 
     for signal in parsed.parse_signals:
+        # The score measures parseability only — content-lane findings
+        # (Phase 2 lint) never affect it, by construction.
+        if signal.lane != "parse":
+            continue
         section = _section_of(signal.field_path)
         if section is None:
             continue

@@ -50,15 +50,47 @@ CV survive an ATS," with every point traceable to a visible signal.
 
 ## Phase 2 — Content signals (the linter grows rules)
 
-Goal: code-review-style feedback on the CV's substance, still deterministic
-where possible.
+Goal: code-review-style feedback on the CV's substance. Content lint is a
+separate lane from parse signals — quality vs parseability — carried in its
+own response field and **never touching the parse score**. No content score
+in 2a: findings only, like a linter without a grade (revisit with the
+recruiter co-founder).
 
-- Bullet lint rules: no metric, starts with weak verb, too long/too short,
-  responsibility-vs-impact phrasing, tech mentioned but missing from skills.
-- Tech-stack coherence checks (claims React but no JS anywhere, etc.).
-- Claude API enters here for classification that heuristics can't do —
-  Haiku for high-volume checks, cost-routed per CLAUDE.md. LLM output feeds
-  *detection*, never rewriting.
+### 2a — Deterministic lint (no LLM, no new costs)
+
+- One finding engine, two consumers: content rules emit the **same Finding
+  type** parse signals use, distinguished by a `lane` field
+  (`"parse" | "content"`) — not a parallel structure. Same model, same
+  rendering pipeline, same telemetry path; `content_lint.py` only
+  contributes rules. (The shared type gets its rename from ParseSignal to
+  Finding in this milestone's first commit.)
+- Launch rules: weak bullet openers ("Responsible for", "Worked on",
+  "Helped"…), role with zero quantified bullets, bullet too long (wall of
+  text) / fragment, first-person pronouns, stack coherence both ways (skill
+  listed but never evidenced in bullets; tech evidenced repeatedly but
+  missing from skills).
+- Findings render under bullets in the preview (amber/teal, visually
+  distinct from red mis-parses); the summary line separates the two lanes
+  by the `lane` field.
+- Methodology page gains a "Content lint" section listing every rule.
+- Corpus precision pass before shipping, same as parse signals. The
+  weak-verb and buzzword lists are the recruiter co-founder's to own.
+
+### 2b — LLM-assisted rules (behind a flag)
+
+- Judgment calls heuristics can't make: responsibility-vs-impact phrasing,
+  vague unevidenced claims, tense/voice consistency.
+- One batched Haiku call per CV (all bullets, JSON out, temperature 0),
+  cached by CV hash like parses; `CONTENT_LLM` flag off by default;
+  failures degrade to deterministic findings only.
+- Authenticity enforced structurally: the output schema is
+  classification-only — there is no field a rewrite could travel in.
+- Telemetry extended with content-rule counts (same PII-guard test).
+
+### 2c — Calibrate & ship
+
+- Corpus precision review, methodology update, deploy. Content telemetry
+  starts informing which rules earn their place.
 
 ## Phase 3 — JD matching
 
