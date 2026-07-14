@@ -1,0 +1,36 @@
+"""Fuzzy term matching shared by the detection services.
+
+How we decide whether two skill spellings refer to the same thing — raw CV
+text vs Affinda's normalization ("REST APIs" vs "RESTful API"), or a raw term
+vs the skills-section text. Deliberately forgiving: plurals, prefixes, +/#
+suffixes, and acronym expansions all count as the same term.
+"""
+
+import re
+
+
+def tokens(text: str) -> set[str]:
+    return {t for t in re.split(r"[^a-z0-9+#]+", text.lower()) if t}
+
+
+def token_match(x: str, y: str) -> bool:
+    if x == y:
+        return True
+    # "c++"/"c#" ~ "c"
+    if x.strip("+#") == y.strip("+#"):
+        return True
+    # "rest"/"restful", "api"/"apis", "architecting"/"architecture"
+    if min(len(x), len(y)) >= 3 and (x.startswith(y) or y.startswith(x)):
+        return True
+    return len(x) >= 6 and len(y) >= 6 and x[:6] == y[:6]
+
+
+def tokens_overlap(a: set[str], b: set[str]) -> bool:
+    return any(token_match(x, y) for x in a for y in b)
+
+
+def is_acronym_of(raw: str, name: str) -> bool:
+    """ "AWS" ~ "Amazon Web Services", "CNNs" ~ "Convolutional Neural Networks"."""
+    letters = re.sub(r"[^a-z]", "", raw.lower())
+    initials = "".join(w[0] for w in re.findall(r"[a-z]+", name.lower()))
+    return len(letters) > 1 and initials in (letters, letters.rstrip("s"))

@@ -1,57 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ParseResponse, ParseSignal } from "@/lib/api";
+import type { ParseResponse, Finding } from "@/lib/api";
+import { ContentLintPanel } from "@/components/ContentLintPanel";
+import { Eyebrow } from "@/components/Eyebrow";
 import { ScoreCard } from "@/components/ScoreCard";
+import { SEVERITY_DOT, SignalNote } from "@/components/SignalNote";
 
 /* The side-by-side parser preview: original CV text on the left, structured
-   extraction on the right, mis-parses highlighted. Three levels:
-   error (warm red)  — the parser got it factually wrong
-   warning (amber)   — worth double-checking
-   info (teal)       — a quiet note
-   Per STYLING_GUIDE.md, error is the one place bold color is warranted. */
+   extraction on the right, mis-parses highlighted. */
 
 interface ParserPreviewProps {
   result: ParseResponse;
 }
 
-type SignalMap = Map<string, ParseSignal[]>;
+type SignalMap = Map<string, Finding[]>;
 
-const DOT: Record<ParseSignal["severity"], string> = {
-  error: "bg-error",
-  warning: "bg-warn",
-  info: "bg-info",
-};
-
-let revealCounter = 0;
 function revealStyle(index: number) {
   return { animationDelay: `${Math.min(index * 0.08, 1.5)}s` };
-}
-
-function SignalNote({ signal }: { signal: ParseSignal }) {
-  return (
-    <div className="mt-1.5 flex gap-2">
-      <span
-        className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${DOT[signal.severity]}`}
-      />
-      <div className="text-sm leading-snug">
-        <p
-          className={
-            signal.severity === "error"
-              ? "text-error"
-              : signal.severity === "warning"
-                ? "text-warn"
-                : "text-ink-soft"
-          }
-        >
-          {signal.message}
-        </p>
-        <p className="mt-0.5 text-xs leading-relaxed text-ink-faint">
-          {signal.why_it_matters}
-        </p>
-      </div>
-    </div>
-  );
 }
 
 function Field({
@@ -62,7 +28,7 @@ function Field({
 }: {
   label: string;
   value: string | null;
-  signals?: ParseSignal[];
+  signals?: Finding[];
   index: number;
 }) {
   const worst = signals?.reduce(
@@ -72,7 +38,7 @@ function Field({
         : s.severity === "warning" || acc === "warning"
           ? "warning"
           : acc,
-    "info" as ParseSignal["severity"],
+    "info" as Finding["severity"],
   );
   const valueClass =
     signals && worst === "error"
@@ -88,16 +54,10 @@ function Field({
         <span className="shrink-0 text-ink-faint">{label}:</span>
         <span className={`tabular-nums ${valueClass}`}>{value ?? "—"}</span>
       </div>
-      {signals?.map((s, i) => <SignalNote key={i} signal={s} />)}
+      {signals?.map((s, i) => (
+        <SignalNote key={i} signal={s} />
+      ))}
     </div>
-  );
-}
-
-function Eyebrow({ children }: { children: React.ReactNode }) {
-  return (
-    <h3 className="mb-4 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-      {children}
-    </h3>
   );
 }
 
@@ -121,7 +81,7 @@ function Card({
   );
 }
 
-function SummaryLine({ signals }: { signals: ParseSignal[] }) {
+function SummaryLine({ signals }: { signals: Finding[] }) {
   const errors = signals.filter((s) => s.severity === "error").length;
   const warnings = signals.filter((s) => s.severity === "warning").length;
   const infos = signals.filter((s) => s.severity === "info").length;
@@ -143,7 +103,11 @@ function SummaryLine({ signals }: { signals: ParseSignal[] }) {
   const items: { count: number; label: string; dot: string }[] = [
     { count: errors, label: "parsed wrong", dot: "bg-error" },
     { count: warnings, label: "double-check", dot: "bg-warn" },
-    { count: infos, label: infos === 1 ? "quiet note" : "quiet notes", dot: "bg-info" },
+    {
+      count: infos,
+      label: infos === 1 ? "quiet note" : "quiet notes",
+      dot: "bg-info",
+    },
   ];
 
   return (
@@ -189,7 +153,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
 
   const signalsByPath: SignalMap = useMemo(() => {
     const map: SignalMap = new Map();
-    for (const s of result.parse_signals) {
+    for (const s of result.findings) {
       const list = map.get(s.field_path) ?? [];
       list.push(s);
       map.set(s.field_path, list);
@@ -198,7 +162,7 @@ export function ParserPreview({ result }: ParserPreviewProps) {
   }, [result]);
 
   const at = (path: string) => signalsByPath.get(path);
-  const skillSignals = result.parse_signals.filter((s) =>
+  const skillSignals = result.findings.filter((s) =>
     s.field_path.startsWith("skills["),
   );
   const misreadSkillNames = new Set(
@@ -207,15 +171,30 @@ export function ParserPreview({ result }: ParserPreviewProps) {
       .map((s) => s.detected_value),
   );
 
-  revealCounter = 0;
-  const next = () => revealCounter++;
+  // Stagger the reveal animation in render order. Local to this render —
+  // never module state, which React may not re-run in the order it paints.
+  let revealIndex = 0;
+  const next = () => revealIndex++;
+
+  const parseFindings = result.findings.filter((f) => f.lane === "parse");
+  const contentFindings = result.findings.filter((f) => f.lane === "content");
+  const documentFindings = parseFindings.filter(
+    (f) => f.field_path === "document",
+  );
 
   return (
     <div>
       {result.score && <ScoreCard score={result.score} />}
 
+      <ContentLintPanel findings={contentFindings} />
+
       <div className="mb-8 flex items-start justify-between gap-6">
-        <SummaryLine signals={result.parse_signals} />
+        <div>
+          <SummaryLine signals={parseFindings} />
+          {documentFindings.map((f, i) => (
+            <SignalNote key={i} signal={f} />
+          ))}
+        </div>
         <button
           onClick={() => setShowRaw((v) => !v)}
           data-kbd="raw"
@@ -269,11 +248,35 @@ export function ParserPreview({ result }: ParserPreviewProps) {
           <Eyebrow>What the ATS sees</Eyebrow>
           <div className="space-y-4">
             <Card title="Contact" index={next()}>
-              <Field label="name" value={result.contact.name} signals={at("contact.name")} index={next()} />
-              <Field label="email" value={result.contact.email} signals={at("contact.email")} index={next()} />
-              <Field label="phone" value={result.contact.phone} signals={at("contact.phone")} index={next()} />
-              <Field label="location" value={result.contact.location} signals={at("contact.location")} index={next()} />
-              <Field label="links" value={result.contact.websites.join("  ") || null} index={next()} />
+              <Field
+                label="name"
+                value={result.contact.name}
+                signals={at("contact.name")}
+                index={next()}
+              />
+              <Field
+                label="email"
+                value={result.contact.email}
+                signals={at("contact.email")}
+                index={next()}
+              />
+              <Field
+                label="phone"
+                value={result.contact.phone}
+                signals={at("contact.phone")}
+                index={next()}
+              />
+              <Field
+                label="location"
+                value={result.contact.location}
+                signals={at("contact.location")}
+                index={next()}
+              />
+              <Field
+                label="links"
+                value={result.contact.websites.join("  ") || null}
+                index={next()}
+              />
             </Card>
 
             {result.summary && (
@@ -293,18 +296,35 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                   key={i}
                   className={i > 0 ? "border-t border-line pt-4" : ""}
                 >
-                  <Field label="employer" value={job.employer} signals={at(`work_experience[${i}].employer`)} index={next()} />
-                  <Field label="title" value={job.title} signals={at(`work_experience[${i}].title`)} index={next()} />
+                  <Field
+                    label="employer"
+                    value={job.employer}
+                    signals={at(`work_experience[${i}].employer`)}
+                    index={next()}
+                  />
+                  <Field
+                    label="title"
+                    value={job.title}
+                    signals={at(`work_experience[${i}].title`)}
+                    index={next()}
+                  />
                   <Field
                     label="dates"
-                    value={job.start_date || job.end_date ? `${job.start_date ?? "?"} → ${job.end_date ?? "?"}` : null}
+                    value={
+                      job.start_date || job.end_date
+                        ? `${job.start_date ?? "?"} → ${job.end_date ?? "?"}`
+                        : null
+                    }
                     signals={at(`work_experience[${i}].dates`)}
                     index={next()}
                   />
                   <div className="reveal" style={revealStyle(next())}>
                     <ul className="mt-1.5 space-y-1.5">
                       {job.bullets.map((b, j) => (
-                        <li key={j} className="pl-3 text-sm leading-relaxed text-ink-soft">
+                        <li
+                          key={j}
+                          className="pl-3 text-sm leading-relaxed text-ink-soft"
+                        >
                           <span className="-ml-3 mr-1 text-ink-faint">·</span>
                           {b}
                         </li>
@@ -324,14 +344,34 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                   key={i}
                   className={i > 0 ? "border-t border-line pt-4" : ""}
                 >
-                  <Field label="institution" value={edu.institution} signals={at(`education[${i}].institution`)} index={next()} />
-                  <Field label="degree" value={edu.degree} signals={at(`education[${i}].degree`)} index={next()} />
-                  {(edu.field_of_study || at(`education[${i}].field_of_study`)) && (
-                    <Field label="field" value={edu.field_of_study} signals={at(`education[${i}].field_of_study`)} index={next()} />
+                  <Field
+                    label="institution"
+                    value={edu.institution}
+                    signals={at(`education[${i}].institution`)}
+                    index={next()}
+                  />
+                  <Field
+                    label="degree"
+                    value={edu.degree}
+                    signals={at(`education[${i}].degree`)}
+                    index={next()}
+                  />
+                  {(edu.field_of_study ||
+                    at(`education[${i}].field_of_study`)) && (
+                    <Field
+                      label="field"
+                      value={edu.field_of_study}
+                      signals={at(`education[${i}].field_of_study`)}
+                      index={next()}
+                    />
                   )}
                   <Field
                     label="dates"
-                    value={edu.start_date || edu.end_date ? `${edu.start_date ?? "?"} → ${edu.end_date ?? "?"}` : null}
+                    value={
+                      edu.start_date || edu.end_date
+                        ? `${edu.start_date ?? "?"} → ${edu.end_date ?? "?"}`
+                        : null
+                    }
                     signals={at(`education[${i}].dates`)}
                     index={next()}
                   />
@@ -348,17 +388,30 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                   >
                     <Field label="name" value={project.name} index={next()} />
                     {(project.start_date || project.end_date) && (
-                      <Field label="dates" value={`${project.start_date ?? "?"} → ${project.end_date ?? "?"}`} index={next()} />
+                      <Field
+                        label="dates"
+                        value={`${project.start_date ?? "?"} → ${project.end_date ?? "?"}`}
+                        index={next()}
+                      />
                     )}
                     {project.description && (
-                      <p className="reveal text-sm leading-relaxed text-ink-soft" style={revealStyle(next())}>
+                      <p
+                        className="reveal text-sm leading-relaxed text-ink-soft"
+                        style={revealStyle(next())}
+                      >
                         {project.description}
                       </p>
                     )}
                     {project.bullets.length > 0 && (
-                      <ul className="reveal space-y-1.5" style={revealStyle(next())}>
+                      <ul
+                        className="reveal space-y-1.5"
+                        style={revealStyle(next())}
+                      >
                         {project.bullets.map((b, j) => (
-                          <li key={j} className="pl-3 text-sm leading-relaxed text-ink-soft">
+                          <li
+                            key={j}
+                            className="pl-3 text-sm leading-relaxed text-ink-soft"
+                          >
                             <span className="-ml-3 mr-1 text-ink-faint">·</span>
                             {b}
                           </li>
@@ -375,7 +428,10 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                 As normalized by the parser — red means it replaced what you
                 actually wrote.
               </p>
-              <div className="reveal flex flex-wrap gap-1.5" style={revealStyle(next())}>
+              <div
+                className="reveal flex flex-wrap gap-1.5"
+                style={revealStyle(next())}
+              >
                 {result.skills_flat.map((skill) => (
                   <span
                     key={skill}
@@ -390,13 +446,20 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                 ))}
               </div>
               {skillSignals.length > 0 && (
-                <div className="reveal mt-4 space-y-1.5 border-t border-line pt-4" style={revealStyle(next())}>
+                <div
+                  className="reveal mt-4 space-y-1.5 border-t border-line pt-4"
+                  style={revealStyle(next())}
+                >
                   {skillSignals.map((s, i) => (
                     <div key={i} className="flex gap-2">
-                      <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${DOT[s.severity]}`} />
+                      <span
+                        className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${SEVERITY_DOT[s.severity]}`}
+                      />
                       <p
                         className={`text-sm leading-snug ${
-                          s.severity === "error" ? "text-error" : "text-ink-soft"
+                          s.severity === "error"
+                            ? "text-error"
+                            : "text-ink-soft"
                         }`}
                       >
                         {s.message}
@@ -406,7 +469,10 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                   {/* The "why" is the same for every skill signal — say it once. */}
                   {[...new Set(skillSignals.map((s) => s.why_it_matters))].map(
                     (why) => (
-                      <p key={why} className="pt-1.5 text-xs leading-relaxed text-ink-faint">
+                      <p
+                        key={why}
+                        className="pt-1.5 text-xs leading-relaxed text-ink-faint"
+                      >
                         {why}
                       </p>
                     ),

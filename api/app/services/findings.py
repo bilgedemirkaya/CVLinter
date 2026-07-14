@@ -12,7 +12,8 @@ Messages are user-facing: plain, precise, non-alarming.
 import re
 from typing import Any
 
-from app.models import ParseResponse, ParseSignal
+from app.models import Finding, ParseResponse, Severity
+from app.services.text_match import is_acronym_of, tokens, tokens_overlap
 
 LOW_CONFIDENCE = 0.75
 
@@ -41,12 +42,21 @@ _COMPANY_SUFFIX = re.compile(
 # Skill categories that don't belong on a software CV. A tech term normalized
 # into one of these (GCP -> "Good Clinical Practices", Health Care) is a
 # strong mis-read signal.
-_SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration"}
+SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration"}
 
 # "Excel" -> "Microsoft Excel" is a correct read even though the category is
 # Administration: the extra word is just the vendor. Suppress when the only
 # words the normalization added are these.
-_VENDOR_WORDS = {"microsoft", "adobe", "google", "amazon", "apache", "oracle", "ibm", "meta"}
+_VENDOR_WORDS = {
+    "microsoft",
+    "adobe",
+    "google",
+    "amazon",
+    "apache",
+    "oracle",
+    "ibm",
+    "meta",
+}
 
 # Correct normalizations our token heuristics can't see (curated from the
 # corpus as we find them).
@@ -55,19 +65,19 @@ _KNOWN_GOOD_READS = {
 }
 
 
-def _signal(
+def parse_finding(
     field_path: str,
-    severity: str,
+    severity: Severity,
     detected: Any,
     message: str,
     why: str,
     *,
     per_item: bool = False,
     confidence: float | None = None,
-) -> ParseSignal:
-    return ParseSignal(
+) -> Finding:
+    return Finding(
         field_path=field_path,
-        severity=severity,  # type: ignore[arg-type]
+        severity=severity,
         detected_value=str(detected) if detected is not None else "(empty)",
         message=message,
         why_it_matters=why,
@@ -76,12 +86,12 @@ def _signal(
     )
 
 
-def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
+def _contact_signals(parsed: ParseResponse) -> list[Finding]:
     signals = []
     contact = parsed.contact
     if not contact.name:
         signals.append(
-            _signal(
+            parse_finding(
                 "contact.name",
                 "error",
                 None,
@@ -92,7 +102,7 @@ def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
         )
     if not contact.email:
         signals.append(
-            _signal(
+            parse_finding(
                 "contact.email",
                 "error",
                 None,
@@ -103,7 +113,7 @@ def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
         )
     if not contact.phone:
         signals.append(
-            _signal(
+            parse_finding(
                 "contact.phone",
                 "warning",
                 None,
@@ -114,7 +124,7 @@ def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
         )
     if not contact.location:
         signals.append(
-            _signal(
+            parse_finding(
                 "contact.location",
                 "info",
                 None,
@@ -126,7 +136,7 @@ def _contact_signals(parsed: ParseResponse) -> list[ParseSignal]:
     return signals
 
 
-def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
+def _work_signals(parsed: ParseResponse) -> list[Finding]:
     signals = []
     for i, job in enumerate(parsed.work_experience):
         path = f"work_experience[{i}]"
@@ -134,7 +144,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
 
         if job.employer and _TITLE_WORDS.search(job.employer):
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.employer",
                     "error",
                     job.employer,
@@ -148,7 +158,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
             )
         if job.title and _COMPANY_SUFFIX.search(job.title):
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.title",
                     "error",
                     job.title,
@@ -161,7 +171,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
             )
         if not job.start_date and not job.end_date:
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.dates",
                     "warning",
                     None,
@@ -173,7 +183,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
             )
         if not job.bullets:
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.bullets",
                     "warning",
                     None,
@@ -185,7 +195,7 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
         elif any(len(b) < 20 for b in job.bullets):
             short = next(b for b in job.bullets if len(b) < 20)
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.bullets",
                     "info",
                     short,
@@ -198,14 +208,14 @@ def _work_signals(parsed: ParseResponse) -> list[ParseSignal]:
     return signals
 
 
-def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
+def _education_signals(parsed: ParseResponse) -> list[Finding]:
     signals = []
     for i, edu in enumerate(parsed.education):
         path = f"education[{i}]"
         label = edu.institution or f"entry {i + 1}"
         if not edu.start_date and not edu.end_date:
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.dates",
                     "warning",
                     None,
@@ -216,7 +226,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
             )
         if not edu.degree and not edu.field_of_study:
             signals.append(
-                _signal(
+                parse_finding(
                     f"{path}.degree",
                     "warning",
                     None,
@@ -228,7 +238,7 @@ def _education_signals(parsed: ParseResponse) -> list[ParseSignal]:
     return signals
 
 
-def _duplicate_signals(parsed: ParseResponse) -> list[ParseSignal]:
+def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
     """Flag entries that appear twice in the structured output.
 
     Two possible causes we can't yet tell apart: the document genuinely lists
@@ -247,7 +257,7 @@ def _duplicate_signals(parsed: ParseResponse) -> list[ParseSignal]:
         edu_key = (edu.institution.lower(), (edu.degree or "").lower())
         if edu_key in seen_edu:
             signals.append(
-                _signal(
+                parse_finding(
                     f"education[{i}].institution",
                     "warning",
                     edu.institution,
@@ -274,7 +284,7 @@ def _duplicate_signals(parsed: ParseResponse) -> list[ParseSignal]:
         )
         if work_key in seen_work:
             signals.append(
-                _signal(
+                parse_finding(
                     f"work_experience[{i}].employer",
                     "warning",
                     job.employer,
@@ -319,14 +329,14 @@ def _iter_entry_annotations(data: dict[str, Any]) -> list[tuple[str, str, dict]]
     return out
 
 
-def _confidence_signals(data: dict[str, Any]) -> list[ParseSignal]:
+def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
     signals = []
     for field_path, _field, ann in _iter_entry_annotations(data):
         confidence = ann.get("confidence")
         raw = ann.get("raw")
         if isinstance(confidence, (int, float)) and confidence < LOW_CONFIDENCE:
             signals.append(
-                _signal(
+                parse_finding(
                     field_path,
                     "warning",
                     raw,
@@ -341,34 +351,7 @@ def _confidence_signals(data: dict[str, Any]) -> list[ParseSignal]:
     return signals
 
 
-def _tokens(text: str) -> set[str]:
-    return {t for t in re.split(r"[^a-z0-9+#]+", text.lower()) if t}
-
-
-def _token_match(x: str, y: str) -> bool:
-    if x == y:
-        return True
-    # "c++"/"c#" ~ "c"
-    if x.strip("+#") == y.strip("+#"):
-        return True
-    # "rest"/"restful", "api"/"apis", "architecting"/"architecture"
-    if min(len(x), len(y)) >= 3 and (x.startswith(y) or y.startswith(x)):
-        return True
-    return len(x) >= 6 and len(y) >= 6 and x[:6] == y[:6]
-
-
-def _is_acronym_of(raw: str, name: str) -> bool:
-    """ "AWS" ~ "Amazon Web Services", "CNNs" ~ "Convolutional Neural Networks"."""
-    letters = re.sub(r"[^a-z]", "", raw.lower())
-    initials = "".join(w[0] for w in re.findall(r"[a-z]+", name.lower()))
-    return len(letters) > 1 and initials in (letters, letters.rstrip("s"))
-
-
-def _tokens_overlap(a: set[str], b: set[str]) -> bool:
-    return any(_token_match(x, y) for x in a for y in b)
-
-
-def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
+def _skill_signals(data: dict[str, Any]) -> list[Finding]:
     signals = []
     seen: set[str] = set()
     skills = data.get("skill")
@@ -398,13 +381,13 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
         if not explicitly_listed and not re.search(r"[A-Z0-9+#]", raw):
             continue
 
-        raw_tokens, name_tokens = _tokens(raw), _tokens(name)
-        cross_domain = category in _SUSPECT_SKILL_CATEGORIES
-        renamed = not _tokens_overlap(raw_tokens, name_tokens)
+        raw_tokens, name_tokens = tokens(raw), tokens(name)
+        cross_domain = category in SUSPECT_SKILL_CATEGORIES
+        renamed = not tokens_overlap(raw_tokens, name_tokens)
         # A clean acronym expansion (AWS -> Amazon Web Services) is a correct
         # read — unless it landed in the wrong domain (GCP -> Good Clinical
         # Practices), which the cross_domain check still catches.
-        if renamed and _is_acronym_of(raw, name) and not cross_domain:
+        if renamed and is_acronym_of(raw, name) and not cross_domain:
             continue
         # Corpus-curated correct reads (e.g. ES6 -> ECMAScript 2015).
         if any(t in raw_tokens for t, n in _KNOWN_GOOD_READS if n == name.lower()):
@@ -412,11 +395,7 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
         # Not renamed and the normalization only added vendor words
         # (Excel -> Microsoft Excel): a correct read, whatever the category.
         if not renamed and cross_domain:
-            added = {
-                t
-                for t in name_tokens
-                if not _tokens_overlap({t}, raw_tokens)
-            }
+            added = {t for t in name_tokens if not tokens_overlap({t}, raw_tokens)}
             if added <= _VENDOR_WORDS:
                 continue
 
@@ -425,10 +404,9 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
             # A skill the candidate explicitly listed being misread is a
             # factual error, as is a replaced term landing in the wrong
             # domain. Oddities inferred from prose stay quiet notes.
-            if explicitly_listed or (renamed and cross_domain):
-                severity = "error"
-            else:
-                severity = "info"
+            severity: Severity = (
+                "error" if explicitly_listed or (renamed and cross_domain) else "info"
+            )
             why = (
                 "Keyword matching runs on the normalized skill, not your "
                 "words — recruiters searching for what you actually wrote "
@@ -443,7 +421,9 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
             else:
                 message = f'"{raw.strip()}" was read as "{name}".'
             signals.append(
-                _signal(f"skills[{i}]", severity, name, message, why, per_item=True)
+                parse_finding(
+                    f"skills[{i}]", severity, name, message, why, per_item=True
+                )
             )
     return signals
 
@@ -451,10 +431,29 @@ def _skill_signals(data: dict[str, Any]) -> list[ParseSignal]:
 _SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 
 
-def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[ParseSignal]:
+def _document_signals(doc: dict[str, Any]) -> list[Finding]:
+    """Document-level parse risks. A scanned CV is the biggest one: the text
+    only exists because OCR recovered it, and many ATS won't even try."""
+    if (doc.get("meta") or {}).get("isOcrd") is True:
+        return [
+            parse_finding(
+                "document",
+                "warning",
+                "scanned document (OCR)",
+                "This CV is a scanned image — the text had to be recovered by OCR.",
+                "OCR extraction is far less reliable than reading real text, "
+                "and some ATS reject scanned CVs outright. Export a text-based "
+                "PDF instead.",
+            )
+        ]
+    return []
+
+
+def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     data = doc.get("data") or {}
     signals = (
-        _contact_signals(parsed)
+        _document_signals(doc)
+        + _contact_signals(parsed)
         + _work_signals(parsed)
         + _education_signals(parsed)
         + _duplicate_signals(parsed)

@@ -1,0 +1,402 @@
+"""Content lint: code-review-style findings about the CV's substance.
+
+Content-lane rules for the shared Finding engine — same type, same rendering
+pipeline, same telemetry path as parse signals, and never touching the parse
+score (enforced in score.py). Aggregated in the UI as a findings tally, the
+ESLint model — never a quality grade; see ROADMAP Phase 2 for why.
+
+Severity in this lane: "warning" renders as "to fix", "info" as "to
+consider". "error" is reserved for the parse lane — nothing about writing
+style is an error.
+
+The word lists are placeholders for the recruiter co-founder to own.
+"""
+
+import re
+from typing import Any
+
+from app.models import SECTION_HEADING_MARKERS, Finding, ParseResponse, Severity
+from app.services.findings import SUSPECT_SKILL_CATEGORIES
+from app.services.text_match import is_acronym_of, tokens, tokens_overlap
+
+# --- knobs (published on /methodology) ---------------------------------------
+
+WEAK_OPENERS = (
+    "responsible for",
+    "worked on",
+    "worked with",
+    "helped",
+    "assisted",
+    "participated in",
+    "involved in",
+    "tasked with",
+    "duties included",
+)
+
+LONG_BULLET_WORDS = 45
+FRAGMENT_MAX_WORDS = 4
+MAX_CONVENTIONAL_PAGES = 2
+SKILL_LIST_CAP = 8  # aggregate findings name at most this many skills
+
+_HAS_METRIC = re.compile(r"\d|%|\$")
+_FIRST_PERSON = re.compile(r"\b(I|my|My)\b")
+
+
+def content_finding(
+    rule: str,
+    field_path: str,
+    severity: Severity,
+    detected: Any,
+    message: str,
+    why: str,
+    *,
+    per_item: bool = True,
+) -> Finding:
+    return Finding(
+        lane="content",
+        rule=rule,
+        field_path=field_path,
+        severity=severity,
+        detected_value=str(detected) if detected is not None else "(empty)",
+        message=message,
+        why_it_matters=why,
+        affects_single_item=per_item,
+    )
+
+
+# --- bullet rules -------------------------------------------------------------
+
+
+def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
+    findings = []
+    for i, job in enumerate(parsed.work_experience):
+        label = job.employer or job.title or f"role {i + 1}"
+        path = f"work_experience[{i}].bullets"
+
+        for bullet in job.bullets:
+            lowered = bullet.lower()
+            opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
+            if opener:
+                findings.append(
+                    content_finding(
+                        "weak-opener",
+                        path,
+                        "warning",
+                        bullet[:60],
+                        f'A bullet under {label} opens with "{opener}" — that '
+                        "describes responsibility, not impact.",
+                        "Recruiters skim for outcomes; a weak opener buries "
+                        "yours behind filler.",
+                    )
+                )
+
+            words = len(bullet.split())
+            if words > LONG_BULLET_WORDS:
+                findings.append(
+                    content_finding(
+                        "long-bullet",
+                        path,
+                        "info",
+                        bullet[:60],
+                        f"A bullet under {label} runs {words} words — "
+                        "consider splitting it.",
+                        "Bullets over a couple of lines stop being skimmable "
+                        "and stop being read.",
+                    )
+                )
+            # short-but-not-mangled: the parse lane owns <20-char fragments
+            elif words <= FRAGMENT_MAX_WORDS and len(bullet) >= 20:
+                findings.append(
+                    content_finding(
+                        "fragment-bullet",
+                        path,
+                        "info",
+                        bullet,
+                        f'"{bullet}" under {label} reads as a fragment.',
+                        "A fragment spends a line without making a claim.",
+                    )
+                )
+
+            if _FIRST_PERSON.search(bullet):
+                findings.append(
+                    content_finding(
+                        "first-person",
+                        path,
+                        "info",
+                        bullet[:60],
+                        f"A bullet under {label} uses first person.",
+                        'CV convention is implied first person; "I" reads as unedited.',
+                    )
+                )
+
+        if len(job.bullets) >= 2 and not any(
+            _HAS_METRIC.search(b) for b in job.bullets
+        ):
+            findings.append(
+                content_finding(
+                    "no-metric",
+                    path,
+                    "warning",
+                    label,
+                    f"No bullet under {label} shows a measurable outcome.",
+                    "Numbers are what make claims credible — scale, speed, "
+                    "money, users, anything countable.",
+                )
+            )
+    return findings
+
+
+# --- skills coherence ---------------------------------------------------------
+
+
+def _skill_annotations(doc: dict[str, Any]) -> list[dict[str, Any]]:
+    skills = (doc.get("data") or {}).get("skill")
+    return (
+        [s for s in skills if isinstance(s, dict)] if isinstance(skills, list) else []
+    )
+
+
+def _evidence_text(parsed: ParseResponse) -> str:
+    parts = [parsed.summary or ""]
+    for job in parsed.work_experience:
+        parts.extend(job.bullets)
+    for project in parsed.projects:
+        parts.append(project.description or "")
+        parts.extend(project.bullets)
+    return " ".join(parts).lower()
+
+
+# Uppercase headings that end a skills section when slicing raw text —
+# sections that conventionally follow it. Title-case subsection labels inside
+# a skills block ("Languages:") don't match; headings are matched uppercase.
+_SKILLS_SECTION_END_MARKERS = (
+    SECTION_HEADING_MARKERS["experience"]
+    + SECTION_HEADING_MARKERS["education"]
+    + (
+        "PROJECTS",
+        "CERTIFICATIONS",
+        "PUBLICATIONS",
+        "AWARDS",
+        "LANGUAGES",
+        "REFERENCES",
+    )
+)
+
+
+def _skills_section_text(doc: dict[str, Any]) -> str | None:
+    """The raw-text slice of the CV's skills section, or None if no heading.
+
+    This is the ground truth for "the candidate listed it": Affinda dedupes
+    skills, so one mentioned in both a bullet and the skills section gets a
+    single annotation whose source points at the bullet — source alone can't
+    say what the skills section contains, but the extracted text can.
+    """
+    raw_text = (doc.get("data") or {}).get("rawText")
+    if not isinstance(raw_text, str):
+        return None
+    starts = [
+        i for m in SECTION_HEADING_MARKERS["skills"] if (i := raw_text.find(m)) != -1
+    ]
+    if not starts:
+        return None
+    start = min(starts)
+    ends = [
+        i
+        for m in _SKILLS_SECTION_END_MARKERS
+        if (i := raw_text.find(m, start + 1)) != -1
+    ]
+    return raw_text[start : min(ends)] if ends else raw_text[start:]
+
+
+def _term_in_text(term: str, text: str) -> bool:
+    # whole-term match ("Java" must not match inside "JavaScript"), tolerant
+    # of line breaks inside multi-word terms
+    pattern = re.escape(term).replace(r"\ ", r"\s+")
+    return bool(
+        re.search(rf"(?<![A-Za-z0-9]){pattern}(?![A-Za-z0-9])", text, re.IGNORECASE)
+    )
+
+
+def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
+    findings = []
+    annotations = _skill_annotations(doc)
+    skills_text = _skills_section_text(doc)
+
+    def listed(term: str) -> bool:
+        return skills_text is not None and _term_in_text(term, skills_text)
+
+    if skills_text is not None:
+        explicit_raws = [
+            clean
+            for ann in annotations
+            if isinstance(ann.get("raw"), str)
+            and len(clean := ann["raw"].strip(" ,.;()")) >= 2
+            and listed(clean)
+        ]
+    else:
+        # no skills heading in the raw text — fall back to Affinda's source
+        # field (absent source usually means the skills section)
+        explicit_raws = [
+            ann["raw"].strip(" ,.;()")
+            for ann in annotations
+            if isinstance(ann.get("raw"), str)
+            and (ann.get("parsed") or {}).get("source") is None
+        ]
+
+    # Listed but never evidenced: what the candidate wrote in the skills
+    # section that no bullet, summary, or project ever demonstrates.
+    evidence = _evidence_text(parsed)
+    unevidenced = [
+        raw
+        for raw in dict.fromkeys(explicit_raws)  # dedupe, keep order
+        if len(raw) >= 2 and raw.lower() not in evidence
+    ]
+    if unevidenced:
+        shown = ", ".join(unevidenced[:SKILL_LIST_CAP])
+        more = len(unevidenced) - SKILL_LIST_CAP
+        findings.append(
+            content_finding(
+                "skill-unevidenced",
+                "skills",
+                "info",
+                shown,
+                f"Listed in skills but not shown in any bullet: {shown}"
+                + (f" (+{more} more)" if more > 0 else "")
+                + ".",
+                "A recruiter can't verify a skill no experience demonstrates; "
+                "the strongest skills sections are receipts for the bullets.",
+                per_item=False,
+            )
+        )
+
+    # Evidenced but not listed: software the parser found in prose that the
+    # skills section never mentions. Reported in the candidate's own words —
+    # normalized names can be parser inventions (raw "engine," became
+    # "UNIGINE Engine"), and we never advise adding those.
+    explicit_token_sets = [tokens(raw) for raw in explicit_raws]
+    unlisted = []
+    seen_unlisted: set[str] = set()
+    for ann in annotations:
+        parsed_skill = ann.get("parsed") or {}
+        if parsed_skill.get("isSoftware") is not True:
+            continue
+        raw = ann.get("raw")
+        name = parsed_skill.get("name")
+        if not isinstance(raw, str) or not isinstance(name, str):
+            continue
+        raw_clean = raw.strip(" ,.;()")
+        if len(raw_clean) < 2 or raw_clean.lower() in seen_unlisted:
+            continue
+        # lowercase prose fragments aren't skills the candidate claimed;
+        # real tech terms carry a capital, digit, or symbol
+        if not re.search(r"[A-Z0-9+#]", raw_clean):
+            continue
+        # a normalization the parse lane distrusts (renamed beyond an acronym
+        # expansion, or landed cross-domain) is no basis for advice
+        if parsed_skill.get("category") in SUSPECT_SKILL_CATEGORIES:
+            continue
+        raw_tokens, name_tokens = tokens(raw_clean), tokens(name)
+        if not tokens_overlap(raw_tokens, name_tokens) and not is_acronym_of(
+            raw_clean, name
+        ):
+            continue
+        if listed(raw_clean) or listed(name):
+            continue
+        if any(
+            tokens_overlap(raw_tokens | name_tokens, ts) for ts in explicit_token_sets
+        ):
+            continue
+        seen_unlisted.add(raw_clean.lower())
+        unlisted.append(raw_clean)
+    if explicit_raws and unlisted:
+        shown = ", ".join(unlisted[:SKILL_LIST_CAP])
+        findings.append(
+            content_finding(
+                "skill-unlisted",
+                "skills",
+                "info",
+                shown,
+                f"In your bullets but not your skills section: {shown}.",
+                "Keyword filters usually run on the skills section; tech "
+                "that only lives in prose can be missed.",
+                per_item=False,
+            )
+        )
+    return findings
+
+
+# --- format rules -------------------------------------------------------------
+
+
+def _format_findings(doc: dict[str, Any]) -> list[Finding]:
+    findings = []
+    meta = doc.get("meta") or {}
+
+    pages = meta.get("pages")
+    page_count = len(pages) if isinstance(pages, list) else 0
+    if page_count > MAX_CONVENTIONAL_PAGES:
+        findings.append(
+            content_finding(
+                "page-count",
+                "document",
+                "info",
+                page_count,
+                f"Your CV is {page_count} pages — engineering CVs are "
+                "conventionally 1–2.",
+                "Reviewers skim page 1; extra pages dilute the strongest material.",
+                per_item=False,
+            )
+        )
+
+    if _looks_two_column(doc):
+        findings.append(
+            content_finding(
+                "two-column",
+                "document",
+                "info",
+                "two-column layout",
+                "Your CV appears to use a two-column layout.",
+                "Two-column layouts parse fine in some ATSs and badly in "
+                "others — single-column is the safe choice.",
+                per_item=False,
+            )
+        )
+    return findings
+
+
+def _looks_two_column(doc: dict[str, Any]) -> bool:
+    """Entry-level annotations starting in two distinct x-bands. Conservative:
+    single-column CVs have every entry anchored at the left margin."""
+    data = doc.get("data") or {}
+    meta = doc.get("meta") or {}
+    pages = meta.get("pages")
+    if not isinstance(pages, list) or not pages:
+        return False
+    width = pages[0].get("width")
+    if not isinstance(width, (int, float)) or width <= 0:
+        return False
+
+    x_fractions = []
+    for key in ("workExperience", "education", "project"):
+        for entry in data.get(key) or []:
+            rect = entry.get("rectangle") if isinstance(entry, dict) else None
+            if isinstance(rect, dict) and isinstance(rect.get("x0"), (int, float)):
+                x_fractions.append(rect["x0"] / width)
+
+    if len(x_fractions) < 4:
+        return False
+    left = sum(1 for x in x_fractions if x < 0.20)
+    right = sum(1 for x in x_fractions if x > 0.45)
+    return left >= 2 and right >= 2
+
+
+_SEVERITY_ORDER = {"warning": 0, "info": 1}
+
+
+def detect_content(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
+    findings = (
+        _bullet_findings(parsed)
+        + _skills_coherence(doc, parsed)
+        + _format_findings(doc)
+    )
+    return sorted(findings, key=lambda f: _SEVERITY_ORDER[f.severity])

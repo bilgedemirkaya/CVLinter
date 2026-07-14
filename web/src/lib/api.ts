@@ -56,8 +56,9 @@ export interface OriginalSection {
 
 // One finding engine, two lanes: "parse" findings are mis-parses and feed
 // the score; "content" findings (Phase 2) are lint and never touch it.
-export interface ParseSignal {
+export interface Finding {
   lane: "parse" | "content";
+  rule: string | null;
   field_path: string;
   severity: "error" | "warning" | "info";
   detected_value: string;
@@ -99,7 +100,7 @@ export interface ParseResponse {
   skill_categories: SkillCategory[];
   skills_flat: string[];
   original_sections: OriginalSection[];
-  parse_signals: ParseSignal[];
+  findings: Finding[];
   score: ParseScore | null;
   raw: Record<string, unknown>;
 }

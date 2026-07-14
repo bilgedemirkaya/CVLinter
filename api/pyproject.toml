@@ -1,10 +1,11 @@
 [project]
 name = "api"
 version = "0.1.0"
-description = "Add your description here"
+description = "Cvlinter API: CV parsing, mis-parse detection, parse score, content lint"
 requires-python = ">=3.12"
 dependencies = [
     "affinda>=4.28.9",
+    "anthropic>=0.116.0",
     "fastapi>=0.139.0",
     "httpx>=0.28.1",
     "pydantic>=2.13.4",
@@ -15,6 +16,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.7.0",
     "mypy>=2.2.0",
     "pytest>=9.1.1",
     "ruff>=0.15.21",
@@ -29,13 +31,33 @@ line-length = 88
 extend-exclude = ["app/affinda_models"]  # generated code
 
 [tool.ruff.lint]
-extend-select = ["I"]  # import sorting
+extend-select = [
+    "I",   # import sorting
+    "B",   # bugbear: likely bugs
+    "UP",  # pyupgrade: modern syntax
+    "SIM", # simplify
+    "C4",  # comprehensions
+    "RUF", # ruff-native rules
+]
+# Typographic dashes and bullet glyphs are intentional: en dashes in user
+# copy, bullet characters in the bullet-prefix regex.
+allowed-confusables = ["–", "⁃", "·"]
 
 [tool.mypy]
-files = ["main.py", "app"]
+files = ["main.py", "app", "scripts"]
 exclude = ["app/affinda_models"]  # generated code
+explicit_package_bases = true
 check_untyped_defs = true
+disallow_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+strict_equality = true
 
 [[tool.mypy.overrides]]
 module = ["affinda.*", "azure.*", "dotenv"]
 ignore_missing_imports = true
+
+# Tests are deliberately not type-checked: they monkeypatch and rely on
+# Pydantic's runtime dict-coercion, which mypy can't see. Pytest exercises
+# them; mypy guards the production code.

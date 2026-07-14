@@ -57,7 +57,9 @@ def save(reference: str, name: str) -> None:
 
     matches = [p for p in CACHE.glob("*.json") if p.stem.startswith(reference)]
     if len(matches) > 1:
-        sys.exit(f"{len(matches)} cache entries match {reference!r} — use more characters")
+        sys.exit(
+            f"{len(matches)} cache entries match {reference!r} — use more characters"
+        )
     if matches:
         target.write_text(matches[0].read_text())
         print(f"saved {target} (from local cache)")

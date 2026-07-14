@@ -9,17 +9,18 @@ curated fixtures in fixtures/. Usage, from api/:
 
 import json
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
-from app.services.mapper import map_resume  # noqa: E402
-from app.services.parse_signals import detect_signals  # noqa: E402
+from app.services.findings import detect_signals
+from app.services.mapper import map_resume
 
 API_DIR = Path(__file__).parents[1]
 
 
-def iter_corpus():
+def iter_corpus() -> Iterator[tuple[str, dict]]:
     """Yield (label, doc), fixtures first, then cached parses not already seen."""
     seen_ids = set()
     for path in sorted((API_DIR / "fixtures").glob("*_parse.json")):
@@ -35,17 +36,22 @@ def iter_corpus():
 
 
 def report(label: str, doc: dict) -> None:
-    signals = detect_signals(doc, map_resume(doc))
+    from app.services.content_lint import detect_content
+
+    parsed = map_resume(doc)
+    findings = detect_signals(doc, parsed) + detect_content(doc, parsed)
     counts = {
-        s: sum(1 for x in signals if x.severity == s)
+        s: sum(1 for x in findings if x.severity == s)
         for s in ("error", "warning", "info")
     }
+    lint = sum(1 for x in findings if x.lane == "content")
     print(
-        f"\n{label} — {counts['error']} error, "
-        f"{counts['warning']} warning, {counts['info']} info"
+        f"\n{label} — {counts['error']} error, {counts['warning']} warning, "
+        f"{counts['info']} info ({lint} content lint)"
     )
-    for s in signals:
-        print(f"  [{s.severity:7}] {s.field_path}: {s.message}")
+    for s in findings:
+        lane = "lint" if s.lane == "content" else "parse"
+        print(f"  [{lane}|{s.severity:7}] {s.field_path}: {s.message}")
 
 
 if __name__ == "__main__":

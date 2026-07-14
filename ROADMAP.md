@@ -51,10 +51,30 @@ CV survive an ATS," with every point traceable to a visible signal.
 ## Phase 2 — Content signals (the linter grows rules)
 
 Goal: code-review-style feedback on the CV's substance. Content lint is a
-separate lane from parse signals — quality vs parseability — carried in its
-own response field and **never touching the parse score**. No content score
-in 2a: findings only, like a linter without a grade (revisit with the
-recruiter co-founder).
+separate lane from parse signals — quality vs parseability — and **never
+touches the parse score**.
+
+**Decided: there is no content-quality score, ever.** Real ATS scoring is
+either parseability (can the machine read it) or JD-relevance (does it match
+this role); a standalone "your content is 62/100" is exactly the fictional
+number this product is positioned against. The parse score is a score
+because parseability is objective and machine-measurable; content quality
+is a judgment with no ground truth. Content lint therefore aggregates the
+ESLint way — a **findings tally, not a grade**:
+
+```
+Content lint: 3 things to fix, 5 to consider
+  ⚠ 3 bullets describe responsibility, not impact
+  ⚠ 2 roles have no evidence of outcome
+  · 1 bullet over 45 words
+  · 4 first-person openers
+```
+
+Counts of concrete, itemized, defensible issues — every one traces to a
+specific bullet. This answers "am I in good shape?" without fabricating a
+quality percentage. The only legitimate content-adjacent number is
+JD-relative ("you evidence 6 of 10 requirements for this role") and that
+lives in Phase 3, anchored to a concrete job description.
 
 ### 2a — Deterministic lint (no LLM, no new costs)
 
@@ -64,14 +84,27 @@ recruiter co-founder).
   rendering pipeline, same telemetry path; `content_lint.py` only
   contributes rules. (The shared type gets its rename from ParseSignal to
   Finding in this milestone's first commit.)
+- Severity mapping for the content lane: `warning` renders as "to fix",
+  `info` as "to consider"; `error` is reserved for the parse lane — nothing
+  about writing style is an *error*.
 - Launch rules: weak bullet openers ("Responsible for", "Worked on",
   "Helped"…), role with zero quantified bullets, bullet too long (wall of
   text) / fragment, first-person pronouns, stack coherence both ways (skill
   listed but never evidenced in bullets; tech evidenced repeatedly but
   missing from skills).
+- Format checks (split across lanes by what they actually measure):
+  - scanned/image-based CV via Affinda's `meta.isOcrd` — **parse lane**
+    (OCR genuinely degrades extraction; this may be the single highest-value
+    check for parseability),
+  - page count from `meta.pages` — content lane ("3 pages; engineering CVs
+    are conventionally 1–2"),
+  - two-column layout detection from annotation rectangle geometry —
+    content-lane note flagging parse *risk* on other ATSs,
+  - font sanity (stretch: requires inspecting the uploaded file itself
+    with a PDF library, not the parse response).
 - Findings render under bullets in the preview (amber/teal, visually
-  distinct from red mis-parses); the summary line separates the two lanes
-  by the `lane` field.
+  distinct from red mis-parses), with the tally-style summary above;
+  the summary line separates the two lanes by the `lane` field.
 - Methodology page gains a "Content lint" section listing every rule.
 - Corpus precision pass before shipping, same as parse signals. The
   weak-verb and buzzword lists are the recruiter co-founder's to own.
@@ -99,6 +132,10 @@ advice.
 
 - Embeddings (text-embedding-3-small) for semantic match; show which
   requirements the CV actually evidences vs. merely mentions.
+- This is the one place a content-adjacent number is legitimate: "you
+  evidence 6 of 10 requirements for this role" is defensible because it's
+  anchored to a concrete JD — unlike the free-floating quality grade Phase 2
+  deliberately refuses to produce.
 - Explicitly counter-positioned to Jobscan: "you match this; here's what you
   can't credibly claim."
 

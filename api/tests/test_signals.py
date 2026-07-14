@@ -1,7 +1,7 @@
 """Mis-parse detection: the rules that make the preview worth showing."""
 
+from app.services.findings import detect_signals
 from app.services.mapper import map_resume
-from app.services.parse_signals import detect_signals
 
 
 def _signals(doc):
@@ -114,12 +114,26 @@ def test_duplicate_entries_are_flagged():
     doc = {
         "data": {
             "education": [
-                {"organization": "Northeastern University", "accreditation": {"education": "MS"}},
-                {"organization": "Northeastern University", "accreditation": {"education": "MS"}},
+                {
+                    "organization": "Northeastern University",
+                    "accreditation": {"education": "MS"},
+                },
+                {
+                    "organization": "Northeastern University",
+                    "accreditation": {"education": "MS"},
+                },
             ],
             "workExperience": [
-                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2020-01-01"}},
-                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2020-01-01"}},
+                {
+                    "organization": "Acme",
+                    "jobTitle": "Engineer",
+                    "dates": {"startDate": "2020-01-01"},
+                },
+                {
+                    "organization": "Acme",
+                    "jobTitle": "Engineer",
+                    "dates": {"startDate": "2020-01-01"},
+                },
             ],
         }
     }
@@ -139,8 +153,16 @@ def test_legitimate_repeats_are_not_duplicates():
             ],
             "workExperience": [
                 # a return stint with different dates: not a duplicate
-                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2018-01-01", "endDate": "2019-01-01"}},
-                {"organization": "Acme", "jobTitle": "Engineer", "dates": {"startDate": "2021-01-01", "isCurrent": True}},
+                {
+                    "organization": "Acme",
+                    "jobTitle": "Engineer",
+                    "dates": {"startDate": "2018-01-01", "endDate": "2019-01-01"},
+                },
+                {
+                    "organization": "Acme",
+                    "jobTitle": "Engineer",
+                    "dates": {"startDate": "2021-01-01", "isCurrent": True},
+                },
             ],
         }
     }

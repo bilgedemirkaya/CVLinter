@@ -1,8 +1,9 @@
 """Shared test setup.
 
-Importing `main` autoloads the repo-root .env (real Affinda credentials), so
-credentials are stripped AFTER the import — no test can ever reach the live
-Affinda API. A test once did, silently; this ordering is load-bearing.
+Tests must never reach the live Affinda API (a test once did, silently).
+Importing `main` autoloads the repo-root .env, but load_dotenv never
+overrides variables that already exist — so the credentials are pinned to
+empty BEFORE the import, and no import ordering is load-bearing.
 """
 
 import json
@@ -12,15 +13,12 @@ from pathlib import Path
 import pytest
 
 os.environ["PARSE_RATE_LIMIT_PER_HOUR"] = "10000"  # read at main import time
+for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID"):
+    os.environ[_var] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import app.services.affinda_parser as affinda_parser  # noqa: E402
 from main import app  # noqa: E402
-
-for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID"):
-    os.environ.pop(_var, None)
-affinda_parser._parser = None
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
 

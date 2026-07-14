@@ -1,0 +1,239 @@
+"""Content lint: findings tally, never a grade; content lane, never scored."""
+
+from app.services.content_lint import detect_content
+from app.services.findings import detect_signals
+from app.services.mapper import map_resume
+
+
+def _lint(doc):
+    parsed = map_resume(doc)
+    return detect_content(doc, parsed), parsed
+
+
+def _doc(bullets, skills=None, raw_skill_annotations=None, meta=None, raw_text=None):
+    return {
+        "data": {
+            "rawText": raw_text,
+            "name": {"raw": "Jane Doe"},
+            "emails": ["j@e.com"],
+            "workExperience": [
+                {
+                    "organization": "Acme",
+                    "jobTitle": "Engineer",
+                    "dates": {"startDate": "2020-01-01", "isCurrent": True},
+                    "jobDescription": "\n".join(f"• {b}" for b in bullets),
+                }
+            ],
+            "education": [{"organization": "MIT"}],
+            "skill": raw_skill_annotations or [],
+            "skills": skills or [{"name": "Python"}],
+        },
+        "meta": meta or {},
+    }
+
+
+def test_weak_opener_is_to_fix():
+    findings, _ = _lint(
+        _doc(["Responsible for maintaining the payments dashboard every day"])
+    )
+    weak = [f for f in findings if f.rule == "weak-opener"]
+    assert len(weak) == 1
+    assert weak[0].lane == "content"
+    assert weak[0].severity == "warning"
+    assert '"responsible for"' in weak[0].message
+
+
+def test_strong_bullets_pass():
+    findings, _ = _lint(
+        _doc(
+            [
+                "Rebuilt the ingest pipeline, cutting p99 latency 40%",
+                "Led a team of 4 through the v2 migration in 6 weeks",
+            ]
+        )
+    )
+    assert not any(f.rule in ("weak-opener", "no-metric") for f in findings)
+
+
+def test_no_metric_role_flagged():
+    findings, _ = _lint(
+        _doc(
+            [
+                "Built scalable features for the core product platform",
+                "Improved performance of the main dashboard significantly",
+            ]
+        )
+    )
+    no_metric = [f for f in findings if f.rule == "no-metric"]
+    assert len(no_metric) == 1
+    assert no_metric[0].severity == "warning"
+
+
+def test_long_bullet_and_first_person():
+    long_bullet = "built " + "very " * 45 + "large systems"
+    findings, _ = _lint(_doc([long_bullet, "I shipped the 2024 roadmap alone"]))
+    rules = {f.rule for f in findings}
+    assert "long-bullet" in rules
+    assert "first-person" in rules
+    assert all(
+        f.severity == "info"
+        for f in findings
+        if f.rule in ("long-bullet", "first-person")
+    )
+
+
+def test_content_lane_has_no_errors(sample_doc):
+    parsed = map_resume(sample_doc)
+    findings = detect_content(sample_doc, parsed)
+    assert findings, "expected some lint on the sample CV"
+    assert all(f.lane == "content" for f in findings)
+    assert all(f.severity in ("warning", "info") for f in findings)
+    assert all(f.rule for f in findings)
+
+
+def test_unevidenced_skills_aggregate():
+    annotations = [
+        {"raw": "Kubernetes", "parsed": {"name": "Kubernetes", "isSoftware": True}},
+        {
+            "raw": "Rust,",
+            "parsed": {"name": "Rust (Programming Language)", "isSoftware": True},
+        },
+    ]
+    findings, _ = _lint(
+        _doc(
+            ["Shipped the payments dashboard used by 3 teams"],
+            raw_skill_annotations=annotations,
+        )
+    )
+    unevidenced = [f for f in findings if f.rule == "skill-unevidenced"]
+    assert len(unevidenced) == 1  # one aggregate finding, not one per skill
+    assert "Kubernetes" in unevidenced[0].message
+    assert "Rust" in unevidenced[0].message
+
+
+def test_unlisted_uses_skills_section_text_not_source():
+    """Affinda dedupes: a skill in both a bullet and the skills section gets
+    one annotation sourced from the bullet. The raw text decides listed-ness."""
+    annotations = [
+        # listed in the skills section, but annotation points at the bullet
+        {
+            "raw": "TypeScript,",
+            "parsed": {
+                "name": "TypeScript",
+                "isSoftware": True,
+                "source": {"section": "workExperience"},
+            },
+        },
+        # genuinely only in a bullet -> the one honest suggestion
+        {
+            "raw": "XML",
+            "parsed": {
+                "name": "Extensible Markup Language (XML)",
+                "isSoftware": True,
+                "source": {"section": "workExperience"},
+            },
+        },
+    ]
+    findings, _ = _lint(
+        _doc(
+            ["Standardized TypeScript structures, cutting XML ingestion 30%"],
+            raw_skill_annotations=annotations,
+            raw_text="EXPERIENCE\nAcme\nSKILLS\nLanguages: TypeScript, Python",
+        )
+    )
+    unlisted = [f for f in findings if f.rule == "skill-unlisted"]
+    assert len(unlisted) == 1
+    assert "TypeScript" not in unlisted[0].message
+    # reported in the candidate's words, not the normalizer's
+    assert "XML" in unlisted[0].message
+    assert "Extensible Markup Language" not in unlisted[0].message
+
+
+def test_unlisted_never_suggests_parser_inventions():
+    annotations = [
+        # prose fragment normalized into a product ("scoring engine" -> game engine)
+        {
+            "raw": "engine,",
+            "parsed": {
+                "name": "UNIGINE Engine",
+                "isSoftware": True,
+                "source": {"section": "project"},
+            },
+        },
+        # cross-domain misread the parse lane already flags red
+        {
+            "raw": "V3",
+            "parsed": {
+                "name": "Hl7 V3",
+                "isSoftware": True,
+                "category": "Health Care",
+                "source": {"section": "workExperience"},
+            },
+        },
+        # renamed beyond recognition (CVLinter -> Clinker)
+        {
+            "raw": "CVLinter",
+            "parsed": {
+                "name": "Clinker",
+                "isSoftware": True,
+                "source": {"section": "project"},
+            },
+        },
+    ]
+    findings, _ = _lint(
+        _doc(
+            ["Architected the scoring engine for the V3 CVLinter platform"],
+            raw_skill_annotations=annotations,
+            raw_text="EXPERIENCE\nAcme\nSKILLS\nLanguages: Python",
+        )
+    )
+    assert not any(f.rule == "skill-unlisted" for f in findings)
+
+
+def test_page_count_rule():
+    meta = {"pages": [{"pageIndex": i, "width": 600.0} for i in range(3)]}
+    findings, _ = _lint(_doc(["Cut costs 20% across 3 services"], meta=meta))
+    pages = [f for f in findings if f.rule == "page-count"]
+    assert len(pages) == 1
+    assert "3 pages" in pages[0].message
+
+
+def test_two_column_layout_detected():
+    def entry(x0):
+        return {
+            "organization": f"Org{x0}",
+            "jobTitle": "Engineer",
+            "dates": {"startDate": "2020-01-01"},
+            "jobDescription": "• Shipped 3 things",
+            "rectangle": {"x0": x0, "x1": x0 + 200, "pageIndex": 0},
+        }
+
+    doc = {
+        "data": {
+            "name": {"raw": "Jane Doe"},
+            "emails": ["j@e.com"],
+            # two entries anchored at the left margin, two in a right column
+            "workExperience": [entry(40), entry(40), entry(340), entry(340)],
+            "education": [{"organization": "MIT"}],
+            "skills": [{"name": "Python"}],
+        },
+        "meta": {"pages": [{"pageIndex": 0, "width": 600.0}]},
+    }
+    findings, _ = _lint(doc)
+    assert any(f.rule == "two-column" for f in findings)
+
+    # single-column: same entries all at the left margin -> no flag
+    doc["data"]["workExperience"] = [entry(40) for _ in range(4)]
+    findings, _ = _lint(doc)
+    assert not any(f.rule == "two-column" for f in findings)
+
+
+def test_scanned_cv_is_a_parse_lane_warning():
+    doc = _doc(["Cut costs 20% across 3 services"], meta={"isOcrd": True})
+    parsed = map_resume(doc)
+    signals = detect_signals(doc, parsed)
+    scanned = [s for s in signals if s.field_path == "document"]
+    assert len(scanned) == 1
+    assert scanned[0].lane == "parse"
+    assert scanned[0].severity == "warning"
+    assert "OCR" in scanned[0].message

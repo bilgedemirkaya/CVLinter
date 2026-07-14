@@ -1,14 +1,14 @@
 """The parse score v2: coverage-scaled, diminishing-returns roll-up of signals."""
 
-from app.models import ParseResponse, ParseSignal
+from app.models import Finding, ParseResponse
+from app.services.findings import detect_signals
 from app.services.mapper import map_resume
-from app.services.parse_signals import detect_signals
 from app.services.score import compute_score
 
 
 def _scored(doc):
     parsed = map_resume(doc)
-    parsed.parse_signals = detect_signals(doc, parsed)
+    parsed.findings = detect_signals(doc, parsed)
     parsed.score = compute_score(parsed)
     return parsed
 
@@ -58,7 +58,7 @@ def test_real_fixture_score(sample_doc):
     assert 50 <= by_name["skills"].score <= 80
     # every deducted point is itemized, one deduction per signal
     itemized = sum(len(s.deductions) for s in score.sections)
-    assert itemized == len(parsed.parse_signals)
+    assert itemized == len(parsed.findings)
     # weights over present sections sum to 1
     assert abs(sum(s.weight for s in score.sections) - 1.0) < 0.001
 
@@ -85,7 +85,7 @@ def test_coverage_scaling_rewards_partial_fixes():
 def test_diminishing_returns_never_hard_zero():
     """More problems keep lowering the score, but it stays discriminating."""
     signals = [
-        ParseSignal(
+        Finding(
             field_path="skills[0]",
             severity="error",
             detected_value="x",
@@ -101,7 +101,7 @@ def test_diminishing_returns_never_hard_zero():
     )
     scores = []
     for n in (2, 3, 4):
-        parsed.parse_signals = signals * n
+        parsed.findings = signals * n
         skills = next(
             s for s in compute_score(parsed).sections if s.section == "skills"
         )
@@ -112,7 +112,7 @@ def test_diminishing_returns_never_hard_zero():
 
 def test_confidence_modulates_damage():
     def signal(conf):
-        return ParseSignal(
+        return Finding(
             field_path="education[0].degree",
             severity="warning",
             detected_value="x",
@@ -130,7 +130,7 @@ def test_confidence_modulates_damage():
     )
 
     def education_score(conf):
-        parsed.parse_signals = [signal(conf)]
+        parsed.findings = [signal(conf)]
         return next(
             s for s in compute_score(parsed).sections if s.section == "education"
         ).score
@@ -177,8 +177,9 @@ def test_content_lane_never_affects_score(sample_doc):
     parsed = _scored(sample_doc)
     baseline = parsed.score.overall
 
-    parsed.parse_signals = parsed.parse_signals + [
-        ParseSignal(
+    parsed.findings = [
+        *parsed.findings,
+        Finding(
             lane="content",
             field_path="work_experience[0].bullets",
             severity="error",
@@ -186,7 +187,7 @@ def test_content_lane_never_affects_score(sample_doc):
             message="content lint finding",
             why_it_matters="w",
             affects_single_item=True,
-        )
+        ),
     ]
     assert compute_score(parsed).overall == baseline
 

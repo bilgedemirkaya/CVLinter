@@ -107,9 +107,8 @@ export default function Home() {
         <div className="mt-8 flex items-center gap-3">
           <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
           <p className="text-sm text-ink-soft">
-            Reading{" "}
-            <span className="font-mono text-ink">{state.filename}</span> the
-            way an ATS would — usually 15–30 seconds.
+            Reading <span className="font-mono text-ink">{state.filename}</span>{" "}
+            the way an ATS would — usually 15–30 seconds.
           </p>
         </div>
       )}

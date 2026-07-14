@@ -18,7 +18,7 @@ Every constant is published verbatim on /methodology. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
 
-from app.models import Deduction, ParseResponse, ParseScore, ParseSignal, SectionScore
+from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
 
 METHOD_VERSION = "parse-score/v2"
 
@@ -76,7 +76,7 @@ def _section_of(field_path: str) -> str | None:
     return _PREFIX_TO_SECTION.get(prefix)
 
 
-def _signal_damage(signal: ParseSignal, section_item_count: int) -> float:
+def _signal_damage(signal: Finding, section_item_count: int) -> float:
     """Damage in section-fraction units (0.0-1.0), before compounding."""
     damage = SEVERITY_BASE[signal.severity]
 
@@ -123,7 +123,7 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
     damages: dict[str, list[float]] = {s: [] for s in SECTION_WEIGHTS}
     deductions: dict[str, list[Deduction]] = {s: [] for s in SECTION_WEIGHTS}
 
-    for signal in parsed.parse_signals:
+    for signal in parsed.findings:
         # The score measures parseability only — content-lane findings
         # (Phase 2 lint) never affect it, by construction.
         if signal.lane != "parse":

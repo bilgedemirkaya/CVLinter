@@ -49,7 +49,11 @@ class AffindaParser:
             credential=TokenCredential(token=os.environ["AFFINDA_API_KEY"]),
             base_url=os.environ.get("AFFINDA_BASE_URL", "https://api.affinda.com"),
         )
+        # Parsed documents are large; keep only the most recent few in memory
+        # (real traffic re-reads the same CV in quick succession, then never
+        # again) and let the disk cache hold the rest.
         self._cache: dict[str, dict[str, Any]] = {}
+        self._cache_max_entries = 8
         # Memory alone doesn't survive --reload restarts, and every lost cache
         # entry is a paid re-parse. A file per hash keeps dev credits intact.
         self._cache_dir = Path(os.environ.get("PARSE_CACHE_DIR", ".cache"))
@@ -60,12 +64,18 @@ class AffindaParser:
         path = self._cache_dir / f"{file_hash}.json"
         if path.exists():
             doc: dict[str, Any] = json.loads(path.read_text())
-            self._cache[file_hash] = doc
+            self._cache_put_memory(file_hash, doc)
             return doc
         return None
 
-    def _cache_put(self, file_hash: str, doc: dict[str, Any]) -> None:
+    def _cache_put_memory(self, file_hash: str, doc: dict[str, Any]) -> None:
+        while len(self._cache) >= self._cache_max_entries:
+            # dicts iterate in insertion order: evict the oldest entry
+            del self._cache[next(iter(self._cache))]
         self._cache[file_hash] = doc
+
+    def _cache_put(self, file_hash: str, doc: dict[str, Any]) -> None:
+        self._cache_put_memory(file_hash, doc)
         try:
             self._cache_dir.mkdir(exist_ok=True)
             (self._cache_dir / f"{file_hash}.json").write_text(json.dumps(doc))

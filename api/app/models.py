@@ -2,6 +2,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+Severity = Literal["error", "warning", "info"]
+
 
 class ContactInfo(BaseModel):
     name: str | None = None
@@ -48,19 +50,20 @@ class OriginalSection(BaseModel):
     blocks: list[str] = []  # one block per entry, in CV order
 
 
-class ParseSignal(BaseModel):
+class Finding(BaseModel):
     """A finding about the CV, for highlighting in the preview.
 
     One engine, two lanes: parse-lane findings are likely mis-parses
     (parseability) and feed the parse score; content-lane findings are lint
     suggestions about substance (Phase 2) and never touch the score. Same
     type, same rendering pipeline, same telemetry path — `lane` is the only
-    difference. (Renames to Finding when the content lane lands.)
+    difference.
     """
 
     lane: Literal["parse", "content"] = "parse"
+    rule: str | None = None  # rule id, e.g. "weak-opener" — for grouping/telemetry
     field_path: str  # e.g. "work_experience[0].employer"
-    severity: Literal["error", "warning", "info"]
+    severity: Severity
     detected_value: str  # what Affinda pulled
     message: str  # user-facing: what likely went wrong
     why_it_matters: str  # why an ATS handling this poorly hurts them
@@ -75,7 +78,7 @@ class Deduction(BaseModel):
     """One signal's effect on a section score — the score stays traceable."""
 
     field_path: str
-    severity: Literal["error", "warning", "info"]
+    severity: Severity
     points: int  # deducted from the section's 100
     message: str
 
@@ -117,8 +120,8 @@ class ParseResponse(BaseModel):
     skill_categories: list[SkillCategory] = []
     skills_flat: list[str] = []  # all skills flattened, for keyword matching
     original_sections: list[OriginalSection] = []  # left column of the preview
-    parse_signals: list[ParseSignal] = []  # populated by parse-signal detection
-    score: ParseScore | None = None  # computed from parse_signals
+    findings: list[Finding] = []  # both lanes; see Finding.lane
+    score: ParseScore | None = None  # computed from parse-lane findings
     raw: dict[str, Any] = {}
 
     def raw_text_has_section(self, section: str) -> bool:

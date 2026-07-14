@@ -47,6 +47,37 @@ def test_rate_limit(client, monkeypatch):
     main._parse_times.clear()
 
 
+def test_rate_limit_keys_on_proxy_forwarded_ip(client, monkeypatch):
+    """Behind Fly's proxy every request has the same socket address — the
+    limiter must key on the forwarded client IP or all users share a bucket."""
+    monkeypatch.setattr(main, "RATE_LIMIT_PER_HOUR", 1)
+    main._parse_times.clear()
+    payload = {"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
+    first = client.post(
+        "/parse", files=payload, headers={"Fly-Client-IP": "203.0.113.7"}
+    )
+    assert first.status_code == 503  # past the limiter, into missing-creds
+    exhausted = client.post(
+        "/parse", files=payload, headers={"Fly-Client-IP": "203.0.113.7"}
+    )
+    assert exhausted.status_code == 429
+    other_user = client.post(
+        "/parse", files=payload, headers={"Fly-Client-IP": "198.51.100.9"}
+    )
+    assert other_user.status_code == 503  # a different user is not throttled
+    main._parse_times.clear()
+
+
+def test_rate_limiter_evicts_idle_clients(monkeypatch):
+    main._parse_times.clear()
+    main._check_rate_limit("1.1.1.1")
+    # age the entry past the window, then let any other request evict it
+    main._parse_times["1.1.1.1"][0] -= main.RATE_WINDOW_SECONDS + 1
+    main._check_rate_limit("2.2.2.2")
+    assert "1.1.1.1" not in main._parse_times
+    main._parse_times.clear()
+
+
 def test_cache_prevents_repeat_parses(monkeypatch, tmp_path):
     monkeypatch.setenv("AFFINDA_API_KEY", "test-key")
     monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")

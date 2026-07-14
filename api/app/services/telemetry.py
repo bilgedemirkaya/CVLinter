@@ -22,9 +22,7 @@ def _rule_key(field_path: str) -> str:
     return tail.split("[")[0]
 
 
-def log_parse_metrics(
-    parsed: ParseResponse, file_ext: str, duration_s: float
-) -> None:
+def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -> None:
     try:
         score = parsed.score
         sections = (
@@ -33,7 +31,8 @@ def log_parse_metrics(
             else ""
         )
         signal_counts = Counter(
-            f"{_rule_key(s.field_path)}.{s.severity}" for s in parsed.parse_signals
+            f"{s.lane}.{s.rule or _rule_key(s.field_path)}.{s.severity}"
+            for s in parsed.findings
         )
         signals = ",".join(f"{k}:{v}" for k, v in sorted(signal_counts.items()))
         logger.info(

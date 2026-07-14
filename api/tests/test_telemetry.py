@@ -2,15 +2,15 @@
 
 import logging
 
+from app.services.findings import detect_signals
 from app.services.mapper import map_resume
-from app.services.parse_signals import detect_signals
 from app.services.score import compute_score
 from app.services.telemetry import log_parse_metrics
 
 
 def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     parsed = map_resume(sample_doc)
-    parsed.parse_signals = detect_signals(sample_doc, parsed)
+    parsed.findings = detect_signals(sample_doc, parsed)
     parsed.score = compute_score(parsed)
 
     with caplog.at_level(logging.INFO, logger="cvlinter.telemetry"):
@@ -21,7 +21,7 @@ def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     assert "file_type=pdf" in line
     assert "score=85" in line
     assert "method=parse-score/v2" in line
-    assert "skills.error:6" in line  # rule-family counts, no indices or values
+    assert "parse.skills.error:6" in line  # rule-family counts, no indices or values
 
     # the PII guard: nothing from the CV itself may appear
     for content in (
