@@ -151,15 +151,61 @@ advice.
 - Also in this release: disk caching became opt-in (`DISK_CACHE`, dev only) —
   production keeps CVs in memory only, matching the /methodology promise.
 
-## Phase 4 — Revision flow (in your voice)
+## Phase 4 — Fix flow, in your voice (current)
 
-Goal: help users fix flagged bullets without writing for them.
+Goal: make findings actionable — from "here's what's weak" to "here's your
+own sentence, tightened" — without ever writing the user's CV for them.
 
-- Ask-what-you-meant flow: user answers 1–2 questions, we tighten *their*
-  words. Sonnet-class model, SSE streaming (not WebSocket).
-- This is the feature most at risk of violating the authenticity principle —
-  build the guardrails (never generate claims the user didn't state) into the
-  prompt contract from day one.
+This is the feature most at risk of violating the authenticity principle.
+The guardrails are structural, same pattern as the lint/match lanes: the
+model's output schema is a single revised sentence; a code-side fact guard
+rejects any suggestion containing numbers that don't appear in the user's
+own bullet + answers; nothing applies without explicit approval.
+
+### 4a — Per-finding fix flow
+
+- Content-lane, bullet-level findings get a "fix this" action (weak-opener,
+  responsibility-phrasing, vague-claim, long-bullet, first-person,
+  fragment-bullet, tense-inconsistent). Parse-lane errors keep guidance —
+  a swapped employer/title is a layout problem, not a wording problem.
+  Role-level rules (no-metric) join later.
+- Rule-specific questions in the user's words ("What changed because of
+  this work?", "What's the concrete number?"); answers optional where the
+  fix is mechanical (tense, first person).
+- One Sonnet-class call (`claude-sonnet-5` — revision is judgment work, the
+  documented reason to go above Haiku). Composes ONLY from the original
+  bullet + the user's answers. Non-streaming: a one-sentence output is too
+  short to stream (deviation from the earlier SSE note, deliberate).
+- Diff shown, user approves / edits / rejects. Approved changes accumulate
+  into a change list — downloadable and copyable, works for any file type.
+
+### 4b — ATS-safe export (the one template)
+
+- **Decision (2026-07-15): exactly one classical template, ever.** Not a
+  resume builder: no gallery, no design options. A deliberately plain,
+  single-column, parse-optimal layout that renders the parsed CV with the
+  user's approved fixes applied — the "ATS-safe copy" of the CV they
+  already wrote. PDF download.
+- Content comes only from the parse + approved fixes; the export can never
+  contain a sentence the user didn't write or approve.
+- Summary lint lands here too: deterministic rules for the summary section
+  the user wrote (length, vagueness, buzzwords — recruiter co-founder owns
+  the lists), fixable through the same flow. We do NOT generate summaries:
+  Affinda's Resume Summary endpoint stays a non-goal (recruiter-side AI
+  writing content).
+
+### 4c — JD evidence strengthener
+
+- On "mentioned"/"missing" requirements from the JD match: "strengthen
+  this" asks what the user has actually done that demonstrates it. With
+  real evidence, the fix flow tightens THEIR answer into a bullet
+  suggestion (approve → change list / export). Without it, we say so
+  honestly: don't claim it.
+- Explicitly NOT a "tailor to JD" button — no keyword insertion, no
+  generated claims. This stays the counter-position to Jobscan.
+- Option noted: Affinda's Job Description parser could replace Haiku
+  requirement-extraction if corpus/telemetry shows misfires — costs
+  per-JD credits, so only if precision demands it.
 
 ## Infrastructure (pulled in only when a phase demands it)
 
@@ -172,8 +218,11 @@ Goal: help users fix flagged bullets without writing for them.
 
 ## Non-goals (still)
 
-Resume builder/templates, Affinda recruitment features (Resume Summary, ATS
-validation, redaction), gamification, general non-tech CVs, auto-rewriting.
+Resume builder (template galleries, design tooling — the single fixed
+ATS-safe export in 4b is deliberately not this), Affinda recruitment
+features (Resume Summary, ATS validation, redaction), gamification, general
+non-tech CVs, auto-rewriting (suggestions compose only from the user's own
+words and require approval).
 
 ## Open questions
 

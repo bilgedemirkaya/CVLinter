@@ -112,7 +112,7 @@ function SummaryLine({ signals }: { signals: Finding[] }) {
 
   return (
     <div>
-      <p className="text-ink">{lead}</p>
+      <p className="text-lg leading-relaxed text-ink">{lead}</p>
       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
         {items
           .filter((item) => item.count > 0)
@@ -184,10 +184,8 @@ export function ParserPreview({ result }: ParserPreviewProps) {
 
   return (
     <div>
-      {result.score && <ScoreCard score={result.score} />}
-
-      <ContentLintPanel findings={contentFindings} />
-
+      {/* The verdict comes first — one sentence answering "did it survive?",
+          then the score, the lint, and the evidence below. */}
       <div className="mb-8 flex items-start justify-between gap-6">
         <div>
           <SummaryLine signals={parseFindings} />
@@ -204,6 +202,14 @@ export function ParserPreview({ result }: ParserPreviewProps) {
         </button>
       </div>
 
+      <div id="score" className="scroll-mt-6">
+        {result.score && <ScoreCard score={result.score} />}
+      </div>
+
+      <div id="lint" className="scroll-mt-6">
+        <ContentLintPanel findings={contentFindings} />
+      </div>
+
       {showRaw && (
         <div className="relative mb-8">
           <button
@@ -218,7 +224,10 @@ export function ParserPreview({ result }: ParserPreviewProps) {
         </div>
       )}
 
-      <div className="grid items-start gap-8 lg:grid-cols-2">
+      <div
+        id="extraction"
+        className="grid scroll-mt-6 items-start gap-8 lg:grid-cols-2"
+      >
         {/* Left: the CV as the parser read it */}
         <div>
           <Eyebrow>Your CV, as extracted</Eyebrow>

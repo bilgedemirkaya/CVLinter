@@ -27,6 +27,23 @@ const SHORTCUTS: [string, string][] = [
   ["?", "toggle this panel"],
 ];
 
+/* What a first-time visitor gets, before we ask for a file. Mono eyebrows,
+   short sans sentences — the site's promise in three lines. */
+const WHAT_YOU_GET: [string, string][] = [
+  [
+    "parse preview",
+    "Your CV side-by-side with what the parser extracted — every field, every mis-read flagged and explained.",
+  ],
+  [
+    "transparent score",
+    "How well your formatting survives an ATS. Every lost point itemized; the method is public.",
+  ],
+  [
+    "lint + jd match",
+    "Code-review-style findings on your bullets, and an honest gap analysis against any job posting. Never a fake grade.",
+  ],
+];
+
 export default function Home() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [showShortcuts, setShowShortcuts] = useState(false);
@@ -72,27 +89,21 @@ export default function Home() {
 
   return (
     <main
-      className={`mx-auto flex min-h-screen flex-col px-6 py-16 ${done ? "max-w-6xl" : "max-w-2xl"}`}
+      className={`mx-auto w-full flex-1 px-6 ${done ? "max-w-6xl py-10" : "max-w-2xl py-16"}`}
     >
-      <header className="mb-12 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Cvlinter</h1>
-          <p className="mt-2 text-ink-soft">
-            See exactly what an ATS extracts from your CV.
-          </p>
-        </div>
-        {done && (
-          <button
-            onClick={() => setState({ status: "idle" })}
-            className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-          >
-            parse another CV
-          </button>
-        )}
-      </header>
-
       {!done && (
         <>
+          <header className="mb-10">
+            <h1 className="text-2xl font-semibold leading-snug tracking-tight">
+              See your CV the way an ATS sees it.
+            </h1>
+            <p className="mt-3 leading-relaxed text-ink-soft">
+              Recruiters rarely read your CV first — a parser does. Upload yours
+              to watch a real applicant-tracking parser read it, and find out
+              what survives.
+            </p>
+          </header>
+
           <UploadZone
             onFile={handleFile}
             onReject={(message) => setState({ status: "error", message })}
@@ -101,45 +112,87 @@ export default function Home() {
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
             Nothing is stored — your CV is parsed in memory and discarded.
           </p>
+
+          {state.status === "parsing" && (
+            <div className="mt-8 flex items-center gap-3">
+              <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
+              <p className="text-sm text-ink-soft">
+                Reading{" "}
+                <span className="font-mono text-ink">{state.filename}</span> the
+                way an ATS would — usually 15–30 seconds.
+              </p>
+            </div>
+          )}
+
+          {state.status === "error" && (
+            <div className="mt-8 rounded-md border border-error/40 bg-error/8 px-4 py-3 text-sm text-ink">
+              {state.message}
+            </div>
+          )}
+
+          {state.status === "idle" && (
+            <div className="mt-14 grid gap-8 border-t border-line pt-10 sm:grid-cols-3">
+              {WHAT_YOU_GET.map(([label, text]) => (
+                <div key={label}>
+                  <h2 className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
+                    {label}
+                  </h2>
+                  <p className="text-sm leading-relaxed text-ink-soft">
+                    {text}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
         </>
-      )}
-
-      {state.status === "parsing" && (
-        <div className="mt-8 flex items-center gap-3">
-          <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
-          <p className="text-sm text-ink-soft">
-            Reading <span className="font-mono text-ink">{state.filename}</span>{" "}
-            the way an ATS would — usually 15–30 seconds.
-          </p>
-        </div>
-      )}
-
-      {state.status === "error" && (
-        <div className="mt-8 rounded-md border border-error/40 bg-error/8 px-4 py-3 text-sm text-ink">
-          {state.message}
-        </div>
       )}
 
       {state.status === "done" && (
         <>
-          <p className="mb-6 text-sm text-ink-faint">
-            Parsed{" "}
-            <span className="font-mono text-ink-soft">{state.filename}</span>
-            {fileBadge(state.filename)}
-          </p>
+          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <p className="text-sm text-ink-faint">
+              Parsed{" "}
+              <span className="font-mono text-ink-soft">{state.filename}</span>
+              {fileBadge(state.filename)}
+            </p>
+            <div className="flex items-center gap-4">
+              <nav className="hidden gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint md:flex">
+                <a className="hover:text-ink-soft" href="#score">
+                  score
+                </a>
+                <a className="hover:text-ink-soft" href="#lint">
+                  lint
+                </a>
+                <a className="hover:text-ink-soft" href="#extraction">
+                  extraction
+                </a>
+                <a className="hover:text-ink-soft" href="#jd-match">
+                  jd match
+                </a>
+              </nav>
+              <button
+                onClick={() => setState({ status: "idle" })}
+                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+              >
+                parse another CV
+              </button>
+            </div>
+          </div>
           <ParserPreview result={state.result} />
-          <JDMatchPanel cv={state.result} />
+          <div id="jd-match">
+            <JDMatchPanel cv={state.result} />
+          </div>
         </>
       )}
 
-      <footer className="mt-16 flex justify-end">
+      <div className="mt-16 flex justify-end">
         <button
           onClick={() => setShowShortcuts((v) => !v)}
           className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           press ? for shortcuts
         </button>
-      </footer>
+      </div>
 
       {showShortcuts && (
         <div className="fixed bottom-6 right-6 rounded-lg border border-line bg-surface p-4">

@@ -60,7 +60,7 @@ export function ScoreCard({ score }: { score: ParseScore }) {
                       className="flex gap-2 text-xs leading-relaxed text-ink-faint"
                     >
                       <span className="shrink-0 font-mono tabular-nums">
-                        −{d.points}%
+                        −{d.points === 0 ? "<1" : d.points}%
                       </span>
                       <span>{d.message}</span>
                     </li>

@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Methodology — Cvlinter",
@@ -50,15 +49,9 @@ function Eyebrow({ children }: { children: React.ReactNode }) {
 
 export default function MethodologyPage() {
   return (
-    <main className="mx-auto max-w-2xl px-6 py-16">
+    <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
       <header>
-        <Link
-          href="/"
-          className="font-mono text-xs text-accent hover:text-accent-hover"
-        >
-          ← Cvlinter
-        </Link>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           How the parse score is calculated
         </h1>
         <p className="mt-3 leading-relaxed text-ink-soft">
