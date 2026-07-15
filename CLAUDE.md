@@ -19,12 +19,13 @@ The demo phase is over. This is a standalone product that will have real users s
 - Parser preview: upload → Affinda parse → side-by-side view with mis-parse highlighting
 - Parse score v2 with per-section grades and a public /methodology page
 - Content lint: deterministic rules + LLM-assisted classification (Haiku, behind `CONTENT_LLM`), findings tally — never a content score
+- JD matching (`/match`): requirements classified evidenced/mentioned/missing with cited bullets; "evidenced" requires a bullet, enforced in code
 - Anonymous telemetry (rule counts only, never CV content)
 - Deployed: web on Vercel, api on Fly.io
 
 See ROADMAP.md for the phase plan and locked decisions. The bar now is production quality: code someone else could maintain, changes that keep the gate green, no regressions for real users.
 
-**Still needs a conversation before building:** authentication/accounts, database persistence, job-description matching (Phase 3), payments. **Never build:** an AI rewrite flow — see principle 2.
+**Still needs a conversation before building:** authentication/accounts, database persistence, payments. **Never build:** an AI rewrite flow — see principle 2.
 
 ## Core principles (locked)
 
@@ -88,7 +89,7 @@ Nothing lands red. Before finishing any change:
 
 ### Privacy and security
 
-- CVs are PII. No persistence beyond the local dev cache; `.cache/` and `fixtures/` stay out of git and Docker images.
+- CVs are PII. Disk caching is opt-in via `DISK_CACHE` (dev only — never set in production, which stays memory-only per the /methodology promise); `.cache/` and `fixtures/` stay out of git and Docker images.
 - Telemetry logs rule counts only, never CV content (pinned by test).
 - Secrets live in env vars only (root `.env` locally, Fly/Vercel settings in prod) — never in code, fixtures, or committed files.
 - Validate uploads (type, size) before spending parser credits on them.

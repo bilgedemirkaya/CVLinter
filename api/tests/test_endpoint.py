@@ -2,6 +2,8 @@
 
 import asyncio
 
+import pytest
+
 import main
 from app.services.affinda_parser import AffindaParser
 
@@ -70,12 +72,28 @@ def test_rate_limit_keys_on_proxy_forwarded_ip(client, monkeypatch):
 
 def test_rate_limiter_evicts_idle_clients(monkeypatch):
     main._parse_times.clear()
-    main._check_rate_limit("1.1.1.1")
+    main._check_rate_limit("1.1.1.1", main._parse_times, 10, "parses")
     # age the entry past the window, then let any other request evict it
     main._parse_times["1.1.1.1"][0] -= main.RATE_WINDOW_SECONDS + 1
-    main._check_rate_limit("2.2.2.2")
+    main._check_rate_limit("2.2.2.2", main._parse_times, 10, "parses")
     assert "1.1.1.1" not in main._parse_times
     main._parse_times.clear()
+
+
+def test_disk_cache_off_keeps_cvs_off_disk(monkeypatch, tmp_path):
+    """The production privacy promise: without DISK_CACHE, parses stay in
+    memory only — nothing lands on disk."""
+    monkeypatch.setenv("AFFINDA_API_KEY", "test-key")
+    monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
+    monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("DISK_CACHE", "false")
+    parser = AffindaParser()
+    parser._create_document = lambda b, f: {"data": {}, "meta": {"failed": False}}
+    asyncio.run(parser.parse_cv(b"private cv bytes", "cv.pdf"))
+    assert list(tmp_path.rglob("*")) == []
+    # the bounded memory cache still prevents a paid re-parse
+    parser._create_document = lambda b, f: pytest.fail("re-parsed cached bytes")
+    asyncio.run(parser.parse_cv(b"private cv bytes", "cv.pdf"))
 
 
 def test_cache_prevents_repeat_parses(monkeypatch, tmp_path):

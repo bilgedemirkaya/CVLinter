@@ -105,6 +105,29 @@ export interface ParseResponse {
   raw: Record<string, unknown>;
 }
 
+// JD matching (Phase 3). Mirrors api/app/services/jd_match.py.
+export interface EvidenceUnit {
+  index: number;
+  kind: "bullet" | "skill" | "summary";
+  where: string; // "Chess.com", "Project — VisProbe", "skills", "summary"
+  text: string;
+}
+
+export interface MatchedRequirement {
+  requirement: string;
+  status: "evidenced" | "mentioned" | "missing";
+  evidence: EvidenceUnit[];
+  note: string;
+}
+
+export interface JDMatchResult {
+  requirements: MatchedRequirement[];
+  evidenced: number;
+  mentioned: number;
+  missing: number;
+  method_version: string;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, init);
   if (!res.ok) {
@@ -128,4 +151,24 @@ export function parseCV(file: File): Promise<ParseResponse> {
   const formData = new FormData();
   formData.append("file", file);
   return request("/parse", { method: "POST", body: formData });
+}
+
+export function matchJD(
+  jdText: string,
+  cv: ParseResponse,
+): Promise<JDMatchResult> {
+  // The matcher only reads summary, experience, projects, and skills —
+  // strip the raw Affinda document and findings to keep the request small.
+  const slim: ParseResponse = {
+    ...cv,
+    raw: {},
+    findings: [],
+    original_sections: [],
+    score: null,
+  };
+  return request("/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jd_text: jdText, cv: slim }),
+  });
 }

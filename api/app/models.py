@@ -104,6 +104,16 @@ class ParseScore(BaseModel):
 # choked on this section" and "the CV genuinely doesn't have one".
 # Matched case-sensitively: CV section headings are conventionally uppercase,
 # and lowercase matching would false-positive on prose ("5 years of experience").
+class MatchRequest(BaseModel):
+    """POST /match body: a job description plus the already-parsed CV.
+
+    The CV comes back from the client because nothing is stored server-side —
+    the parse lives in the user's session only."""
+
+    jd_text: str
+    cv: "ParseResponse"
+
+
 SECTION_HEADING_MARKERS = {
     "experience": ("EXPERIENCE", "EMPLOYMENT", "WORK HISTORY"),
     "education": ("EDUCATION", "ACADEMIC"),

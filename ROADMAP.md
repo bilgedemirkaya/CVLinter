@@ -125,19 +125,31 @@ lives in Phase 3, anchored to a concrete job description.
 - Corpus precision review, methodology update, deploy. Content telemetry
   starts informing which rules earn their place.
 
-## Phase 3 — JD matching
+## Phase 3 — JD matching ✅ (shipped)
 
 Goal: paste a job description → honest gap analysis, not keyword-stuffing
 advice.
 
-- Embeddings (text-embedding-3-small) for semantic match; show which
-  requirements the CV actually evidences vs. merely mentions.
-- This is the one place a content-adjacent number is legitimate: "you
-  evidence 6 of 10 requirements for this role" is defensible because it's
-  anchored to a concrete JD — unlike the free-floating quality grade Phase 2
-  deliberately refuses to produce.
-- Explicitly counter-positioned to Jobscan: "you match this; here's what you
-  can't credibly claim."
+- **Decision (2026-07-15): Haiku-only for v1, not embeddings.** The roadmap
+  originally specified text-embedding-3-small, written before the llm_lint
+  pattern was proven. A whole CV fits in one model call, which is where
+  embeddings stop paying for themselves — so v1 is a single structured-output
+  Haiku call (extract requirements, cite evidence by index, classify), no new
+  vendor, no new key. Embeddings + pgvector return to the table if per-match
+  cost or a persistent corpus ever demands them.
+- `/match`: requirements classified **evidenced / mentioned / missing**.
+  Honesty enforced in code, not prompt: "evidenced" requires a cited work or
+  project bullet — a skills-list entry can never evidence a requirement;
+  hallucinated citations are dropped. Every match shows its receipt bullets.
+- The one legitimate content-adjacent number: "you evidence 6 of 10
+  requirements" counts evidenced only, anchored to that posting.
+  Counter-positioned to Jobscan: the output schema has no field for keyword
+  or wording suggestions, structurally.
+- Same operational pattern as the lint lane: cached by content hash + prompt
+  version (`jd-match/v1`), 60s timeout, own rate-limit bucket, telemetry
+  logs counts only. Methodology section shipped in the same release.
+- Also in this release: disk caching became opt-in (`DISK_CACHE`, dev only) —
+  production keeps CVs in memory only, matching the /methodology promise.
 
 ## Phase 4 — Revision flow (in your voice)
 
@@ -154,7 +166,7 @@ Goal: help users fix flagged bullets without writing for them.
 | Trigger | Add |
 |---|---|
 | Users want results to persist / history | Supabase (Postgres + Auth), local Supabase for dev parity |
-| JD matching ships | pgvector on that same Postgres |
+| JD matching needs embeddings (persistent corpus or per-match cost bites) | pgvector on that same Postgres |
 | First real deploy | minimal CI (lint + tests), Docker only if the host requires it |
 | Credit costs bite | parse-result cache in Postgres keyed by file hash (replaces in-memory) |
 

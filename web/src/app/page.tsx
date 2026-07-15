@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ApiError, parseCV, type ParseResponse } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
 import { ParserPreview } from "@/components/ParserPreview";
+import { JDMatchPanel } from "@/components/JDMatchPanel";
 
 type State =
   | { status: "idle" }
@@ -127,6 +128,7 @@ export default function Home() {
             {fileBadge(state.filename)}
           </p>
           <ParserPreview result={state.result} />
+          <JDMatchPanel cv={state.result} />
         </>
       )}
 

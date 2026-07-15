@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 os.environ["PARSE_RATE_LIMIT_PER_HOUR"] = "10000"  # read at main import time
+os.environ["DISK_CACHE"] = "true"  # cache tests point it at tmp_path
 for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID"):
     os.environ[_var] = ""
 

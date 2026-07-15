@@ -11,14 +11,21 @@ from fastapi.middleware.cors import CORSMiddleware
 # Secrets live in the repo-root .env; load it so `uvicorn main:app` just works.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from app.models import ParseResponse  # noqa: E402
+from app.models import MatchRequest, ParseResponse  # noqa: E402
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.content_lint import detect_content  # noqa: E402
 from app.services.findings import detect_signals  # noqa: E402
+from app.services.jd_match import (  # noqa: E402
+    JDMatchError,
+    JDMatchResult,
+    build_evidence_units,
+    jd_match_enabled,
+    match_jd,
+)
 from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
 from app.services.score import compute_score  # noqa: E402
-from app.services.telemetry import log_parse_metrics  # noqa: E402
+from app.services.telemetry import log_match_metrics, log_parse_metrics  # noqa: E402
 
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure
 # app loggers, so give the root logger a handler.
@@ -51,12 +58,14 @@ async def health() -> dict[str, str]:
 ALLOWED_EXTENSIONS = {".pdf", ".docx"}
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
-# Each parse costs an Affinda credit; a per-IP ceiling protects the credits
-# from accidental (or deliberate) drains. In-memory: resets on restart, which
-# is acceptable for a courtesy limit.
+# Per-IP ceilings, one bucket per cost center: parses spend Affinda credits,
+# matches spend (much cheaper) LLM tokens. In-memory: resets on restart,
+# which is acceptable for a courtesy limit.
 RATE_LIMIT_PER_HOUR = int(os.environ.get("PARSE_RATE_LIMIT_PER_HOUR", "20"))
+MATCH_RATE_LIMIT_PER_HOUR = int(os.environ.get("MATCH_RATE_LIMIT_PER_HOUR", "30"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
+_match_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
@@ -72,32 +81,34 @@ def _client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _check_rate_limit(client_ip: str) -> None:
+def _check_rate_limit(
+    client_ip: str, times: dict[str, deque[float]], limit: int, what: str
+) -> None:
     now = time.monotonic()
     # Evict idle clients so the map can't grow without bound.
     stale = [
         ip
-        for ip, window in _parse_times.items()
+        for ip, window in times.items()
         if not window or now - window[-1] > RATE_WINDOW_SECONDS
     ]
     for ip in stale:
-        del _parse_times[ip]
+        del times[ip]
 
-    window = _parse_times[client_ip]
+    window = times[client_ip]
     while window and now - window[0] > RATE_WINDOW_SECONDS:
         window.popleft()
-    if len(window) >= RATE_LIMIT_PER_HOUR:
+    if len(window) >= limit:
         raise HTTPException(
             status_code=429,
-            detail=f"That's {RATE_LIMIT_PER_HOUR} parses in an hour — the "
-            "ceiling. It resets on its own; try again in a while.",
+            detail=f"That's {limit} {what} in an hour — the ceiling. "
+            "It resets on its own; try again in a while.",
         )
     window.append(now)
 
 
 @app.post("/parse")
 async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
-    _check_rate_limit(_client_ip(request))
+    _check_rate_limit(_client_ip(request), _parse_times, RATE_LIMIT_PER_HOUR, "parses")
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -124,3 +135,47 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
     response.score = compute_score(response)  # parse lane only, by construction
     log_parse_metrics(response, extension, time.perf_counter() - started)
     return response
+
+
+MIN_JD_CHARS = 100
+MAX_JD_CHARS = 20_000
+
+
+@app.post("/match")
+async def match_cv_to_jd(request: Request, body: MatchRequest) -> JDMatchResult:
+    _check_rate_limit(
+        _client_ip(request), _match_times, MATCH_RATE_LIMIT_PER_HOUR, "matches"
+    )
+    jd_text = body.jd_text.strip()
+    if len(jd_text) < MIN_JD_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail="That looks too short to be a job description — paste the "
+            "full posting (or at least its requirements).",
+        )
+    if len(jd_text) > MAX_JD_CHARS:
+        raise HTTPException(
+            status_code=413,
+            detail="That job description is over 20,000 characters — trim it "
+            "to the role and requirements.",
+        )
+    if not jd_match_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="JD matching isn't configured on this server "
+            "(no ANTHROPIC_API_KEY).",
+        )
+    if not build_evidence_units(body.cv):
+        raise HTTPException(
+            status_code=422,
+            detail="The parsed CV has no bullets or skills to match against — "
+            "fix the parse first.",
+        )
+
+    started = time.perf_counter()
+    try:
+        result = await match_jd(jd_text, body.cv)
+    except JDMatchError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    log_match_metrics(result, time.perf_counter() - started)
+    return result

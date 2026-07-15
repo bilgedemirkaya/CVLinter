@@ -22,6 +22,8 @@ from azure.core.exceptions import (
 )
 from fastapi import HTTPException
 
+from app.services.disk_cache import disk_cache_enabled
+
 PARSE_TIMEOUT_SECONDS = 180.0
 
 
@@ -61,6 +63,8 @@ class AffindaParser:
     def _cache_get(self, file_hash: str) -> dict[str, Any] | None:
         if file_hash in self._cache:
             return self._cache[file_hash]
+        if not disk_cache_enabled():
+            return None
         path = self._cache_dir / f"{file_hash}.json"
         if path.exists():
             doc: dict[str, Any] = json.loads(path.read_text())
@@ -76,6 +80,8 @@ class AffindaParser:
 
     def _cache_put(self, file_hash: str, doc: dict[str, Any]) -> None:
         self._cache_put_memory(file_hash, doc)
+        if not disk_cache_enabled():
+            return
         try:
             self._cache_dir.mkdir(exist_ok=True)
             (self._cache_dir / f"{file_hash}.json").write_text(json.dumps(doc))

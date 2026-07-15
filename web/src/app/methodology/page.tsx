@@ -280,9 +280,46 @@ export default function MethodologyPage() {
         Content findings never affect the parse score — that&apos;s enforced in
         code, not by policy. The wordlists behind these rules are early and
         under review by a working tech recruiter. The one place a
-        content-adjacent number would be honest is relative to a specific job
-        description (&quot;you evidence 6 of 10 requirements&quot;) —
-        that&apos;s planned, and it will be labeled as exactly that.
+        content-adjacent number is honest is relative to a specific job
+        description — that&apos;s the JD match, below.
+      </p>
+
+      <Eyebrow>JD match — the one honest number</Eyebrow>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        Paste a job posting and we extract its concrete requirements (at most 12
+        — technologies, kinds of experience, responsibilities; boilerplate
+        ignored) and classify each one against your CV:
+      </p>
+      <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
+        <li>
+          <span className="font-mono text-ink">evidenced</span> — a bullet shows
+          you actually doing it. The bullet is quoted as the receipt. Semantic
+          matches count; stretch matches are instructed away and a hard rule
+          backs that up: a requirement can only be &quot;evidenced&quot; by a
+          work or project bullet.
+        </li>
+        <li>
+          <span className="font-mono text-ink">mentioned</span> — it appears
+          only in your skills list or summary. Claimed, never shown; a
+          skills-list entry can never count as evidence. That rule is enforced
+          in code after the model answers, not left to the model.
+        </li>
+        <li>
+          <span className="font-mono text-ink">missing</span> — nothing in the
+          CV supports it. We say so plainly.
+        </li>
+      </ul>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        The headline — &quot;you evidence 6 of 10 requirements&quot; — counts
+        only <span className="font-mono">evidenced</span>. It&apos;s defensible
+        precisely because it&apos;s anchored to one concrete posting; it is not
+        a general quality score, and the same CV will legitimately score
+        differently against different roles. A missing requirement is not an
+        instruction to add keywords: the classifier&apos;s output schema has no
+        field for suggested wording, so keyword advice structurally cannot come
+        out of it. (Method version:{" "}
+        <span className="font-mono text-ink">jd-match/v1</span>, same small
+        language model as the lint rules, deterministic settings, cached.)
       </p>
 
       <Eyebrow>What we deliberately don&apos;t do</Eyebrow>

@@ -31,6 +31,7 @@ from pydantic import BaseModel
 
 from app.models import Finding, ParseResponse, Severity
 from app.services.content_lint import WEAK_OPENERS, content_finding
+from app.services.disk_cache import disk_cache_enabled
 
 logger = logging.getLogger("cvlinter.llm_lint")
 
@@ -212,7 +213,7 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
 
     cache_path = _cache_path(payload)
     try:
-        if cache_path.exists():
+        if disk_cache_enabled() and cache_path.exists():
             return [Finding(**f) for f in json.loads(cache_path.read_text())]
     except Exception:
         logger.exception("llm lint cache read failed")
@@ -226,6 +227,8 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
         return []
 
     findings = _to_findings(result, parsed)
+    if not disk_cache_enabled():
+        return findings
     try:
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         cache_path.write_text(json.dumps([f.model_dump() for f in findings]))
