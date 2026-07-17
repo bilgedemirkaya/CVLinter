@@ -68,3 +68,26 @@ def log_match_metrics(result: JDMatchResult, duration_s: float) -> None:
     except Exception:
         # metrics must never break a match
         logger.exception("telemetry failed")
+
+
+def log_revision_metrics(rule: str, ok: bool, duration_s: float) -> None:
+    try:
+        logger.info(
+            "revision_metrics rule=%s ok=%s duration=%.1fs", rule, ok, duration_s
+        )
+    except Exception:
+        # metrics must never break a revision
+        logger.exception("telemetry failed")
+
+
+def log_export_metrics(fix_count: int, pdf_bytes: int, duration_s: float) -> None:
+    try:
+        logger.info(
+            "export_metrics fixes=%d bytes=%d duration=%.1fs",
+            fix_count,
+            pdf_bytes,
+            duration_s,
+        )
+    except Exception:
+        # metrics must never break an export
+        logger.exception("telemetry failed")

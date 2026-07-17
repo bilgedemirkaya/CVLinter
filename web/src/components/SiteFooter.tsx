@@ -10,6 +10,13 @@ export function SiteFooter() {
         </p>
         <div className="flex shrink-0 items-center gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint">
           <Link
+            href="/guide"
+            className="transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            guide
+          </Link>
+          <span aria-hidden>·</span>
+          <Link
             href="/methodology"
             className="transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >

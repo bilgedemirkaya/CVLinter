@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ApiError, parseCV, type ParseResponse } from "@/lib/api";
+import { ApiError, exportCV, parseCV, type ParseResponse } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
 import { ParserPreview } from "@/components/ParserPreview";
 import { JDMatchPanel } from "@/components/JDMatchPanel";
+import type { ApprovedFix } from "@/components/FixFlow";
 
 type State =
   | { status: "idle" }
@@ -47,6 +48,31 @@ const WHAT_YOU_GET: [string, string][] = [
 export default function Home() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [fixes, setFixes] = useState<ApprovedFix[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  async function handleExport(result: ParseResponse) {
+    setExporting(true);
+    try {
+      const blob = await exportCV(result, fixes);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cvlinter-ats-safe.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setState({
+        status: "error",
+        message:
+          err instanceof ApiError
+            ? err.message
+            : "The export couldn't be generated — try again.",
+      });
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
@@ -72,6 +98,7 @@ export default function Home() {
   }, []);
 
   async function handleFile(file: File) {
+    setFixes([]);
     setState({ status: "parsing", filename: file.name });
     try {
       const result = await parseCV(file);
@@ -171,14 +198,32 @@ export default function Home() {
                 </a>
               </nav>
               <button
-                onClick={() => setState({ status: "idle" })}
+                onClick={() => handleExport(state.result)}
+                disabled={exporting}
+                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
+              >
+                {exporting
+                  ? "rendering…"
+                  : fixes.length > 0
+                    ? `ATS-safe PDF (${fixes.length} ${fixes.length === 1 ? "fix" : "fixes"})`
+                    : "ATS-safe PDF"}
+              </button>
+              <button
+                onClick={() => {
+                  setFixes([]);
+                  setState({ status: "idle" });
+                }}
                 className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
               >
                 parse another CV
               </button>
             </div>
           </div>
-          <ParserPreview result={state.result} />
+          <ParserPreview
+            result={state.result}
+            fixes={fixes}
+            onApprove={(fix) => setFixes((prev) => [...prev, fix])}
+          />
           <div id="jd-match">
             <JDMatchPanel cv={state.result} />
           </div>

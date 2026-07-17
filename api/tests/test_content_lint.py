@@ -190,6 +190,34 @@ def test_unlisted_never_suggests_parser_inventions():
     assert not any(f.rule == "skill-unlisted" for f in findings)
 
 
+def test_summary_buzzwords_flagged():
+    doc = _doc(["Cut costs 20% across 3 services"])
+    doc["data"]["summary"] = {
+        "raw": "Passionate, results-driven team player with a proven track record."
+    }
+    findings, _ = _lint(doc)
+    buzz = [f for f in findings if f.rule == "summary-buzzword"]
+    assert len(buzz) == 1
+    assert buzz[0].severity == "warning"
+    assert '"passionate"' in buzz[0].message
+
+
+def test_clean_summary_not_flagged():
+    doc = _doc(["Cut costs 20% across 3 services"])
+    doc["data"]["summary"] = {
+        "raw": "Backend engineer, 6 years on payment systems at bank scale."
+    }
+    findings, _ = _lint(doc)
+    assert not any(f.rule and f.rule.startswith("summary-") for f in findings)
+
+
+def test_long_summary_flagged():
+    doc = _doc(["Cut costs 20% across 3 services"])
+    doc["data"]["summary"] = {"raw": "engineer " * 75}
+    findings, _ = _lint(doc)
+    assert any(f.rule == "summary-length" for f in findings)
+
+
 def test_page_count_rule():
     meta = {"pages": [{"pageIndex": i, "width": 600.0} for i in range(3)]}
     findings, _ = _lint(_doc(["Cut costs 20% across 3 services"], meta=meta))

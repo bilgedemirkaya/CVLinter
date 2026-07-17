@@ -5,15 +5,21 @@ from collections import defaultdict, deque
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request, UploadFile
+from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
 # Secrets live in the repo-root .env; load it so `uvicorn main:app` just works.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from app.models import MatchRequest, ParseResponse  # noqa: E402
+from app.models import (  # noqa: E402
+    ExportRequest,
+    MatchRequest,
+    ParseResponse,
+    RevisionRequest,
+)
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.content_lint import detect_content  # noqa: E402
+from app.services.export_pdf import render_pdf  # noqa: E402
 from app.services.findings import detect_signals  # noqa: E402
 from app.services.jd_match import (  # noqa: E402
     JDMatchError,
@@ -24,8 +30,21 @@ from app.services.jd_match import (  # noqa: E402
 )
 from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
+from app.services.revision import (  # noqa: E402
+    METHOD_VERSION as REVISION_VERSION,
+)
+from app.services.revision import (  # noqa: E402
+    RevisionError,
+    revise_bullet,
+    revision_enabled,
+)
 from app.services.score import compute_score  # noqa: E402
-from app.services.telemetry import log_match_metrics, log_parse_metrics  # noqa: E402
+from app.services.telemetry import (  # noqa: E402
+    log_export_metrics,
+    log_match_metrics,
+    log_parse_metrics,
+    log_revision_metrics,
+)
 
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure
 # app loggers, so give the root logger a handler.
@@ -63,9 +82,13 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 # which is acceptable for a courtesy limit.
 RATE_LIMIT_PER_HOUR = int(os.environ.get("PARSE_RATE_LIMIT_PER_HOUR", "20"))
 MATCH_RATE_LIMIT_PER_HOUR = int(os.environ.get("MATCH_RATE_LIMIT_PER_HOUR", "30"))
+REVISION_RATE_LIMIT_PER_HOUR = int(os.environ.get("REVISION_RATE_LIMIT_PER_HOUR", "60"))
+EXPORT_RATE_LIMIT_PER_HOUR = int(os.environ.get("EXPORT_RATE_LIMIT_PER_HOUR", "30"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
 _match_times: dict[str, deque[float]] = defaultdict(deque)
+_revision_times: dict[str, deque[float]] = defaultdict(deque)
+_export_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
@@ -179,3 +202,71 @@ async def match_cv_to_jd(request: Request, body: MatchRequest) -> JDMatchResult:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     log_match_metrics(result, time.perf_counter() - started)
     return result
+
+
+MAX_ANSWERS = 3
+MAX_ANSWER_CHARS = 500
+
+
+@app.post("/revise")
+async def revise_flagged_bullet(
+    request: Request, body: RevisionRequest
+) -> dict[str, str]:
+    _check_rate_limit(
+        _client_ip(request),
+        _revision_times,
+        REVISION_RATE_LIMIT_PER_HOUR,
+        "suggestions",
+    )
+    bullet = body.bullet.strip()
+    if not (10 <= len(bullet) <= 600):
+        raise HTTPException(
+            status_code=400,
+            detail="That doesn't look like a CV bullet (10-600 characters).",
+        )
+    answers = [a.strip() for a in body.answers if a.strip()]
+    if len(answers) > MAX_ANSWERS or any(len(a) > MAX_ANSWER_CHARS for a in answers):
+        raise HTTPException(
+            status_code=400,
+            detail="Answers are limited to 3, up to 500 characters each.",
+        )
+    if not revision_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="Suggestions aren't configured on this server "
+            "(no ANTHROPIC_API_KEY).",
+        )
+
+    started = time.perf_counter()
+    try:
+        revised = await revise_bullet(body.rule, bullet, answers, body.role_label)
+    except RevisionError as exc:
+        log_revision_metrics(body.rule, False, time.perf_counter() - started)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    log_revision_metrics(body.rule, True, time.perf_counter() - started)
+    return {"revised": revised, "method_version": REVISION_VERSION}
+
+
+@app.post("/export")
+async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response:
+    _check_rate_limit(
+        _client_ip(request), _export_times, EXPORT_RATE_LIMIT_PER_HOUR, "exports"
+    )
+    cv = body.cv
+    has_content = bool(
+        cv.contact.name or cv.work_experience or cv.education or cv.skills_flat
+    )
+    if not has_content:
+        raise HTTPException(
+            status_code=422,
+            detail="The parsed CV is too empty to export — fix the parse first.",
+        )
+
+    started = time.perf_counter()
+    pdf = render_pdf(cv, body.fixes)
+    log_export_metrics(len(body.fixes), len(pdf), time.perf_counter() - started)
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="cvlinter-ats-safe.pdf"'},
+    )

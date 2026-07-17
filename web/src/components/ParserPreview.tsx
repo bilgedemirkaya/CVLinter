@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from "react";
 import type { ParseResponse, Finding } from "@/lib/api";
+import { ChangesPanel } from "@/components/ChangesPanel";
 import { ContentLintPanel } from "@/components/ContentLintPanel";
 import { Eyebrow } from "@/components/Eyebrow";
+import { FixPanel, type ApprovedFix } from "@/components/FixFlow";
 import { ScoreCard } from "@/components/ScoreCard";
 import { SEVERITY_DOT, SignalNote } from "@/components/SignalNote";
 
@@ -12,6 +14,8 @@ import { SEVERITY_DOT, SignalNote } from "@/components/SignalNote";
 
 interface ParserPreviewProps {
   result: ParseResponse;
+  fixes: ApprovedFix[];
+  onApprove: (fix: ApprovedFix) => void;
 }
 
 type SignalMap = Map<string, Finding[]>;
@@ -130,7 +134,11 @@ function SummaryLine({ signals }: { signals: Finding[] }) {
   );
 }
 
-export function ParserPreview({ result }: ParserPreviewProps) {
+export function ParserPreview({
+  result,
+  fixes,
+  onApprove,
+}: ParserPreviewProps) {
   const [showRaw, setShowRaw] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -209,6 +217,8 @@ export function ParserPreview({ result }: ParserPreviewProps) {
       <div id="lint" className="scroll-mt-6">
         <ContentLintPanel findings={contentFindings} />
       </div>
+
+      {fixes.length > 0 && <ChangesPanel fixes={fixes} />}
 
       {showRaw && (
         <div className="relative mb-8">
@@ -296,6 +306,19 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                 >
                   {result.summary}
                 </p>
+                {at("summary")?.map((s, i) => (
+                  <div key={i}>
+                    <SignalNote signal={s} />
+                    {s.lane === "content" && result.summary && (
+                      <FixPanel
+                        finding={s}
+                        bullet={result.summary}
+                        roleLabel="summary"
+                        onApprove={onApprove}
+                      />
+                    )}
+                  </div>
+                ))}
               </Card>
             )}
 
@@ -339,9 +362,26 @@ export function ParserPreview({ result }: ParserPreviewProps) {
                         </li>
                       ))}
                     </ul>
-                    {at(`work_experience[${i}].bullets`)?.map((s, j) => (
-                      <SignalNote key={j} signal={s} />
-                    ))}
+                    {at(`work_experience[${i}].bullets`)?.map((s, j) => {
+                      const original = job.bullets.find(
+                        (b) => b.slice(0, 60) === s.detected_value,
+                      );
+                      return (
+                        <div key={j}>
+                          <SignalNote signal={s} />
+                          {s.lane === "content" && original && (
+                            <FixPanel
+                              finding={s}
+                              bullet={original}
+                              roleLabel={
+                                job.employer || job.title || `role ${i + 1}`
+                              }
+                              onApprove={onApprove}
+                            />
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               ))}

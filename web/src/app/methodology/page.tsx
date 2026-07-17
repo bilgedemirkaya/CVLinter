@@ -250,6 +250,12 @@ export default function MethodologyPage() {
           evidenced in bullets but missing from the skills section.
         </li>
         <li>
+          <span className="font-mono text-ink">summary</span> — buzzword
+          self-description (&quot;passionate&quot;,
+          &quot;results-driven&quot;…), over-long summaries, first person. We
+          lint the summary you wrote; we never generate one for you.
+        </li>
+        <li>
           <span className="font-mono text-ink">format</span> — more than 2
           pages; an apparent two-column layout (parses fine in some ATSs, badly
           in others). A <em>scanned</em> CV is flagged in the parse lane
@@ -313,6 +319,31 @@ export default function MethodologyPage() {
         out of it. (Method version:{" "}
         <span className="font-mono text-ink">jd-match/v1</span>, same small
         language model as the lint rules, deterministic settings, cached.)
+      </p>
+
+      <Eyebrow>The fix flow — your words, tightened</Eyebrow>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        Findings can be fixed without us writing your CV for you. For a flagged
+        bullet we ask what you actually did; a language model then tightens your
+        bullet using <em>only</em> the material in it and your answers. The
+        guardrails are structural: the output schema is a single revised
+        sentence, and a code-side fact guard rejects any suggestion containing a
+        number that doesn&apos;t appear in your own words — before you ever see
+        it. Nothing is applied without your explicit approval, and nothing you
+        type is stored. (Method version:{" "}
+        <span className="font-mono text-ink">fix-flow/v1</span>.)
+      </p>
+
+      <Eyebrow>The ATS-safe export — one template, forever</Eyebrow>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        The export renders your CV — your parsed content plus the fixes you
+        approved, nothing else — into a single deliberately classical layout:
+        one column, embedded real text, plain uppercase headings. This is not a
+        resume builder: there is exactly one template and no design options,
+        because its only job is to parse cleanly. Your skills section is
+        reproduced from your CV&apos;s own text, never from the parser&apos;s
+        normalized skill list (which can invent terms you never wrote). The PDF
+        is generated in memory and streamed to you; we keep nothing.
       </p>
 
       <Eyebrow>What we deliberately don&apos;t do</Eyebrow>

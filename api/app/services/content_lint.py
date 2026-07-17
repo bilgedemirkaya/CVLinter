@@ -33,6 +33,26 @@ WEAK_OPENERS = (
     "duties included",
 )
 
+# Summary self-descriptions that say nothing verifiable — placeholder list,
+# the recruiter co-founder's to own like the other word lists.
+SUMMARY_BUZZWORDS = (
+    "results-driven",
+    "results driven",
+    "passionate",
+    "team player",
+    "detail-oriented",
+    "detail oriented",
+    "self-starter",
+    "go-getter",
+    "dynamic",
+    "synergy",
+    "hard-working",
+    "hardworking",
+    "think outside the box",
+    "proven track record",
+)
+LONG_SUMMARY_WORDS = 70
+
 LONG_BULLET_WORDS = 45
 FRAGMENT_MAX_WORDS = 4
 MAX_CONVENTIONAL_PAGES = 2
@@ -146,6 +166,61 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
     return findings
 
 
+# --- summary rules ------------------------------------------------------------
+
+
+def _summary_findings(parsed: ParseResponse) -> list[Finding]:
+    summary = (parsed.summary or "").strip()
+    if not summary:
+        return []
+    findings = []
+    lowered = summary.lower()
+
+    hits = [b for b in SUMMARY_BUZZWORDS if b in lowered]
+    if hits:
+        shown = ", ".join(f'"{h}"' for h in dict.fromkeys(hits))
+        findings.append(
+            content_finding(
+                "summary-buzzword",
+                "summary",
+                "warning",
+                summary[:60],
+                f"Your summary leans on {shown} — self-description a recruiter "
+                "can't verify.",
+                "The summary is prime real estate; generic adjectives spend it "
+                "saying nothing your bullets don't have to prove anyway.",
+            )
+        )
+
+    words = len(summary.split())
+    if words > LONG_SUMMARY_WORDS:
+        findings.append(
+            content_finding(
+                "summary-length",
+                "summary",
+                "info",
+                summary[:60],
+                f"Your summary runs {words} words — the convention is two or "
+                "three tight sentences.",
+                "Recruiters give the summary seconds; past a short paragraph "
+                "it stops being read.",
+            )
+        )
+
+    if _FIRST_PERSON.search(summary):
+        findings.append(
+            content_finding(
+                "first-person",
+                "summary",
+                "info",
+                summary[:60],
+                "Your summary uses first person.",
+                'CV convention is implied first person; "I" reads as unedited.',
+            )
+        )
+    return findings
+
+
 # --- skills coherence ---------------------------------------------------------
 
 
@@ -183,7 +258,7 @@ _SKILLS_SECTION_END_MARKERS = (
 )
 
 
-def _skills_section_text(doc: dict[str, Any]) -> str | None:
+def skills_section_text(doc: dict[str, Any]) -> str | None:
     """The raw-text slice of the CV's skills section, or None if no heading.
 
     This is the ground truth for "the candidate listed it": Affinda dedupes
@@ -220,7 +295,7 @@ def _term_in_text(term: str, text: str) -> bool:
 def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     findings = []
     annotations = _skill_annotations(doc)
-    skills_text = _skills_section_text(doc)
+    skills_text = skills_section_text(doc)
 
     def listed(term: str) -> bool:
         return skills_text is not None and _term_in_text(term, skills_text)
@@ -396,6 +471,7 @@ _SEVERITY_ORDER = {"warning": 0, "info": 1}
 def detect_content(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     findings = (
         _bullet_findings(parsed)
+        + _summary_findings(parsed)
         + _skills_coherence(doc, parsed)
         + _format_findings(doc)
     )

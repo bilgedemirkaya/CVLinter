@@ -99,11 +99,33 @@ class ParseScore(BaseModel):
     method_version: str  # bump when weights/points change; methodology page matches
 
 
-# Headings that indicate a section exists in the CV text even when the
-# structured parse came back empty — the difference between "the parser
-# choked on this section" and "the CV genuinely doesn't have one".
-# Matched case-sensitively: CV section headings are conventionally uppercase,
-# and lowercase matching would false-positive on prose ("5 years of experience").
+class RevisionRequest(BaseModel):
+    """POST /revise body: one flagged bullet plus the user's answers to the
+    rule's follow-up questions. Nothing is stored."""
+
+    rule: str
+    bullet: str
+    answers: list[str] = []
+    role_label: str = ""
+
+
+class ApprovedFix(BaseModel):
+    """One user-approved change from the fix flow (original -> revised)."""
+
+    original: str
+    revised: str
+
+
+class ExportRequest(BaseModel):
+    """POST /export body: the parsed CV plus the user's approved fixes.
+
+    `cv.raw` should be included — the skills section renders from the raw
+    text of the user's own CV, never the normalized skill list."""
+
+    cv: "ParseResponse"
+    fixes: list[ApprovedFix] = []
+
+
 class MatchRequest(BaseModel):
     """POST /match body: a job description plus the already-parsed CV.
 
@@ -114,6 +136,11 @@ class MatchRequest(BaseModel):
     cv: "ParseResponse"
 
 
+# Headings that indicate a section exists in the CV text even when the
+# structured parse came back empty — the difference between "the parser
+# choked on this section" and "the CV genuinely doesn't have one".
+# Matched case-sensitively: CV section headings are conventionally uppercase,
+# and lowercase matching would false-positive on prose ("5 years of experience").
 SECTION_HEADING_MARKERS = {
     "experience": ("EXPERIENCE", "EMPLOYMENT", "WORK HISTORY"),
     "education": ("EDUCATION", "ACADEMIC"),

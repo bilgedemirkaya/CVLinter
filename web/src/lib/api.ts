@@ -153,6 +153,59 @@ export function parseCV(file: File): Promise<ParseResponse> {
   return request("/parse", { method: "POST", body: formData });
 }
 
+export interface RevisionResponse {
+  revised: string;
+  method_version: string;
+}
+
+export function reviseBullet(
+  rule: string,
+  bullet: string,
+  answers: string[],
+  roleLabel: string,
+): Promise<RevisionResponse> {
+  return request("/revise", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      rule,
+      bullet,
+      answers,
+      role_label: roleLabel,
+    }),
+  });
+}
+
+export async function exportCV(
+  cv: ParseResponse,
+  fixes: { original: string; revised: string }[],
+): Promise<Blob> {
+  // raw stays in: the skills section renders from the CV's own raw text,
+  // never the normalized skill list. Findings and score aren't needed.
+  const slim: ParseResponse = {
+    ...cv,
+    findings: [],
+    original_sections: [],
+    score: null,
+  };
+  const res = await fetch(`${API_URL}/export`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cv: slim, fixes }),
+  });
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // non-JSON error body; keep statusText
+    }
+    throw new ApiError(detail, res.status);
+  }
+  return res.blob();
+}
+
 export function matchJD(
   jdText: string,
   cv: ParseResponse,
