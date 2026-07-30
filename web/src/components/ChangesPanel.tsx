@@ -88,7 +88,8 @@ export function ChangesPanel({ fixes }: { fixes: ApprovedFix[] }) {
       </ul>
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
         Every change here was approved by you, composed only from your own
-        words. Apply them in your editor — an ATS-safe export is on the roadmap.
+        words. Apply them in your editor, or use the ATS-safe PDF button above —
+        it exports your CV with every approved fix applied.
       </p>
     </section>
   );

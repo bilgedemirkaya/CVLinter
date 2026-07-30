@@ -15,7 +15,15 @@ Project context and engineering standards live in [CLAUDE.md](CLAUDE.md); the ph
 
 ## Running locally
 
-Secrets live in a repo-root `.env` (see [api/.env.example](api/.env.example)). You need an [Affinda](https://affinda.com) API key; `ANTHROPIC_API_KEY` + `CONTENT_LLM=true` additionally enable the LLM lint lane.
+Secrets live in a repo-root `.env` (see [api/.env.example](api/.env.example)). You need an [Affinda](https://affinda.com) API key; `ANTHROPIC_API_KEY` enables the JD match and fix flow, plus (with `CONTENT_LLM=true`) the LLM lint lane.
+
+One command runs the whole stack (api on :8001, web on :3000; Ctrl-C stops both):
+
+```sh
+./dev.sh
+```
+
+First-time setup, or to run the servers individually:
 
 ```sh
 # API (port 8001)
