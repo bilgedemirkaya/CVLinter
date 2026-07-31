@@ -13,6 +13,7 @@ import { UploadZone } from "@/components/UploadZone";
 import { ParserPreview } from "@/components/ParserPreview";
 import { JDModal } from "@/components/JDModal";
 import { MatchView } from "@/components/results/MatchView";
+import { VerdictLine } from "@/components/results/VerdictLine";
 import { HeroLint } from "@/components/HeroLint";
 import { DemoLint } from "@/components/DemoLint";
 import type { ApprovedFix } from "@/components/FixFlow";
@@ -31,15 +32,6 @@ type MatchState =
   | { status: "matching" }
   | { status: "error"; error: string }
   | { status: "done"; result: JDMatchResult };
-
-function fileBadge(filename: string) {
-  const ext = filename.slice(filename.lastIndexOf(".") + 1).toUpperCase();
-  return (
-    <span className="ml-2 rounded-sm border border-line px-1.5 py-0.5 font-mono text-xs tracking-[0.02em] text-ink-faint">
-      {ext}
-    </span>
-  );
-}
 
 const SHORTCUTS: [string, string][] = [
   ["u", "upload a CV"],
@@ -164,15 +156,15 @@ export default function Home() {
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 ${showReport ? "max-w-6xl py-10" : "max-w-2xl py-16"}`}
+      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-6xl" : "max-w-2xl"}`}
     >
       {!showReport && (
         <>
-          <header className="mb-10 pt-6">
+          <header className="mb-8">
             <HeroLint />
           </header>
 
-          <div className="mb-10">
+          <div className="mb-8">
             <DemoLint />
           </div>
 
@@ -245,13 +237,59 @@ export default function Home() {
 
       {showReport && view === "report" && (
         <>
-          <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-            <p className="text-sm text-ink-faint">
-              Parsed{" "}
-              <span className="font-mono text-ink-soft">{state.filename}</span>
-              {fileBadge(state.filename)}
-            </p>
-            <div className="flex flex-wrap items-center gap-4">
+          {/* Report header: context line, verdict, actions. One place for
+              each fact — severity tallies live in the worklist, the file
+              name appears once, and only real actions get button weight. */}
+          <header className="mb-10">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
+                parsed <span className="text-ink-soft">{state.filename}</span>
+              </p>
+              <button
+                onClick={() => {
+                  setFixes([]);
+                  setState({ status: "idle" });
+                }}
+                className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                parse another CV
+              </button>
+            </div>
+
+            <div className="mt-3">
+              <VerdictLine
+                signals={state.result.findings.filter(
+                  (f) => f.lane === "parse",
+                )}
+              />
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => handleExport(state.result)}
+                  disabled={exporting}
+                  className="shrink-0 rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {exporting
+                    ? "rendering…"
+                    : fixes.length > 0
+                      ? `ATS-safe PDF (${fixes.length} ${fixes.length === 1 ? "fix" : "fixes"})`
+                      : "ATS-safe PDF"}
+                </button>
+                <button
+                  onClick={() =>
+                    jdChoice === "provided"
+                      ? setView("match")
+                      : setJdModalFromReport(true)
+                  }
+                  className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+                >
+                  {jdChoice === "provided"
+                    ? "see JD match analysis →"
+                    : "match against a JD"}
+                </button>
+              </div>
               <nav className="hidden gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint md:flex">
                 <a className="hover:text-ink-soft" href="#score">
                   score
@@ -263,40 +301,8 @@ export default function Home() {
                   extraction
                 </a>
               </nav>
-              <button
-                onClick={() =>
-                  jdChoice === "provided"
-                    ? setView("match")
-                    : setJdModalFromReport(true)
-                }
-                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-              >
-                {jdChoice === "provided"
-                  ? "see JD match analysis →"
-                  : "match against a JD"}
-              </button>
-              <button
-                onClick={() => handleExport(state.result)}
-                disabled={exporting}
-                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
-              >
-                {exporting
-                  ? "rendering…"
-                  : fixes.length > 0
-                    ? `ATS-safe PDF (${fixes.length} ${fixes.length === 1 ? "fix" : "fixes"})`
-                    : "ATS-safe PDF"}
-              </button>
-              <button
-                onClick={() => {
-                  setFixes([]);
-                  setState({ status: "idle" });
-                }}
-                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-              >
-                parse another CV
-              </button>
             </div>
-          </div>
+          </header>
           <ParserPreview
             result={state.result}
             fixes={fixes}
@@ -315,17 +321,19 @@ export default function Home() {
         />
       )}
 
-      <div className="mt-16 flex justify-end">
-        <button
-          onClick={() => setShowShortcuts((v) => !v)}
-          className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          press ? for shortcuts
-        </button>
-      </div>
+      {/* Keyboard shortcuts: a keycap in the corner instead of a row in the
+          flow — the landing page has to fit a laptop screen unscrolled. */}
+      <button
+        onClick={() => setShowShortcuts((v) => !v)}
+        aria-label="Keyboard shortcuts"
+        title="keyboard shortcuts (?)"
+        className="fixed bottom-3 right-3 z-30 rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        ?
+      </button>
 
       {showShortcuts && (
-        <div className="fixed bottom-6 right-6 rounded-lg border border-line bg-surface p-4">
+        <div className="fixed bottom-10 right-3 rounded-lg border border-line bg-surface p-4">
           <p className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
             Shortcuts
           </p>

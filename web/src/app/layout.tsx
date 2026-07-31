@@ -15,6 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cvlinter.com"),
   title: {
     default: "Cvlinter: see your CV the way an ATS sees it",
     template: "%s · Cvlinter",
@@ -28,6 +29,9 @@ export const metadata: Metadata = {
     siteName: "Cvlinter",
     type: "website",
   },
+  twitter: {
+    card: "summary_large_image",
+  },
 };
 
 export default function RootLayout({
@@ -38,8 +42,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* Apply a persisted theme choice before first paint — no flash of
-            the wrong theme. Absent a choice, the OS preference applies. */}
+        {/* Apply a persisted theme choice before first paint, no flash of
+            the wrong theme. Absent a choice, light applies. */}
         <script
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem("cvlinter-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,

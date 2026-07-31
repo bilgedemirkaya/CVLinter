@@ -2,18 +2,14 @@
 
 import { useEffect, useState } from "react";
 
-/* Light/dark toggle. The OS preference is the default; an explicit choice
-   is persisted in localStorage and applied before first paint by the inline
-   script in layout.tsx (no flash of the wrong theme). */
+/* Light/dark toggle. Light is the default; an explicit choice is persisted
+   in localStorage and applied before first paint by the inline script in
+   layout.tsx (no flash of the wrong theme). */
 
 const STORAGE_KEY = "cvlinter-theme";
 
 function resolvedTheme(): "light" | "dark" {
-  const explicit = document.documentElement.dataset.theme;
-  if (explicit === "light" || explicit === "dark") return explicit;
-  return window.matchMedia("(prefers-color-scheme: dark)").matches
-    ? "dark"
-    : "light";
+  return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
 
 export function ThemeToggle() {

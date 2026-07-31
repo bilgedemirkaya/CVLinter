@@ -56,7 +56,7 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
         setDragging(false);
         handleFile(e.dataTransfer.files[0]);
       }}
-      className={`w-full cursor-pointer rounded-lg border border-dashed px-8 py-14 text-center transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base
+      className={`w-full cursor-pointer rounded-lg border border-dashed px-8 py-12 text-center transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base
         ${dragging ? "border-accent bg-accent/10" : "border-line-strong hover:border-ink-faint"}
         ${disabled ? "pointer-events-none opacity-50" : ""}`}
     >

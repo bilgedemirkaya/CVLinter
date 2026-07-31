@@ -4,10 +4,10 @@
    Warm stone neutrals, one amber accent, warm-shifted status colors.
    Both themes are first-class. */
 
-/* Theme resolution: an explicit user choice (data-theme, persisted in
-   localStorage by ThemeToggle) wins; otherwise the OS preference applies.
-   The dark token set appears twice because CSS can't share a block between
-   an attribute selector and a media query. */
+/* Theme resolution: light is the default; dark applies only through an
+   explicit user choice (data-theme, persisted in localStorage by
+   ThemeToggle and set before first paint by the inline script in
+   layout.tsx). */
 
 :root {
   /* light theme (default) */
@@ -32,20 +32,6 @@
   --text-primary: #f0ede8;
   --text-secondary: #a8a29a;
   --text-tertiary: #6f6a63;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg-base: #1a1917;
-    --bg-surface: #232120;
-    --bg-elevated: #2c2a28;
-    --border-subtle: #35322f;
-    --border-default: #423e3a;
-    --text-primary: #f0ede8;
-    --text-secondary: #a8a29a;
-    --text-tertiary: #6f6a63;
-  }
 }
 
 @theme inline {
