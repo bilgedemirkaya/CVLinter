@@ -24,7 +24,7 @@ export function SiteFooter() {
           <span aria-hidden>·</span>
           <span>parse-score/v2</span>
           <span aria-hidden>·</span>
-          <span>jd-match/v1</span>
+          <span>jd-match/v2</span>
         </div>
       </div>
     </footer>

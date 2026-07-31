@@ -26,6 +26,12 @@ const SQUIGGLE: Record<Finding["severity"], string> = {
   info: "decoration-info",
 };
 
+const SEVERITY_TEXT: Record<Finding["severity"], string> = {
+  error: "text-error",
+  warning: "text-warn",
+  info: "text-info",
+};
+
 const GROUPS: { severity: Finding["severity"]; label: string }[] = [
   { severity: "error", label: "errors" },
   { severity: "warning", label: "warnings" },
@@ -96,11 +102,21 @@ function fragmentOf(finding: Finding, text: string): [string, string, string] {
   return ["", text, ""];
 }
 
-/* Skill misreads read best as "your word → parser's word". */
-function misread(finding: Finding): { raw: string; name: string } | null {
+/* Skill misreads read best as "your word → parser's word". The squiggled
+   line replaces the swap sentence; detail keeps whatever the message says
+   beyond it, cleaned up to stand alone. */
+function misread(
+  finding: Finding,
+): { raw: string; name: string; detail: string } | null {
   if (!finding.field_path.startsWith("skills[")) return null;
   const m = finding.message.match(/^"(.+)" was read as "(.+?)"/);
-  return m ? { raw: m[1], name: m[2] } : null;
+  if (!m) return null;
+  const rest = finding.message
+    .slice(m[0].length)
+    .replace(/^[,;.\s]+/, "")
+    .trim();
+  const detail = rest ? rest[0].toUpperCase() + rest.slice(1) : "";
+  return { raw: m[1], name: m[2], detail };
 }
 
 function Row({
@@ -114,6 +130,7 @@ function Row({
 }) {
   const { where, fixText } = locate(finding, result);
   const swap = misread(finding);
+  const detail = swap ? swap.detail : finding.message;
   const fixable =
     finding.lane === "content" &&
     finding.rule !== null &&
@@ -127,7 +144,7 @@ function Row({
       <p className="mt-1 font-mono text-sm leading-relaxed">
         <span className={`text-ink ${squiggle}`}>{swap.raw}</span>
         <span className="text-ink-faint"> read as </span>
-        <span className="text-error">{swap.name}</span>
+        <span className={SEVERITY_TEXT[finding.severity]}>{swap.name}</span>
       </p>
     );
   } else if (fixText) {
@@ -158,16 +175,23 @@ function Row({
 
       <div className="mt-2 overflow-hidden rounded-md border border-line bg-elevated">
         <div className="px-4 py-3">
-          <p className="font-mono text-xs leading-relaxed text-ink-soft">
-            {swap
-              ? finding.message.replace(/^"(.+)" was read as "(.+?)"\.?\s*/, "")
-              : finding.message}{" "}
-            <span className="whitespace-nowrap text-ink-faint">
-              cvlinter({finding.rule ?? "parse"})
-            </span>
-          </p>
-          <p className="mt-1 text-xs leading-relaxed text-ink-faint">
-            {finding.why_it_matters}
+          {detail && (
+            <p className="font-mono text-xs leading-relaxed text-ink-soft">
+              {detail}{" "}
+              <span className="whitespace-nowrap text-ink-faint">
+                cvlinter({finding.rule ?? "parse"})
+              </span>
+            </p>
+          )}
+          <p
+            className={`text-xs leading-relaxed text-ink-faint ${detail ? "mt-1" : ""}`}
+          >
+            {finding.why_it_matters}{" "}
+            {!detail && (
+              <span className="whitespace-nowrap font-mono">
+                cvlinter({finding.rule ?? "parse"})
+              </span>
+            )}
           </p>
         </div>
         {fixable && (

@@ -317,7 +317,7 @@ export default function MethodologyPage() {
         instruction to add keywords: the classifier&apos;s output schema has no
         field for suggested wording, so keyword advice structurally cannot come
         out of it. (Method version:{" "}
-        <span className="font-mono text-ink">jd-match/v1</span>, same small
+        <span className="font-mono text-ink">jd-match/v2</span>, same small
         language model as the lint rules, deterministic settings, cached.)
       </p>
 
@@ -331,7 +331,7 @@ export default function MethodologyPage() {
         number that doesn&apos;t appear in your own words, before you ever see
         it. Nothing is applied without your explicit approval, and nothing you
         type is stored. (Method version:{" "}
-        <span className="font-mono text-ink">fix-flow/v1</span>.)
+        <span className="font-mono text-ink">fix-flow/v2</span>.)
       </p>
 
       <Eyebrow>The ATS-safe export: one template, forever</Eyebrow>
