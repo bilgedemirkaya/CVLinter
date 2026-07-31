@@ -29,7 +29,7 @@ FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 MARGIN_MM = 18
 BODY_PT = 10
 BODY_LEAD = 5.2  # mm line height at 10pt
-NAME_PT = 16
+NAME_PT = 17
 HEADING_PT = 10.5
 CONTACT_PT = 9.5
 INK = (28, 26, 24)  # warm near-black, prints well
@@ -56,6 +56,11 @@ def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseRespons
     if updated.summary:
         updated.summary = replacement.get(updated.summary, updated.summary)
     return updated
+
+
+def _display_url(url: str) -> str:
+    """Contact-line URLs read as text: no protocol, no trailing slash."""
+    return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
 
 
 def _clean(value: str | None) -> str:
@@ -120,7 +125,7 @@ class _TemplatePDF(FPDF):
         return self.w - self.l_margin - self.r_margin
 
     def heading(self, text: str) -> None:
-        self.ln(4)
+        self.ln(5)
         self.set_font("body", "B", HEADING_PT)
         self.cell(0, 6, text.upper(), new_x="LMARGIN", new_y="NEXT")
         self.set_draw_color(*RULE_GRAY)
@@ -137,7 +142,7 @@ class _TemplatePDF(FPDF):
         self.set_font("body", "B", BODY_PT)
         right_text = right or ""
         right_width = self.get_string_width(right_text) + 1 if right_text else 0
-        self.multi_cell(self.content_width - right_width, BODY_LEAD, left)
+        self.multi_cell(self.content_width - right_width, BODY_LEAD, left, align="L")
         end_y = self.get_y()
         if right_text:
             self.set_font("body", "", BODY_PT)
@@ -150,12 +155,12 @@ class _TemplatePDF(FPDF):
     def bullet(self, text: str) -> None:
         indent = 5.0
         self.set_x(self.l_margin)
-        self.cell(indent, BODY_LEAD, "–")
-        self.multi_cell(self.content_width - indent, BODY_LEAD, text)
+        self.cell(indent, BODY_LEAD, "•")
+        self.multi_cell(self.content_width - indent, BODY_LEAD, text, align="L")
 
     def paragraph(self, text: str) -> None:
         self.set_x(self.l_margin)
-        self.multi_cell(self.content_width, BODY_LEAD, text)
+        self.multi_cell(self.content_width, BODY_LEAD, text, align="L")
 
 
 def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
@@ -165,6 +170,10 @@ def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
 
     # name + contact line
     name = _clean(cv.contact.name)
+    pdf.set_title(f"{name} CV" if name else "CV")
+    if name:
+        pdf.set_author(name)
+    pdf.set_creator("Cvlinter")
     if name:
         pdf.set_font("body", "B", NAME_PT)
         pdf.cell(0, 8, name, new_x="LMARGIN", new_y="NEXT")
@@ -172,12 +181,12 @@ def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
         cv.contact.location,
         cv.contact.phone,
         cv.contact.email,
-        *cv.contact.websites,
+        *(_display_url(w) for w in cv.contact.websites),
     ]
     contact_line = "  ·  ".join(b for b in contact_bits if b)
     if contact_line:
         pdf.set_font("body", "", CONTACT_PT)
-        pdf.multi_cell(pdf.content_width, 4.6, contact_line)
+        pdf.multi_cell(pdf.content_width, 4.6, contact_line, align="L")
     pdf.ln(1)
 
     if cv.summary:
@@ -191,7 +200,7 @@ def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
                 pdf.ln(2)
             title_bits = [b for b in (_clean(job.title), _clean(job.employer)) if b]
             pdf.entry_header(
-                " — ".join(title_bits) or "Role",
+                ", ".join(title_bits) or "Role",
                 _date_range(job.start_date, job.end_date),
             )
             for bullet in job.bullets:
@@ -207,7 +216,7 @@ def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
                 _clean(edu.institution),
             ]
             pdf.entry_header(
-                " — ".join(b for b in left_bits if b) or "Education",
+                ", ".join(b for b in left_bits if b) or "Education",
                 _date_range(edu.start_date, edu.end_date),
             )
 

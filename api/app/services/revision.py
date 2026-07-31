@@ -31,7 +31,7 @@ logger = logging.getLogger("cvlinter.revision")
 
 MODEL = "claude-sonnet-5"
 REVISION_TIMEOUT_SECONDS = 30.0
-METHOD_VERSION = "fix-flow/v1"
+METHOD_VERSION = "fix-flow/v2"
 MAX_REVISED_CHARS = 350  # a bullet, not a paragraph
 
 
@@ -55,7 +55,8 @@ Rewrite the bullet using ONLY facts, numbers, tools, and claims present in
 the original bullet or the answers. Never add a number, technology, scale,
 or outcome the candidate did not state. Keep their vocabulary where it
 works; cut filler; lead with what happened, not what they were responsible
-for. One sentence, no trailing period needed, under 40 words.
+for. One sentence, no trailing period needed, under 40 words. Plain
+punctuation, never an em dash.
 
 If the answers contain no usable substance, return the original bullet
 unchanged — an honest no-op beats an invented improvement."""
@@ -136,6 +137,6 @@ async def revise_bullet(
         logger.warning("fact guard rejected a suggestion (invented %r)", invented)
         raise RevisionError(
             "The suggestion invented a number you didn't state, so it was "
-            "rejected. Try again — or add the real figure to your answer."
+            "rejected. Try again, or include the real figure in your answer."
         )
     return revised

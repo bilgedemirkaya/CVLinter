@@ -96,7 +96,7 @@ def test_endpoint_happy_path(client, monkeypatch):
     assert r.status_code == 200
     body = r.json()
     assert body["revised"] == "Led the dashboard rebuild"
-    assert body["method_version"] == "fix-flow/v1"
+    assert body["method_version"] == "fix-flow/v2"
 
 
 def test_endpoint_rejects_non_bullet(client, monkeypatch):

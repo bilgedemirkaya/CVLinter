@@ -16,15 +16,15 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Cvlinter — see your CV the way an ATS sees it",
-    template: "%s — Cvlinter",
+    default: "Cvlinter: see your CV the way an ATS sees it",
+    template: "%s · Cvlinter",
   },
   description:
-    "Upload your CV and watch a real applicant-tracking parser read it: every extracted field, every mis-read, a transparent parse score, and code-review-style lint. No AI rewriting, no black-box numbers.",
+    "See what an ATS extracts from your CV: every field, every mis-read, a transparent score. No AI rewriting, no black-box numbers.",
   openGraph: {
-    title: "Cvlinter — see your CV the way an ATS sees it",
+    title: "Cvlinter: see your CV the way an ATS sees it",
     description:
-      "Every extracted field, every mis-read, a transparent parse score you can trace to the line. Built for software engineers.",
+      "Every field, every mis-read, a score you can trace to the line. Built for software engineers.",
     siteName: "Cvlinter",
     type: "website",
   },
@@ -36,7 +36,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* Apply a persisted theme choice before first paint — no flash of
+            the wrong theme. Absent a choice, the OS preference applies. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("cvlinter-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`,
+          }}
+        />
+      </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} flex min-h-screen flex-col antialiased`}
       >

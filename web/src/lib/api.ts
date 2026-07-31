@@ -109,7 +109,7 @@ export interface ParseResponse {
 export interface EvidenceUnit {
   index: number;
   kind: "bullet" | "skill" | "summary";
-  where: string; // "Chess.com", "Project — VisProbe", "skills", "summary"
+  where: string; // "Chess.com", "Project: VisProbe", "skills", "summary"
   text: string;
 }
 

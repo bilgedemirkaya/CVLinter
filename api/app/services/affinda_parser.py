@@ -107,10 +107,21 @@ class AffindaParser:
             ) from exc
         except HttpResponseError as exc:
             status = exc.status_code or 502
-            if status in (401, 403):
+            body = _error_body(exc)
+            if status == 401:
                 detail = "Affinda rejected our API key. Check AFFINDA_API_KEY in .env."
+            elif status in (403, 404):
+                # A valid key with the wrong ids gets 403/404, not 401 — say
+                # so, and pass Affinda's own explanation through. (This
+                # message once claimed "bad API key" and cost a debugging
+                # session; the ids were from a different organization.)
+                detail = (
+                    f"Affinda refused the request ({status}): {body}. The key "
+                    "is likely valid but AFFINDA_WORKSPACE_ID or "
+                    "AFFINDA_DOC_TYPE_ID belong to a different organization."
+                )
             else:
-                detail = f"Affinda error ({status}): {_error_body(exc)}"
+                detail = f"Affinda error ({status}): {body}"
             raise HTTPException(status_code=502, detail=detail) from exc
         except (ServiceRequestError, ServiceResponseError) as exc:
             raise HTTPException(

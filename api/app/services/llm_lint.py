@@ -38,7 +38,7 @@ logger = logging.getLogger("cvlinter.llm_lint")
 MODEL = "claude-haiku-4-5-20251001"
 LLM_TIMEOUT_SECONDS = 60.0  # a 35+-bullet CV can exceed 30s in one batched call
 MAX_NOTE_CHARS = 140
-PROMPT_VERSION = "llm-lint/v4"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "llm-lint/v5"  # cache key: bump when prompt OR post-processing changes
 
 
 class BulletClassification(BaseModel):
@@ -70,8 +70,9 @@ Only flag clear cases. A bullet may match multiple rules or none; most
 bullets should match none. Never flag tense-inconsistent for completed work
 described in past tense within a current role — that is correct usage. If a
 bullet is truncated or cannot be assessed, do not flag it at all. The note
-field states what you observed in at most 15 words. You classify only —
-never suggest rewrites, improved phrasings, or replacement text anywhere,
+field states what you observed in at most 15 words, plain punctuation,
+never an em dash. You classify only.
+Never suggest rewrites, improved phrasings, or replacement text anywhere,
 including the note."""
 
 _UNASSESSABLE = re.compile(
@@ -96,7 +97,7 @@ _RULE_WHY = {
         "job description, not an achievement."
     ),
     "vague-claim": (
-        "Unevidenced claims read as filler — a number, scale, or specific "
+        "Unevidenced claims read as filler. A number, scale, or specific "
         "makes the same claim credible."
     ),
     "tense-inconsistent": (

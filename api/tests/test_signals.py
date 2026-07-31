@@ -175,3 +175,35 @@ def test_missing_contact_essentials_are_errors():
     assert paths["contact.name"] == "error"
     assert paths["contact.email"] == "error"
     assert paths["contact.phone"] == "warning"
+
+
+def test_lovable_to_water_supply_is_cross_domain_error():
+    """Live misfire: "Lovable," (the app builder, absent from the EMSI
+    taxonomy) fuzzy-matched to "Water Supply" (~ "Potable"). Cross-domain
+    normalizations of explicitly listed skills are errors with the
+    category named in the message."""
+    doc = {
+        "data": {
+            "name": {"raw": "Jane Doe"},
+            "emails": ["j@e.com"],
+            "workExperience": [],
+            "education": [],
+            "skill": [
+                {
+                    "raw": "Lovable,",
+                    "parsed": {
+                        "name": "Water Supply",
+                        "category": "Energy and Utilities",
+                    },
+                }
+            ],
+        }
+    }
+    from app.services.mapper import map_resume
+
+    parsed = map_resume(doc)
+    signals = detect_signals(doc, parsed)
+    misreads = [s for s in signals if s.field_path.startswith("skills[")]
+    assert len(misreads) == 1
+    assert misreads[0].severity == "error"
+    assert "Energy and Utilities skill" in misreads[0].message

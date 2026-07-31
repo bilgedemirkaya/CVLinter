@@ -123,7 +123,7 @@ def _check_rate_limit(
     if len(window) >= limit:
         raise HTTPException(
             status_code=429,
-            detail=f"That's {limit} {what} in an hour — the ceiling. "
+            detail=f"That's {limit} {what} in an hour, the ceiling. "
             "It resets on its own; try again in a while.",
         )
     window.append(now)
@@ -173,13 +173,13 @@ async def match_cv_to_jd(request: Request, body: MatchRequest) -> JDMatchResult:
     if len(jd_text) < MIN_JD_CHARS:
         raise HTTPException(
             status_code=400,
-            detail="That looks too short to be a job description — paste the "
-            "full posting (or at least its requirements).",
+            detail="That looks too short to be a job description. Paste the "
+            "full posting.",
         )
     if len(jd_text) > MAX_JD_CHARS:
         raise HTTPException(
             status_code=413,
-            detail="That job description is over 20,000 characters — trim it "
+            detail="That job description is over 20,000 characters. Trim it "
             "to the role and requirements.",
         )
     if not jd_match_enabled():
@@ -191,8 +191,8 @@ async def match_cv_to_jd(request: Request, body: MatchRequest) -> JDMatchResult:
     if not build_evidence_units(body.cv):
         raise HTTPException(
             status_code=422,
-            detail="The parsed CV has no bullets or skills to match against — "
-            "fix the parse first.",
+            detail="The parsed CV has no bullets or skills to match against. "
+            "Fix the parse first.",
         )
 
     started = time.perf_counter()
@@ -259,7 +259,7 @@ async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response
     if not has_content:
         raise HTTPException(
             status_code=422,
-            detail="The parsed CV is too empty to export — fix the parse first.",
+            detail="The parsed CV is too empty to export. Fix the parse first.",
         )
 
     started = time.perf_counter()

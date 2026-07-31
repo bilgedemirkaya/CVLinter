@@ -110,6 +110,17 @@ Nothing lands red. Before finishing any change:
 
 Refer to STYLING_GUIDE.md.
 
+### UI copy rules (locked)
+
+- No em dashes anywhere a user can see: UI strings, error messages, the PDF
+  export, and LLM-generated text (instruct the models). Use a period, comma,
+  or colon instead.
+- As little text as possible, but clear. Cut preambles, restatements, and
+  any cleverness that needs a second read.
+- It must not read as AI-written. No rhetorical triples, no
+  "genuinely/honestly" filler, no self-narration. Plain sentences a person
+  would type.
+
 ## Code conventions
 
 - **Python:** ruff for lint/format, mypy for types. Pydantic for all data models (not dataclasses). Async for I/O.

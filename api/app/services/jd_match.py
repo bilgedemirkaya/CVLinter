@@ -39,7 +39,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
-PROMPT_VERSION = "jd-match/v1"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "jd-match/v2"  # cache key: bump when prompt OR post-processing changes
 MAX_REQUIREMENTS = 12
 MAX_NOTE_CHARS = 140
 MAX_EVIDENCE_CHARS = 300  # per unit, keeps the call bounded on huge CVs
@@ -116,7 +116,7 @@ Then classify each requirement:
 
 Only use indices that exist in the input. Be strict: a stretch match hurts
 the candidate more than an honest gap. The note states what you found in at
-most 15 words, plain English. You classify and cite only — never suggest
+most 15 words, plain English, plain punctuation, never an em dash. You classify and cite only — never suggest
 wording, keywords, or additions to the CV."""
 
 
@@ -146,7 +146,7 @@ def build_evidence_units(parsed: ParseResponse) -> list[EvidenceUnit]:
         for bullet in job.bullets:
             add("bullet", where, bullet)
     for project in parsed.projects:
-        where = f"Project — {project.name}" if project.name else "Projects"
+        where = f"Project: {project.name}" if project.name else "Projects"
         if project.description:
             add("bullet", where, project.description)
         for bullet in project.bullets:
@@ -241,8 +241,8 @@ async def match_jd(jd_text: str, parsed: ParseResponse) -> JDMatchResult:
     units = build_evidence_units(parsed)
     if not units:
         raise JDMatchError(
-            "The parsed CV has no bullets or skills to match against — "
-            "fix the parse first."
+            "The parsed CV has no bullets or skills to match against. "
+            "Fix the parse first."
         )
 
     cache_path = _cache_path(jd_text, units)

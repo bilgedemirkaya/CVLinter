@@ -4,7 +4,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "CV guide",
   description:
-    "How to write an engineering CV that survives an ATS — and exactly how Cvlinter checks each rule. No keyword-counting, no fake scores.",
+    "How to write an engineering CV that survives an ATS, and how Cvlinter checks each rule. No keyword counting, no fake scores.",
 };
 
 /* The practices page: what makes a CV survive, mapped to the checks this
@@ -44,9 +44,9 @@ export default function GuidePage() {
           Writing a CV that survives
         </h1>
         <p className="mt-3 leading-relaxed text-ink-soft">
-          Best practices for engineering CVs, and — because this is Cvlinter —
-          exactly how each one is checked against your real CV. Many of these
-          conventions come from the excellent{" "}
+          Best practices for engineering CVs, and how each one is checked
+          against your real CV. Many of these conventions come from the
+          excellent{" "}
           <a
             href="https://www.reddit.com/r/EngineeringResumes/wiki/index/"
             className="text-accent hover:text-accent-hover"
@@ -63,7 +63,7 @@ export default function GuidePage() {
         mostly do one thing: parse your CV to text, parse the job description to
         text, count the overlapping keywords, and sell the overlap back to you
         as a score. A &quot;95% match&quot; means your CV contains most of the
-        posting&apos;s words — nothing about whether your experience is real,
+        posting&apos;s words. Nothing about whether your experience is real,
         relevant, or readable. Worse, the advice that falls out of that number
         is always the same: stuff more keywords in. Recruiter-side screening
         keeps getting better at flagging exactly that.
@@ -75,9 +75,8 @@ export default function GuidePage() {
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
         <li>
           <span className="font-mono text-ink">the parse score</span> measures
-          the one thing that is objectively measurable — whether an ATS can
-          extract your CV — and every lost point is itemized. The full method is
-          public on the{" "}
+          the one thing you can measure: whether an ATS can extract your CV.
+          Every lost point is itemized. The full method is public on the{" "}
           <Link
             href="/methodology"
             className="text-accent hover:text-accent-hover"
@@ -88,8 +87,8 @@ export default function GuidePage() {
         </li>
         <li>
           <span className="font-mono text-ink">content is never scored.</span>{" "}
-          Writing quality is a judgment, so you get a findings tally — &quot;1
-          thing to fix, 2 to consider&quot; — where every finding points at a
+          Writing quality is a judgment, so you get a findings tally, &quot;1
+          thing to fix, 2 to consider&quot;, where every finding points at a
           specific bullet. No fictional &quot;your content is 62/100&quot;.
         </li>
         <li>
@@ -97,35 +96,35 @@ export default function GuidePage() {
             the JD match counts evidence, not keywords.
           </span>{" "}
           A requirement is only &quot;evidenced&quot; if one of your bullets
-          shows you doing it — quoted back to you as the receipt. A skill that
-          merely appears in your skills list is labeled what it is: mentioned,
-          never shown. And a missing requirement is not an instruction to add
+          shows you doing it, quoted back as the receipt. A skill that merely
+          appears in your skills list is labeled what it is: mentioned, never
+          shown. And a missing requirement is not an instruction to add
           keywords.
         </li>
       </ul>
 
       <Eyebrow>First, survive the parser</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
-        Before a human reads your CV, a parser does — and layout is where good
+        Before a human reads your CV, a parser does, and layout is where good
         CVs die. These are the rules the parse score enforces:
       </p>
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
         <li>
           <span className="text-ink">Single column.</span> Multi-column layouts
-          read fine to humans and scramble in many parsers — columns get
+          read fine to humans and scramble in many parsers. Columns get
           interleaved or dropped.
           <RuleChip rule="two-column" />
         </li>
         <li>
           <span className="text-ink">Real text, never a scan.</span> An
-          image-based PDF forces OCR, which genuinely degrades extraction — the
-          single most damaging formatting mistake.
+          image-based PDF forces OCR, which genuinely degrades extraction. The
+          most damaging formatting mistake there is.
           <RuleChip rule="scanned-cv" />
         </li>
         <li>
           <span className="text-ink">Standard section headings.</span>{" "}
           EXPERIENCE, EDUCATION, SKILLS, PROJECTS. Clever headings (&quot;Where
-          I&apos;ve been&quot;) can cost you an entire section — if a section
+          I&apos;ve been&quot;) can cost you an entire section. If a section
           extracts empty while its heading exists in your text, that&apos;s
           scored as the most serious parse failure there is.
         </li>
@@ -141,9 +140,11 @@ export default function GuidePage() {
           <Convention />
         </li>
         <li>
-          <span className="text-ink">Name, email, and phone as plain text</span>{" "}
-          — not inside a header image or text box. Missing contact essentials
-          are the heaviest per-field deductions in the score.
+          <span className="text-ink">
+            Name, email, and phone as plain text.
+          </span>{" "}
+          Not inside a header image or text box. Missing contact essentials are
+          the heaviest per-field deductions in the score.
         </li>
       </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
@@ -156,24 +157,24 @@ export default function GuidePage() {
       <Eyebrow>Write bullets that carry evidence</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
         A recruiter skims bullets for outcomes. The classic frameworks all force
-        the same discipline — say what happened, prove it with a number:
+        the same discipline. Say what happened, prove it with a number:
       </p>
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
         <li>
-          <span className="font-mono text-ink">XYZ</span> — accomplished X,
+          <span className="font-mono text-ink">XYZ</span>: accomplished X,
           measured by Y, by doing Z. &quot;Cut p95 API latency 40%, measured in
           New Relic, by adding Redis caching and tightening the worst
           queries.&quot;
         </li>
         <li>
-          <span className="font-mono text-ink">STAR</span> — situation, task,
+          <span className="font-mono text-ink">STAR</span>: situation, task,
           action, result. Better for interviews than bullets, but the R is
           non-negotiable either way.
         </li>
         <li>
-          <span className="font-mono text-ink">CAR</span> — challenge, action,
+          <span className="font-mono text-ink">CAR</span>: challenge, action,
           result. &quot;Facing 3× traffic growth, redesigned the pipeline on
-          Kafka — 2M events/day with zero downtime.&quot;
+          Kafka. 2M events a day, zero downtime.&quot;
         </li>
       </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
@@ -182,7 +183,7 @@ export default function GuidePage() {
       <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
         <li>
           <span className="text-ink">Weak openers.</span> &quot;Responsible
-          for&quot;, &quot;worked on&quot;, &quot;helped&quot; — duty phrasing,
+          for&quot;, &quot;worked on&quot;, &quot;helped&quot;. Duty phrasing,
           not impact. Start with what you built, led, cut, shipped.
           <RuleChip rule="weak-opener" />
         </li>
@@ -196,7 +197,7 @@ export default function GuidePage() {
         </li>
         <li>
           <span className="text-ink">Roles with no numbers at all.</span> Scale,
-          speed, money, users, hours saved — anything countable makes the same
+          speed, money, users, hours saved. Anything countable makes the same
           claim credible.
           <RuleChip rule="no-metric" />
         </li>
@@ -215,7 +216,7 @@ export default function GuidePage() {
         <li>
           <span className="text-ink">First person and tense drift.</span>{" "}
           Implied first person, past tense for finished work, present for
-          current — mixing them reads as unedited.
+          current. Mixing them reads as unedited.
           <RuleChip rule="first-person" />
         </li>
         <li>
@@ -228,16 +229,16 @@ export default function GuidePage() {
       </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
         When a bullet is flagged, the fix flow asks what you actually did and
-        tightens <em>your</em> answer — suggestions are composed only from your
-        own material, and any invented number is rejected automatically before
-        you see it. We don&apos;t write bullets for you; a generated achievement
-        is a lie with good grammar.
+        tightens <em>your</em> answer. Suggestions use only your own material,
+        and any invented number is rejected automatically before you see it. We
+        don&apos;t write bullets for you; a generated achievement is a lie with
+        good grammar.
       </p>
 
       <Eyebrow>The summary (if you have one)</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
         Convention says skip the summary unless you&apos;re changing careers or
-        past ~10 years of experience — your bullets should carry the story. If
+        past ~10 years of experience. Your bullets should carry the story. If
         you keep one: two or three tight sentences of verifiable fact (years,
         stack, scale, domain), no adjectives a recruiter can&apos;t check.
         &quot;Passionate, results-driven team player&quot; spends your most
@@ -252,7 +253,7 @@ export default function GuidePage() {
           <span className="text-ink">
             Every listed skill should be demonstrated somewhere.
           </span>{" "}
-          A skills section is receipts for the bullets — a recruiter can&apos;t
+          A skills section is receipts for the bullets. A recruiter can&apos;t
           verify a skill no experience shows.
           <RuleChip rule="skill-unevidenced" />
         </li>
@@ -266,30 +267,29 @@ export default function GuidePage() {
         </li>
         <li>
           <span className="text-ink">Plain comma-separated lists</span> under
-          simple category labels parse best — we verified against the live
-          engine that decorative separators and inline category labels create
-          phantom terms.
+          simple category labels parse best. We verified against the live engine
+          that decorative separators and inline category labels create phantom
+          terms.
           <Convention />
         </li>
         <li>
           <span className="text-ink">
             Know that parsers rewrite your skills.
           </span>{" "}
-          Normalization can replace what you wrote with something else entirely
-          — we&apos;ve watched &quot;Vercel&quot; become &quot;Linux
-          Kernel&quot;. The preview shows every replacement in red, because a
-          recruiter searching your actual term gets zero hits on the replaced
-          one.
+          Normalization can replace what you wrote with something else entirely.
+          We&apos;ve watched &quot;Vercel&quot; become &quot;Linux Kernel&quot;.
+          The preview shows every replacement in red, because a recruiter
+          searching your actual term gets zero hits on the replaced one.
         </li>
       </ul>
 
       <Eyebrow>Using a chatbot instead</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
         You can get useful CV feedback for free by pasting your CV into any
-        capable chatbot with a good prompt — genuinely, try it. Two things it
-        can&apos;t show you, because it never sees them: what an ATS{" "}
+        capable chatbot with a good prompt. Try it. Two things it can&apos;t
+        show you, because it never sees them: what an ATS{" "}
         <em>actually extracts</em> from your specific file (layout survives or
-        it doesn&apos;t — that&apos;s a parser question, not a language
+        it doesn&apos;t. That&apos;s a parser question, not a language
         question), and whether its rewriting drifted from what you can defend in
         an interview. That second one matters: generic AI rewrites are exactly
         what recruiter-side screening is learning to flag. Everything here
@@ -301,7 +301,7 @@ export default function GuidePage() {
         <Link href="/" className="text-accent hover:text-accent-hover">
           Parse your CV
         </Link>{" "}
-        to see all of this against your own file — nothing is stored, and the
+        to see all of this against your own file. Nothing is stored, and the
         method behind every number is on the{" "}
         <Link
           href="/methodology"

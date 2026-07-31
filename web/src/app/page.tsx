@@ -1,10 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ApiError, exportCV, parseCV, type ParseResponse } from "@/lib/api";
+import {
+  ApiError,
+  exportCV,
+  matchJD,
+  parseCV,
+  type JDMatchResult,
+  type ParseResponse,
+} from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
 import { ParserPreview } from "@/components/ParserPreview";
-import { JDMatchPanel } from "@/components/JDMatchPanel";
+import { JDModal } from "@/components/JDModal";
+import { MatchView } from "@/components/results/MatchView";
+import { HeroLint } from "@/components/HeroLint";
+import { DemoLint } from "@/components/DemoLint";
 import type { ApprovedFix } from "@/components/FixFlow";
 
 type State =
@@ -12,6 +22,15 @@ type State =
   | { status: "parsing"; filename: string }
   | { status: "error"; message: string }
   | { status: "done"; filename: string; result: ParseResponse };
+
+/* The JD decision gate: made explicitly, before the report renders. */
+type JdChoice = "pending" | "provided" | "skipped";
+
+type MatchState =
+  | { status: "idle" }
+  | { status: "matching" }
+  | { status: "error"; error: string }
+  | { status: "done"; result: JDMatchResult };
 
 function fileBadge(filename: string) {
   const ext = filename.slice(filename.lastIndexOf(".") + 1).toUpperCase();
@@ -28,28 +47,47 @@ const SHORTCUTS: [string, string][] = [
   ["?", "toggle this panel"],
 ];
 
-/* What a first-time visitor gets, before we ask for a file. Mono eyebrows,
-   short sans sentences — the site's promise in three lines. */
-const WHAT_YOU_GET: [string, string][] = [
-  [
-    "parse preview",
-    "Your CV side-by-side with what the parser extracted — every field, every mis-read flagged and explained.",
-  ],
-  [
-    "transparent score",
-    "How well your formatting survives an ATS. Every lost point itemized; the method is public.",
-  ],
-  [
-    "lint + jd match",
-    "Code-review-style findings on your bullets, and an honest gap analysis against any job posting. Never a fake grade.",
-  ],
-];
-
 export default function Home() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [fixes, setFixes] = useState<ApprovedFix[]>([]);
   const [exporting, setExporting] = useState(false);
+
+  // The JD gate + match run. The match result lives here so switching
+  // between the report and the match view never re-spends a call.
+  const [jdChoice, setJdChoice] = useState<JdChoice>("pending");
+  const [activeJd, setActiveJd] = useState("");
+  const [match, setMatch] = useState<MatchState>({ status: "idle" });
+  const [view, setView] = useState<"report" | "match">("report");
+  const [jdModalFromReport, setJdModalFromReport] = useState(false);
+
+  async function runMatch(jd: string, cv: ParseResponse) {
+    setMatch({ status: "matching" });
+    try {
+      const result = await matchJD(jd, cv);
+      setMatch({ status: "done", result });
+    } catch (err) {
+      setMatch({
+        status: "error",
+        error:
+          err instanceof ApiError
+            ? err.message
+            : "The matcher isn't reachable. Try again in a moment.",
+      });
+    }
+  }
+
+  // The posting can be committed before or after the parse lands; whichever
+  // comes second triggers the match exactly once.
+  useEffect(() => {
+    if (
+      state.status === "done" &&
+      jdChoice === "provided" &&
+      match.status === "idle"
+    ) {
+      runMatch(activeJd, state.result);
+    }
+  }, [state, jdChoice, match.status, activeJd]);
 
   async function handleExport(result: ParseResponse) {
     setExporting(true);
@@ -67,7 +105,7 @@ export default function Home() {
         message:
           err instanceof ApiError
             ? err.message
-            : "The export couldn't be generated — try again.",
+            : "The export couldn't be generated. Try again.",
       });
     } finally {
       setExporting(false);
@@ -99,6 +137,11 @@ export default function Home() {
 
   async function handleFile(file: File) {
     setFixes([]);
+    setJdChoice("pending");
+    setActiveJd("");
+    setMatch({ status: "idle" });
+    setView("report");
+    setJdModalFromReport(false);
     setState({ status: "parsing", filename: file.name });
     try {
       const result = await parseCV(file);
@@ -113,31 +156,33 @@ export default function Home() {
   }
 
   const done = state.status === "done";
+  // The report waits for the JD decision — paste or skip, explicitly.
+  const showReport = done && jdChoice !== "pending";
+  const gateOpen =
+    jdChoice === "pending" &&
+    (state.status === "parsing" || state.status === "done");
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 ${done ? "max-w-6xl py-10" : "max-w-2xl py-16"}`}
+      className={`mx-auto w-full flex-1 px-6 ${showReport ? "max-w-6xl py-10" : "max-w-2xl py-16"}`}
     >
-      {!done && (
+      {!showReport && (
         <>
-          <header className="mb-10">
-            <h1 className="text-2xl font-semibold leading-snug tracking-tight">
-              See your CV the way an ATS sees it.
-            </h1>
-            <p className="mt-3 leading-relaxed text-ink-soft">
-              Recruiters rarely read your CV first — a parser does. Upload yours
-              to watch a real applicant-tracking parser read it, and find out
-              what survives.
-            </p>
+          <header className="mb-10 pt-6">
+            <HeroLint />
           </header>
+
+          <div className="mb-10">
+            <DemoLint />
+          </div>
 
           <UploadZone
             onFile={handleFile}
             onReject={(message) => setState({ status: "error", message })}
-            disabled={state.status === "parsing"}
+            disabled={state.status === "parsing" || done}
           />
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
-            Nothing is stored — your CV is parsed in memory and discarded.
+            Nothing is stored. Your CV is parsed in memory and discarded.
           </p>
 
           {state.status === "parsing" && (
@@ -146,7 +191,16 @@ export default function Home() {
               <p className="text-sm text-ink-soft">
                 Reading{" "}
                 <span className="font-mono text-ink">{state.filename}</span> the
-                way an ATS would — usually 15–30 seconds.
+                way an ATS would. Usually under 30 seconds.
+              </p>
+            </div>
+          )}
+
+          {done && jdChoice === "pending" && (
+            <div className="mt-8 flex items-center gap-3">
+              <span className="h-2 w-2 rounded-full bg-good" />
+              <p className="text-sm text-ink-soft">
+                Your report is ready. Paste a posting above, or skip.
               </p>
             </div>
           )}
@@ -156,25 +210,40 @@ export default function Home() {
               {state.message}
             </div>
           )}
-
-          {state.status === "idle" && (
-            <div className="mt-14 grid gap-8 border-t border-line pt-10 sm:grid-cols-3">
-              {WHAT_YOU_GET.map(([label, text]) => (
-                <div key={label}>
-                  <h2 className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-                    {label}
-                  </h2>
-                  <p className="text-sm leading-relaxed text-ink-soft">
-                    {text}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
         </>
       )}
 
-      {state.status === "done" && (
+      {gateOpen && (
+        <JDModal
+          subtitle={
+            state.status === "parsing"
+              ? "While your CV parses, paste the posting you're targeting. The match runs alongside your report."
+              : "Your report is ready. Paste a posting for the match, or skip."
+          }
+          skipLabel="skip, straight to my report"
+          onSubmit={(jd) => {
+            setActiveJd(jd);
+            setJdChoice("provided");
+          }}
+          onSkip={() => setJdChoice("skipped")}
+        />
+      )}
+
+      {showReport && jdModalFromReport && (
+        <JDModal
+          subtitle="Paste the posting you're targeting. We show which requirements you evidence, mention, or miss."
+          skipLabel="cancel"
+          onSubmit={(jd) => {
+            setActiveJd(jd);
+            setJdChoice("provided");
+            setJdModalFromReport(false);
+            setView("match");
+          }}
+          onSkip={() => setJdModalFromReport(false)}
+        />
+      )}
+
+      {showReport && view === "report" && (
         <>
           <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-ink-faint">
@@ -182,21 +251,30 @@ export default function Home() {
               <span className="font-mono text-ink-soft">{state.filename}</span>
               {fileBadge(state.filename)}
             </p>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-4">
               <nav className="hidden gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint md:flex">
                 <a className="hover:text-ink-soft" href="#score">
                   score
                 </a>
-                <a className="hover:text-ink-soft" href="#lint">
-                  lint
+                <a className="hover:text-ink-soft" href="#findings">
+                  findings
                 </a>
                 <a className="hover:text-ink-soft" href="#extraction">
                   extraction
                 </a>
-                <a className="hover:text-ink-soft" href="#jd-match">
-                  jd match
-                </a>
               </nav>
+              <button
+                onClick={() =>
+                  jdChoice === "provided"
+                    ? setView("match")
+                    : setJdModalFromReport(true)
+                }
+                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+              >
+                {jdChoice === "provided"
+                  ? "see JD match analysis →"
+                  : "match against a JD"}
+              </button>
               <button
                 onClick={() => handleExport(state.result)}
                 disabled={exporting}
@@ -224,10 +302,17 @@ export default function Home() {
             fixes={fixes}
             onApprove={(fix) => setFixes((prev) => [...prev, fix])}
           />
-          <div id="jd-match">
-            <JDMatchPanel cv={state.result} />
-          </div>
         </>
+      )}
+
+      {showReport && view === "match" && match.status !== "idle" && (
+        <MatchView
+          status={match.status}
+          result={match.status === "done" ? match.result : null}
+          error={match.status === "error" ? match.error : null}
+          onBack={() => setView("report")}
+          onRetry={() => runMatch(activeJd, state.result)}
+        />
       )}
 
       <div className="mt-16 flex justify-end">

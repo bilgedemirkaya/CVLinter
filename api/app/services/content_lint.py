@@ -103,7 +103,7 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "warning",
                         bullet[:60],
-                        f'A bullet under {label} opens with "{opener}" — that '
+                        f'A bullet under {label} opens with "{opener}". That '
                         "describes responsibility, not impact.",
                         "Recruiters skim for outcomes; a weak opener buries "
                         "yours behind filler.",
@@ -118,8 +118,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet[:60],
-                        f"A bullet under {label} runs {words} words — "
-                        "consider splitting it.",
+                        f"A bullet under {label} runs {words} words. "
+                        "Consider splitting it.",
                         "Bullets over a couple of lines stop being skimmable "
                         "and stop being read.",
                     )
@@ -159,7 +159,7 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     label,
                     f"No bullet under {label} shows a measurable outcome.",
-                    "Numbers are what make claims credible — scale, speed, "
+                    "Numbers are what make claims credible: scale, speed, "
                     "money, users, anything countable.",
                 )
             )
@@ -185,7 +185,7 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "warning",
                 summary[:60],
-                f"Your summary leans on {shown} — self-description a recruiter "
+                f"Your summary leans on {shown}, self-description a recruiter "
                 "can't verify.",
                 "The summary is prime real estate; generic adjectives spend it "
                 "saying nothing your bullets don't have to prove anyway.",
@@ -200,7 +200,7 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                f"Your summary runs {words} words — the convention is two or "
+                f"Your summary runs {words} words. Convention is two or "
                 "three tight sentences.",
                 "Recruiters give the summary seconds; past a short paragraph "
                 "it stops being read.",
@@ -416,7 +416,7 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
                 "document",
                 "info",
                 page_count,
-                f"Your CV is {page_count} pages — engineering CVs are "
+                f"Your CV is {page_count} pages. Engineering CVs are "
                 "conventionally 1–2.",
                 "Reviewers skim page 1; extra pages dilute the strongest material.",
                 per_item=False,
@@ -432,7 +432,7 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
                 "two-column layout",
                 "Your CV appears to use a two-column layout.",
                 "Two-column layouts parse fine in some ATSs and badly in "
-                "others — single-column is the safe choice.",
+                "others. Single-column is the safe choice.",
                 per_item=False,
             )
         )

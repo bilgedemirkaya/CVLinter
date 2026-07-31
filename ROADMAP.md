@@ -207,6 +207,34 @@ own bullet + answers; nothing applies without explicit approval.
   requirement-extraction if corpus/telemetry shows misfires — costs
   per-JD credits, so only if precision demands it.
 
+## Phase 5 — A real website (current, alongside 4c)
+
+Goal: the product face stops looking like a side project. The tool is the
+brand — the site should demonstrate it, not just describe it.
+
+### 5a — The self-linting hero
+
+- The landing headline lints itself, ESLint-homepage style: it types
+  "Find and fix problms in your CV.", a red squiggle appears under the
+  misspelling, an editor-style diagnostic popover opens (the reason + a
+  Quick Fix), the fix applies, the squiggle clears. The product's whole
+  pitch in four seconds, no copy required.
+- The interaction is ESLint's; the styling is ours (warm stone + amber,
+  STYLING_GUIDE tokens) — we borrow the moment, never the brand.
+- Honors prefers-reduced-motion: the corrected headline renders statically.
+
+### 5b — Results page visual elevation (next)
+
+- Bring the report up to the same standard: the score, worklist, and match
+  views get the editor-diagnostic visual language established by the hero
+  (squiggle-underlined findings, hover-card details), without changing the
+  information architecture that just shipped.
+
+### 5c — Launch hygiene
+
+- /privacy page (concrete, itemized, per-service — the givemeajob.io
+  register), custom domain (cvlinter.com + api.cvlinter.com), OG image.
+
 ## Infrastructure (pulled in only when a phase demands it)
 
 | Trigger | Add |

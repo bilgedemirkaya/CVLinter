@@ -10,10 +10,9 @@ import type { ApprovedFix } from "@/components/FixFlow";
 
 function downloadChangeList(fixes: ApprovedFix[]) {
   const lines = [
-    "# Cvlinter — your approved changes",
+    "# Cvlinter: your approved changes",
     "",
-    "Every line below was approved by you and composed only from your own",
-    "words. Apply them in your CV editor of choice.",
+    "Every line below was approved by you, in your own words.",
     "",
   ];
   for (const fix of fixes) {
@@ -87,9 +86,8 @@ export function ChangesPanel({ fixes }: { fixes: ApprovedFix[] }) {
         ))}
       </ul>
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        Every change here was approved by you, composed only from your own
-        words. Apply them in your editor, or use the ATS-safe PDF button above —
-        it exports your CV with every approved fix applied.
+        Approved by you, in your own words. Apply them in your editor or
+        download the ATS-safe PDF with every fix applied.
       </p>
     </section>
   );

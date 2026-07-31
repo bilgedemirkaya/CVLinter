@@ -20,13 +20,13 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
       onReject(
-        `That's a ${extension || "file without an extension"} — the parser reads PDF and DOCX. Export your CV as one of those and try again.`,
+        `That's a ${extension || "file without an extension"}. The parser reads PDF and DOCX.`,
       );
       return;
     }
     if (file.size > MAX_FILE_SIZE) {
       onReject(
-        "That file is over 10MB. A text-based CV is usually well under 1MB — large files are often image-heavy exports.",
+        "That file is over 10MB. A text CV is usually under 1MB. Large files are often image exports.",
       );
       return;
     }
@@ -70,11 +70,8 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
           e.target.value = ""; // allow re-selecting the same file
         }}
       />
-      <p className="mx-auto max-w-md text-ink-soft">
-        Drop your CV. We&apos;ll show you exactly what an applicant tracking
-        system extracts from it — including the parts it gets wrong.
-      </p>
-      <p className="mt-4 font-mono text-xs tracking-[0.02em] text-ink-faint">
+      <p className="text-lg text-ink">Drop your CV</p>
+      <p className="mt-3 font-mono text-xs tracking-[0.02em] text-ink-faint">
         PDF or DOCX · up to 10MB ·{" "}
         <span className="text-accent">browse files</span>
       </p>

@@ -63,7 +63,7 @@ def test_evidence_units_kinds_and_order():
     assert kinds == [
         ("summary", "summary"),
         ("bullet", "Acme"),
-        ("bullet", "Project — VisProbe"),
+        ("bullet", "Project: VisProbe"),
         ("skill", "skills"),
         ("skill", "skills"),
     ]

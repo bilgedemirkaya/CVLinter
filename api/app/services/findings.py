@@ -40,9 +40,10 @@ _COMPANY_SUFFIX = re.compile(
 )
 
 # Skill categories that don't belong on a software CV. A tech term normalized
-# into one of these (GCP -> "Good Clinical Practices", Health Care) is a
-# strong mis-read signal.
-SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration"}
+# into one of these (GCP -> "Good Clinical Practices", Health Care;
+# Lovable -> "Water Supply", Energy and Utilities) is a strong mis-read
+# signal. Grown from live misfires only — never speculatively.
+SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration", "Energy and Utilities"}
 
 # "Excel" -> "Microsoft Excel" is a correct read even though the category is
 # Administration: the extra word is just the vendor. Suppress when the only
@@ -107,7 +108,7 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "error",
                 None,
                 "No email address was extracted.",
-                "Without an email the ATS has no way to contact you — many "
+                "Without an email the ATS has no way to contact you. Many "
                 "systems silently drop such applications.",
             )
         )
@@ -199,7 +200,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.bullets",
                     "info",
                     short,
-                    f'A bullet under {label} came out very short ("{short}") — '
+                    f'A bullet under {label} came out very short ("{short}"). '
                     "it may have been split mid-line.",
                     "Fragmented bullets lose the keywords they were meant to carry.",
                     per_item=True,
@@ -262,7 +263,7 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     edu.institution,
                     f"{edu.institution} appears twice in education. Either "
-                    "your CV lists it twice — worth removing one — or the "
+                    "your CV lists it twice, worth removing one, or the "
                     "parser split a single entry in two.",
                     "Duplicated entries make the CV look corrupted to a "
                     "reviewer and can double-count in ATS screening.",
@@ -289,8 +290,8 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     job.employer,
                     f"The {job.title or ''} role at {job.employer} appears "
-                    "twice. Either your CV lists it twice — worth removing "
-                    "one — or the parser split a single entry in two.",
+                    "twice. Either your CV lists it twice, worth removing "
+                    "one, or the parser split a single entry in two.",
                     "Duplicated entries make the CV look corrupted to a "
                     "reviewer and can double-count in ATS screening.",
                     per_item=True,
@@ -343,7 +344,7 @@ def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
                     f'The parser read "{raw}" here but was only '
                     f"{int(confidence * 100)}% confident.",
                     "Low-confidence fields are the ones ATSs most often get "
-                    "wrong — check this against what your CV actually says.",
+                    "wrong. Check this against what your CV actually says.",
                     per_item=True,
                     confidence=float(confidence),
                 )
@@ -409,13 +410,13 @@ def _skill_signals(data: dict[str, Any]) -> list[Finding]:
             )
             why = (
                 "Keyword matching runs on the normalized skill, not your "
-                "words — recruiters searching for what you actually wrote "
+                "words. Recruiters searching for what you actually wrote "
                 "won't find this."
             )
             if isinstance(category, str) and cross_domain:
                 article = "an" if category[0].lower() in "aeiou" else "a"
                 message = (
-                    f'"{raw.strip()}" was read as "{name}" — {article} '
+                    f'"{raw.strip()}" was read as "{name}", {article} '
                     f"{category} skill, which doesn't belong on a software CV."
                 )
             else:
@@ -440,7 +441,7 @@ def _document_signals(doc: dict[str, Any]) -> list[Finding]:
                 "document",
                 "warning",
                 "scanned document (OCR)",
-                "This CV is a scanned image — the text had to be recovered by OCR.",
+                "This CV is a scanned image. The text had to be recovered by OCR.",
                 "OCR extraction is far less reliable than reading real text, "
                 "and some ATS reject scanned CVs outright. Export a text-based "
                 "PDF instead.",

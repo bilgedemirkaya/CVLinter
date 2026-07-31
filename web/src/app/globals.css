@@ -4,8 +4,14 @@
    Warm stone neutrals, one amber accent, warm-shifted status colors.
    Both themes are first-class. */
 
+/* Theme resolution: an explicit user choice (data-theme, persisted in
+   localStorage by ThemeToggle) wins; otherwise the OS preference applies.
+   The dark token set appears twice because CSS can't share a block between
+   an attribute selector and a media query. */
+
 :root {
-  /* light theme */
+  /* light theme (default) */
+  color-scheme: light;
   --bg-base: #faf9f7;
   --bg-surface: #ffffff;
   --bg-elevated: #f5f3f0;
@@ -16,8 +22,21 @@
   --text-tertiary: #98928a;
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-base: #1a1917;
+  --bg-surface: #232120;
+  --bg-elevated: #2c2a28;
+  --border-subtle: #35322f;
+  --border-default: #423e3a;
+  --text-primary: #f0ede8;
+  --text-secondary: #a8a29a;
+  --text-tertiary: #6f6a63;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg-base: #1a1917;
     --bg-surface: #232120;
     --bg-elevated: #2c2a28;
