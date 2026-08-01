@@ -1,27 +1,31 @@
 "use client";
 
 import type { ParseResponse } from "@/lib/api";
-import { ChangesPanel } from "@/components/ChangesPanel";
 import { ScoreCard } from "@/components/ScoreCard";
 import type { ApprovedFix } from "@/components/FixFlow";
 import { ExtractionView } from "@/components/results/ExtractionView";
 import { Worklist } from "@/components/results/Worklist";
 
 /* The report body, top to bottom: the score (how well, itemized), the
-   worklist (what to do next, worst first), your approved changes, and the
-   collapsed extraction view — the receipts. The verdict headline and the
-   actions live in the report header in page.tsx. */
+   worklist (what to do next, worst first), and the collapsed extraction
+   view — the receipts. The verdict headline and actions live in the report
+   header in page.tsx; approved changes live in the preview pane's
+   changelog. */
 
 interface ParserPreviewProps {
   result: ParseResponse;
   fixes: ApprovedFix[];
+  ignored: Set<string>;
   onApprove: (fix: ApprovedFix) => void;
+  onToggleIgnore: (key: string) => void;
 }
 
 export function ParserPreview({
   result,
   fixes,
+  ignored,
   onApprove,
+  onToggleIgnore,
 }: ParserPreviewProps) {
   return (
     <div>
@@ -30,10 +34,14 @@ export function ParserPreview({
       </div>
 
       <div id="findings" className="scroll-mt-6">
-        <Worklist result={result} onApprove={onApprove} />
+        <Worklist
+          result={result}
+          fixes={fixes}
+          ignored={ignored}
+          onApprove={onApprove}
+          onToggleIgnore={onToggleIgnore}
+        />
       </div>
-
-      {fixes.length > 0 && <ChangesPanel fixes={fixes} />}
 
       <div id="extraction" className="scroll-mt-6">
         <ExtractionView result={result} />

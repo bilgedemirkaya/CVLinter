@@ -125,11 +125,118 @@ def test_skills_omitted_without_a_skills_section():
     assert "Python" not in text
 
 
+def test_dense_cv_still_fits_one_page():
+    """One page is part of the template: when content overflows, the fit
+    ladder steps the whole sheet down (type, then margins) until it fits."""
+    cv = _cv()
+    bullet = (
+        "Delivered a measurable improvement to the platform by rebuilding the "
+        "ingestion pipeline end to end and cutting latency for every "
+        "downstream consumer of the service"
+    )
+    job = cv.work_experience[0]
+    job.bullets = [f"{bullet}, iteration {i}" for i in range(6)]
+    cv.work_experience = [job.model_copy(deep=True) for _ in range(4)]
+
+    pdf = render_pdf(cv, [])
+    reader = PdfReader(io.BytesIO(pdf))
+    assert len(reader.pages) == 1
+
+
 def test_unicode_names_survive():
     cv = _cv()
     cv.contact.name = "Deniz Çelik"
     text = _text(render_pdf(cv, []))
     assert "Deniz" in text and "elik" in text
+
+
+# --- preview ----------------------------------------------------------------
+
+
+def test_preview_is_the_same_document_with_fixes_marked():
+    from app.services.export_pdf import render_preview
+
+    fixes = [
+        ApprovedFix(
+            original="Built a CI/CD pipeline deploying 8 QA environments",
+            revised="Built a CI/CD pipeline deploying 8 QA environments, saving 5 min per deploy",
+        )
+    ]
+    preview = render_preview(_cv(), fixes)
+    assert "saving 5 min per deploy" in preview.html
+    # the revised bullet is washed; only the CSS mentions the class otherwise
+    assert 'class="fixed-mark"' in preview.html
+    assert "Northeastern University" in preview.html
+    assert "<script" not in preview.html.lower()
+    assert preview.pages == 1
+    assert preview.target_pages == 1
+
+
+def test_preview_escapes_cv_content():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv()
+    cv.contact.name = "<img src=x onerror=alert(1)> Doe"
+    html = render_preview(cv, []).html
+    assert "<img" not in html
+    assert "&lt;img" in html
+
+
+def test_preview_lines_carry_their_source_for_inline_editing():
+    """Every editable line carries the pre-fix original apply_fixes keys on,
+    so a manual edit of an already-revised line replaces its fix instead of
+    stacking a second one. The PDF path carries no editing handles."""
+    from app.services.export_pdf import _document, render_preview
+
+    fixes = [
+        ApprovedFix(
+            original="Built a CI/CD pipeline deploying 8 QA environments",
+            revised="Built a CI/CD pipeline deploying 8 QA environments, saving 5 min per deploy",
+        )
+    ]
+    html = render_preview(_cv(), fixes).html
+    # the revised bullet points back at its original
+    assert 'data-source="Built a CI/CD pipeline deploying 8 QA environments"' in html
+    assert 'data-where="Chess.com"' in html
+    # untouched lines point at themselves
+    assert 'data-source="Open-source robustness evaluation package"' in html
+    assert 'data-where="VisProbe"' in html
+    assert 'data-where="summary"' in html
+    # the PDF document has none of this
+    pdf_html, _ = _document(_cv(), frozenset())
+    assert "data-source" not in pdf_html
+    assert "sec-controls" not in pdf_html
+
+
+def test_preview_endpoint_returns_document_and_page_facts(client):
+    r = client.post("/export/preview", json={"cv": _cv().model_dump(), "fixes": []})
+    assert r.status_code == 200
+    body = r.json()
+    assert "Jordan Reyes" in body["html"]
+    assert body["pages"] == 1
+    assert body["target_pages"] == 1
+    assert body["sheet_width_px"] > 700  # true A4 width in CSS px
+    assert body["page_content_px"] > 0
+
+
+def test_two_page_source_is_not_crushed_to_one():
+    """The fit target is the source CV's own page count: content that a
+    2-page original produces stays at 2 pages and base type, instead of
+    being shrunk toward the ladder floor."""
+    cv = _cv()
+    bullet = (
+        "Delivered a measurable improvement to the platform by rebuilding the "
+        "ingestion pipeline end to end and cutting latency for every "
+        "downstream consumer of the service"
+    )
+    job = cv.work_experience[0]
+    job.bullets = [f"{bullet}, iteration {i}" for i in range(6)]
+    cv.work_experience = [job.model_copy(deep=True) for _ in range(4)]
+    cv.raw = {"meta": {"pages": [{"pageIndex": 0}, {"pageIndex": 1}]}}
+
+    pdf = render_pdf(cv, [])
+    reader = PdfReader(io.BytesIO(pdf))
+    assert len(reader.pages) == 2
 
 
 # --- endpoint ---------------------------------------------------------------
@@ -147,3 +254,61 @@ def test_endpoint_rejects_empty_cv(client):
     empty = ParseResponse(contact={})
     r = client.post("/export", json={"cv": empty.model_dump(), "fixes": []})
     assert r.status_code == 422
+
+
+def test_rendered_string_edits_apply_to_the_pdf():
+    """Dates, entry headers, and section headings are edited as their
+    rendered strings, overridden at render time in preview AND download."""
+    fixes = [
+        ApprovedFix(original="Nov 2021 – Present", revised="Nov 2021 – Dec 2024"),
+        ApprovedFix(original="Senior Frontend Engineer", revised="Staff Engineer"),
+        ApprovedFix(original="EXPERIENCE", revised="Work history"),
+    ]
+    text = _text(render_pdf(_cv(), fixes))
+    assert "Nov 2021 – Dec 2024" in text
+    assert "Nov 2021 – Present" not in text
+    assert "Staff Engineer" in text
+    # heading edits keep the template's uppercase
+    assert "WORK HISTORY" in text
+    assert "EXPERIENCE" not in text
+
+
+def test_section_order_applies_and_never_loses_a_section():
+    from app.services.export_pdf import render_preview
+
+    preview = render_preview(
+        _cv(), [], section_order=["education", "experience", "nonsense"]
+    )
+    assert preview.sections[:2] == ["education", "experience"]
+    # unmentioned sections survive in classic order
+    assert set(preview.sections) >= {"summary", "projects"}
+    text = _text(render_pdf(_cv(), [], section_order=["education", "experience"]))
+    assert text.index("EDUCATION") < text.index("EXPERIENCE")
+
+
+def test_missing_contact_fields_can_be_added_via_fixes():
+    """A missing phone shows as a preview-only add slot; a fix keyed on the
+    sentinel supplies the value, which then renders in the contact line of
+    both preview and PDF. Neither slot nor sentinel ever reaches the PDF."""
+    from app.services.export_pdf import render_preview
+
+    cv = _cv()
+    cv.contact.phone = None
+    html = render_preview(cv, []).html
+    assert 'class="add-slot" data-source="__add-phone__"' in html
+
+    fixes = [ApprovedFix(original="__add-phone__", revised="+31 6 1234 5678")]
+    filled = render_preview(cv, fixes).html
+    assert "+31 6 1234 5678" in filled
+
+    text = _text(render_pdf(cv, fixes))
+    assert "+31 6 1234 5678" in text
+    assert "__add-phone__" not in text
+    assert "+ phone" not in _text(render_pdf(cv, []))  # slot is preview-only
+
+
+def test_name_edit_applies_everywhere():
+    fixes = [ApprovedFix(original="Jordan Reyes", revised="J. Reyes")]
+    text = _text(render_pdf(_cv(), fixes))
+    assert "J. Reyes" in text
+    assert "Jordan Reyes" not in text

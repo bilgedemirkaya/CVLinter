@@ -44,8 +44,8 @@ const EXAMPLES: Example[] = [
   },
 ];
 
-// The hero runs ~4.6s; the first bullet lints just after it lands.
-const START_DELAY_MS = 5200;
+// The hero runs ~5.5s; the first bullet lints just after it lands.
+const START_DELAY_MS = 6100;
 const BETWEEN_MS = 4200;
 const ANSWER_MS = 30;
 const PHASE = { question: 500, highlight: 600, fix: 450 };

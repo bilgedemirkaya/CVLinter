@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   exportCV,
@@ -12,6 +12,7 @@ import {
 import { UploadZone } from "@/components/UploadZone";
 import { ParserPreview } from "@/components/ParserPreview";
 import { JDModal } from "@/components/JDModal";
+import { ExportPreview } from "@/components/results/ExportPreview";
 import { MatchView } from "@/components/results/MatchView";
 import { VerdictLine } from "@/components/results/VerdictLine";
 import { HeroLint } from "@/components/HeroLint";
@@ -39,11 +40,55 @@ const SHORTCUTS: [string, string][] = [
   ["?", "toggle this panel"],
 ];
 
+const DEFAULT_PREVIEW_PX = 440;
+
 export default function Home() {
   const [state, setState] = useState<State>({ status: "idle" });
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [fixes, setFixes] = useState<ApprovedFix[]>([]);
+  // Section order chosen via the preview's move controls; empty = the
+  // template's classic order. Applies to the preview and the download.
+  const [sectionOrder, setSectionOrder] = useState<string[]>([]);
+  // Findings the user dismissed (parser noise they can't act on). Session
+  // only, restorable; hides the row and leaves the score untouched.
+  const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+
+  function toggleIgnored(key: string) {
+    setIgnored((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  }
+
+  // The editor split: a draggable divider between analysis and preview,
+  // either side collapsible to a slim rail. Desktop only; small screens
+  // stack the panes.
+  const [previewPx, setPreviewPx] = useState(DEFAULT_PREVIEW_PX);
+  const [pane, setPane] = useState<"split" | "analysis" | "preview">("split");
+  const [dragging, setDragging] = useState(false);
+  const splitRef = useRef<HTMLDivElement>(null);
+
+  function onDividerPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragging(true);
+  }
+
+  function onDividerPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    if (!dragging || !splitRef.current) return;
+    const rect = splitRef.current.getBoundingClientRect();
+    const width = Math.round(rect.right - e.clientX);
+    const widest = Math.max(320, Math.round(rect.width) - 420);
+    setPreviewPx(Math.min(Math.max(width, 320), widest));
+  }
+
+  function onDividerPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    setDragging(false);
+  }
 
   // The JD gate + match run. The match result lives here so switching
   // between the report and the match view never re-spends a call.
@@ -81,10 +126,19 @@ export default function Home() {
     }
   }, [state, jdChoice, match.status, activeJd]);
 
+  // One entry per original line: approving or inline-editing a line that
+  // already has a fix replaces it instead of stacking a second one.
+  function addFix(fix: ApprovedFix) {
+    setFixes((prev) => [
+      ...prev.filter((f) => f.original !== fix.original),
+      fix,
+    ]);
+  }
+
   async function handleExport(result: ParseResponse) {
     setExporting(true);
     try {
-      const blob = await exportCV(result, fixes);
+      const blob = await exportCV(result, fixes, sectionOrder);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -129,6 +183,8 @@ export default function Home() {
 
   async function handleFile(file: File) {
     setFixes([]);
+    setSectionOrder([]);
+    setIgnored(new Set());
     setJdChoice("pending");
     setActiveJd("");
     setMatch({ status: "idle" });
@@ -156,7 +212,7 @@ export default function Home() {
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-6xl" : "max-w-2xl"}`}
+      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-7xl" : "max-w-2xl"}`}
     >
       {!showReport && (
         <>
@@ -262,34 +318,37 @@ export default function Home() {
                   (f) => f.lane === "parse",
                 )}
               />
+              {/* Live progress: wording fixes land in the download, so the
+                  tally moves as they're approved (the parse score measures
+                  the uploaded file and doesn't). */}
+              <p className="mt-1 font-mono text-xs tracking-[0.02em] text-ink-faint">
+                <span className="tabular-nums">
+                  {state.result.findings.length}
+                </span>{" "}
+                findings
+                {fixes.length > 0 && (
+                  <span className="text-good">
+                    {" "}
+                    · <span className="tabular-nums">{fixes.length}</span> fixed
+                    in your download
+                  </span>
+                )}
+              </p>
             </div>
 
             <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  onClick={() => handleExport(state.result)}
-                  disabled={exporting}
-                  className="shrink-0 rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
-                >
-                  {exporting
-                    ? "rendering…"
-                    : fixes.length > 0
-                      ? `ATS-safe PDF (${fixes.length} ${fixes.length === 1 ? "fix" : "fixes"})`
-                      : "ATS-safe PDF"}
-                </button>
-                <button
-                  onClick={() =>
-                    jdChoice === "provided"
-                      ? setView("match")
-                      : setJdModalFromReport(true)
-                  }
-                  className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-                >
-                  {jdChoice === "provided"
-                    ? "see JD match analysis →"
-                    : "match against a JD"}
-                </button>
-              </div>
+              <button
+                onClick={() =>
+                  jdChoice === "provided"
+                    ? setView("match")
+                    : setJdModalFromReport(true)
+                }
+                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+              >
+                {jdChoice === "provided"
+                  ? "see JD match analysis →"
+                  : "match against a JD"}
+              </button>
               <nav className="hidden gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint md:flex">
                 <a className="hover:text-ink-soft" href="#score">
                   score
@@ -303,11 +362,104 @@ export default function Home() {
               </nav>
             </div>
           </header>
-          <ParserPreview
-            result={state.result}
-            fixes={fixes}
-            onApprove={(fix) => setFixes((prev) => [...prev, fix])}
-          />
+          {/* The editor split: analysis left, the live export preview
+              right, a draggable divider between them; either side collapses
+              to a slim rail. Stacks on small screens. */}
+          <div
+            ref={splitRef}
+            className={`lg:flex lg:items-start ${dragging ? "cursor-col-resize select-none" : ""}`}
+          >
+            {pane === "preview" && (
+              <button
+                onClick={() => setPane("split")}
+                title="show the analysis"
+                aria-label="Show the analysis"
+                className="sticky top-6 mr-3 hidden h-[calc(100vh-3rem)] w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink lg:flex"
+              >
+                ›
+              </button>
+            )}
+
+            <div
+              className={`min-w-0 lg:flex-1 ${pane === "preview" ? "lg:hidden" : ""}`}
+            >
+              <ParserPreview
+                result={state.result}
+                fixes={fixes}
+                ignored={ignored}
+                onApprove={addFix}
+                onToggleIgnore={toggleIgnored}
+              />
+            </div>
+
+            {pane === "split" && (
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize the preview"
+                onPointerDown={onDividerPointerDown}
+                onPointerMove={onDividerPointerMove}
+                onPointerUp={onDividerPointerUp}
+                onDoubleClick={() => setPreviewPx(DEFAULT_PREVIEW_PX)}
+                className="group sticky top-6 mx-1.5 hidden h-[calc(100vh-3rem)] w-4 shrink-0 cursor-col-resize flex-col items-center justify-center gap-2 lg:flex"
+              >
+                <button
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setPane("preview")}
+                  title="hide the analysis"
+                  aria-label="Hide the analysis"
+                  className="rounded-sm border border-line bg-surface px-1 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink"
+                >
+                  ‹
+                </button>
+                <div className="h-16 w-[3px] rounded-full bg-line transition-colors duration-120 ease-out group-hover:bg-line-strong" />
+                <button
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setPane("analysis")}
+                  title="hide the preview"
+                  aria-label="Hide the preview"
+                  className="rounded-sm border border-line bg-surface px-1 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink"
+                >
+                  ›
+                </button>
+              </div>
+            )}
+
+            <div
+              style={{ "--preview-w": `${previewPx}px` } as React.CSSProperties}
+              className={`min-w-0 ${
+                pane === "analysis"
+                  ? "lg:hidden"
+                  : pane === "preview"
+                    ? "lg:flex-1"
+                    : "lg:w-[var(--preview-w)] lg:shrink-0"
+              }`}
+            >
+              <ExportPreview
+                result={state.result}
+                fixes={fixes}
+                sectionOrder={sectionOrder}
+                exporting={exporting}
+                onDownload={() => handleExport(state.result)}
+                onRevert={(fix) =>
+                  setFixes((prev) => prev.filter((f) => f !== fix))
+                }
+                onEdit={addFix}
+                onReorder={setSectionOrder}
+              />
+            </div>
+
+            {pane === "analysis" && (
+              <button
+                onClick={() => setPane("split")}
+                title="show the preview"
+                aria-label="Show the preview"
+                className="sticky top-6 ml-3 hidden h-[calc(100vh-3rem)] w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink lg:flex"
+              >
+                ‹
+              </button>
+            )}
+          </div>
         </>
       )}
 

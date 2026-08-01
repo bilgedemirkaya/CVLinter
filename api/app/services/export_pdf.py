@@ -11,16 +11,19 @@ Authenticity by construction:
 - Content comes only from the parsed CV plus the user's approved fixes.
 - The skills section renders the RAW text of the CV's own skills section —
   never Affinda's normalized list, which can contain parser inventions
-  ("CVLinter" → "Clinker"). If the raw slice isn't found, we fall back to
-  the flat list, the one place normalization can leak in (documented on
-  /methodology).
-- Nothing is stored: the PDF is built in memory and streamed back.
+  ("CVLinter" → "Clinker"). No skills heading in the source CV means no
+  skills section in the export; fabricating one from inferred keywords is
+  exactly what this tool exists to catch.
+- Nothing is stored: the PDF and preview are built in memory and streamed.
 """
 
 import html
 import re
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
+from pydantic import BaseModel
 from weasyprint import CSS, HTML
 from weasyprint.text.fonts import FontConfiguration
 
@@ -44,70 +47,196 @@ _FONT_FACES = "".join(
     ]
 )
 
-# The one template. Plain enough that changing it needs a conversation.
-_TEMPLATE_CSS = (
-    _FONT_FACES
-    + """
-    @page { size: A4; margin: 16mm 18mm; }
+# The one template, shared verbatim between the PDF and the browser preview
+# so the preview can never drift from what downloads. Plain enough that
+# changing it needs a conversation. Arial is the browser fallback: Liberation
+# Sans is metric-compatible with it by design. Every size except the body's
+# is in em, so the one-page fit ladder scales the whole sheet with a single
+# knob (__PT__, filled in by _rules).
+_RULES_TEMPLATE = """
     body {
-      font-family: "Liberation Sans", sans-serif;
-      font-size: 10pt;
-      line-height: 1.38;
+      font-family: "Liberation Sans", Arial, sans-serif;
+      font-size: __PT__pt;
+      line-height: __LH__;
       color: #1c1a18;
       margin: 0;
     }
     a { color: inherit; text-decoration: none; }
 
     h1 {
-      font-size: 18.5pt;
+      font-size: 2em;
+      font-weight: bold;
       line-height: 1.15;
       margin: 0;
+      text-align: center;
     }
     .contact {
-      font-size: 9pt;
+      font-size: 0.92em;
       color: #55504a;
-      margin: 3pt 0 0;
+      margin: 2pt 0 0;
+      text-align: center;
     }
     /* wrap between contact items, never inside one */
     .contact a { white-space: nowrap; }
 
     h2 {
-      font-size: 9.5pt;
-      letter-spacing: 1.1pt;
-      margin: 12pt 0 5pt;
-      padding-bottom: 2pt;
+      font-size: 1.05em;
+      letter-spacing: 0.6pt;
+      margin: 0.9em 0 0.35em;
+      padding-bottom: 1.5pt;
       border-bottom: 0.6pt solid #a89f94;
       break-after: avoid;
       break-inside: avoid;
     }
 
     p { margin: 0; }
-    .entry { margin-top: 7pt; }
+    .entry { margin-top: 0.55em; }
     /* the first entry under a heading sits on the heading's own margin */
     h2 + .entry { margin-top: 0; }
     .entry-head { display: flex; justify-content: space-between; gap: 12pt; }
-    .role { font-weight: bold; }
+    .role-title { font-weight: bold; }
     .dates {
       flex-shrink: 0;
       white-space: nowrap;
-      font-size: 9.5pt;
+      font-size: 0.95em;
       color: #55504a;
     }
-    .url { font-weight: normal; color: #55504a; }
+    .url { color: #55504a; }
 
-    ul { margin: 1.5pt 0 0; padding: 0; list-style: none; }
+    ul { margin: 0.12em 0 0; padding: 0; list-style: none; }
     li {
       position: relative;
       padding-left: 4.2mm;
-      margin-top: 2pt;
+      margin-top: 0.16em;
       break-inside: avoid;
     }
     li::before { content: "•"; position: absolute; left: 0.8mm; }
 
-    .skills p { margin-top: 1.5pt; }
+    .skills p { margin-top: 0.12em; }
     .skills p:first-of-type { margin-top: 0; }
     """
-)
+
+
+def _rules(font_pt: float, line_height: float) -> str:
+    return _RULES_TEMPLATE.replace("__PT__", str(font_pt)).replace(
+        "__LH__", str(line_height)
+    )
+
+
+BASE_FONT_PT = 10.0
+BASE_LINE_HEIGHT = 1.36
+
+# The export matches the source CV's page count (a 1-page CV must export as
+# 1 page; a 2-page source is allowed 2): if the content overflows the
+# target, the whole sheet steps down together — type via the em scale,
+# leading, then page margins. The floor (8pt, dense-but-print conventional)
+# fits a packed single-page source CV; one that still overflows there stays
+# over target, because dropping content is never an option.
+_FIT_LADDER: list[tuple[float, float, int, int]] = [
+    # (body pt, line height, vertical margin mm, horizontal mm)
+    (BASE_FONT_PT, BASE_LINE_HEIGHT, 16, 18),
+    (9.5, 1.32, 14, 16),
+    (9.0, 1.28, 12, 14),
+    (8.5, 1.24, 10, 12),
+    (8.0, 1.2, 9, 11),
+]
+
+
+A4_WIDTH_MM = 210
+A4_HEIGHT_MM = 297
+_MM_TO_PX = 96 / 25.4  # CSS reference pixel
+
+
+def _template_css(
+    font_pt: float, line_height: float, vmargin_mm: int, hmargin_mm: int
+) -> str:
+    page = f"@page {{ size: A4; margin: {vmargin_mm}mm {hmargin_mm}mm; }}"
+    return _FONT_FACES + page + _rules(font_pt, line_height)
+
+
+def _preview_css(
+    font_pt: float, line_height: float, vmargin_mm: int, hmargin_mm: int
+) -> str:
+    """The chosen fit step, restated for the report's preview pane: browser
+    fonts instead of embedded ones, a true-A4-width sheet with the page
+    margins as padding (the client scales it to the pane width), and a wash
+    on revised text so an approved fix is visible the moment it lands. A
+    shadow root has no <body>, so the body rules are mirrored onto the
+    .sheet wrapper the client adds; .page-edge marks where a page ends."""
+    return (
+        _rules(font_pt, line_height)
+        + f"""
+    .sheet {{
+      font-family: "Liberation Sans", Arial, sans-serif;
+      font-size: {font_pt}pt;
+      line-height: {line_height};
+      color: #1c1a18;
+      box-sizing: border-box;
+      width: {A4_WIDTH_MM * _MM_TO_PX:.2f}px;
+      position: relative;
+      background: #ffffff;
+    }}
+    body, .sheet {{
+      padding: {vmargin_mm * _MM_TO_PX:.2f}px {hmargin_mm * _MM_TO_PX:.2f}px;
+    }}
+    body {{ background: #ffffff; }}
+    .fixed-mark {{ background: #f6e7c8; }}
+    [data-source] {{ cursor: text; border-radius: 2px; }}
+    .add-slot {{
+      color: #a89f94;
+      border: 1px dashed #cfc8bf;
+      border-radius: 3px;
+      padding: 0 6px;
+    }}
+    .add-slot:hover {{ color: #55504a; border-color: #a89f94; }}
+    h2 {{ position: relative; }}
+    .sec-controls {{
+      position: absolute;
+      right: 0;
+      top: -2px;
+      display: none;
+    }}
+    h2:hover .sec-controls {{ display: inline; }}
+    .sec-controls button {{
+      margin-left: 4px;
+      padding: 1px 6px;
+      border: 1px solid #ddd8d1;
+      border-radius: 3px;
+      background: #ffffff;
+      font-family: "Liberation Sans", Arial, sans-serif;
+      font-size: 8.5px;
+      letter-spacing: 0.4px;
+      color: #55504a;
+      cursor: pointer;
+    }}
+    .sec-controls button:hover {{ color: #1c1a18; border-color: #a89f94; }}
+    [data-source]:hover {{
+      outline: 1.5px dashed rgba(201, 130, 30, 0.55);
+      outline-offset: 2px;
+    }}
+    [data-source]:focus {{
+      outline: 2px solid #c9821e;
+      outline-offset: 2px;
+    }}
+    .page-edge {{
+      position: absolute;
+      left: 0;
+      right: 0;
+      border-top: 1.5px dashed #c9821e;
+    }}
+    .page-edge span {{
+      position: absolute;
+      right: 8px;
+      top: 3px;
+      font-family: "Liberation Sans", Arial, sans-serif;
+      font-size: 9px;
+      letter-spacing: 0.5px;
+      color: #c9821e;
+      background: #ffffff;
+      padding: 0 5px;
+    }}
+    """
+    )
 
 
 def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseResponse:
@@ -189,76 +318,242 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
-def _entry_head(left_html: str, dates: str | None) -> str:
-    date_html = f'<span class="dates">{_e(dates)}</span>' if dates else ""
-    return (
-        '<div class="entry-head">'
-        f'<span class="role">{left_html}</span>{date_html}'
-        "</div>"
+def _rendered_span(
+    source: str,
+    where: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+    cls: str = "",
+) -> str:
+    """A rendered string (a title, an employer, a date range) that inline
+    editing keys on directly: the original rendered text is the stable
+    data-source, and an edit overrides it at render time in both the
+    preview and the PDF. Overridden text gets the wash."""
+    shown = overrides.get(source, source)
+    classes = " ".join(c for c in (cls, "fixed-mark" if shown != source else "") if c)
+    class_attr = f' class="{classes}"' if classes else ""
+    edit_attr = (
+        f' data-source="{_e(source)}" data-where="{_e(where)}"'
+        if sources is not None
+        else ""
     )
+    return f"<span{class_attr}{edit_attr}>{_e(shown)}</span>"
 
 
-def _bullet_list(bullets: list[str]) -> str:
-    items = "".join(f"<li>{_e(_clean(b))}</li>" for b in bullets if _clean(b))
+def _entry_head(
+    left_html: str,
+    dates: str | None,
+    where: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+) -> str:
+    date_html = (
+        _rendered_span(dates, where, sources, overrides, cls="dates") if dates else ""
+    )
+    return f'<div class="entry-head"><span>{left_html}</span>{date_html}</div>'
+
+
+def _lead_rest(
+    lead: str,
+    rest: str,
+    where: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+) -> str:
+    """Classic entry line: the lead (title, institution, project name) bold,
+    the rest regular. Both are the user's own extracted words, and both are
+    editable pieces in the preview."""
+    lead_html = (
+        _rendered_span(lead, where, sources, overrides, cls="role-title")
+        if lead
+        else ""
+    )
+    rest_html = _rendered_span(rest, where, sources, overrides) if rest else ""
+    if lead and rest:
+        return f"{lead_html}, {rest_html}"
+    return lead_html or rest_html
+
+
+def _mark_attr(text: str, marks: frozenset[str]) -> str:
+    """Preview-only wash on text an approved fix replaced."""
+    return ' class="fixed-mark"' if text in marks else ""
+
+
+def _edit_attrs(text: str, where: str, sources: Mapping[str, str] | None) -> str:
+    """Preview-only handles for inline editing: the pre-fix original this
+    line replaces (what a manual edit must key on, exactly what apply_fixes
+    matches) and a location label for the changelog. None means the PDF
+    path, which carries no editing handles."""
+    if sources is None:
+        return ""
+    original = sources.get(text, text)
+    return f' data-source="{_e(original)}" data-where="{_e(where)}"'
+
+
+def _bullet_list(
+    bullets: list[str],
+    marks: frozenset[str],
+    where: str = "",
+    sources: Mapping[str, str] | None = None,
+) -> str:
+    items = "".join(
+        f"<li{_mark_attr(b, marks)}{_edit_attrs(b, where, sources)}>"
+        f"{_e(_clean(b))}</li>"
+        for b in bullets
+        if _clean(b)
+    )
     return f"<ul>{items}</ul>" if items else ""
 
 
-def _contact_html(cv: ParseResponse) -> str:
-    bits: list[str] = []
-    if cv.contact.location:
-        bits.append(_e(_clean(cv.contact.location)))
-    if cv.contact.phone:
-        bits.append(_e(_clean(cv.contact.phone)))
-    if cv.contact.email:
-        email = _clean(cv.contact.email)
-        bits.append(f'<a href="mailto:{_e(email)}">{_e(email)}</a>')
-    for site in cv.contact.websites:
-        bits.append(f'<a href="{_e(_href(site))}">{_e(_display_url(site))}</a>')
-    return "  ·  ".join(bits)
+def _add_key(key: str) -> str:
+    """Sentinel fix key for a field the parse didn't find: a fix keyed on
+    it ADDS the value (the changelog shows these as additions)."""
+    return f"__add-{key}__"
 
 
-def _experience_html(cv: ParseResponse) -> str:
+def _contact_bit(
+    value: str | None,
+    key: str,
+    label: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+    href_prefix: str | None = None,
+) -> str:
+    """One contact-line item. Present: editable in the preview, a link in
+    the PDF where that makes sense. Missing: a preview-only add slot until
+    a fix supplies the value."""
+    src = _clean(value or "")
+    sentinel = _add_key(key)
+    if src:
+        source_key = src
+    elif overrides.get(sentinel):
+        source_key = sentinel
+    elif sources is not None and label:
+        return (
+            f'<span class="add-slot" data-source="{_e(sentinel)}"'
+            f' data-where="contact">+ {_e(label)}</span>'
+        )
+    else:
+        return ""
+    shown = overrides.get(source_key, src)
+    if sources is None:
+        if href_prefix is not None:
+            href = href_prefix + shown if href_prefix else _href(shown)
+            return f'<a href="{_e(href)}">{_e(shown)}</a>'
+        return f"<span>{_e(shown)}</span>"
+    mark = ' class="fixed-mark"' if shown != src else ""
+    return (
+        f'<span{mark} data-source="{_e(source_key)}" data-where="contact">'
+        f"{_e(shown)}</span>"
+    )
+
+
+def _contact_html(
+    cv: ParseResponse,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+) -> str:
+    contact = cv.contact
+    bits = [
+        _contact_bit(contact.location, "location", "location", sources, overrides),
+        _contact_bit(contact.phone, "phone", "phone", sources, overrides),
+        _contact_bit(
+            contact.email, "email", "email", sources, overrides, href_prefix="mailto:"
+        ),
+        *(
+            _contact_bit(_display_url(site), f"website-{i}", "", sources, overrides, "")
+            for i, site in enumerate(contact.websites)
+        ),
+    ]
+    return "  ·  ".join(b for b in bits if b)
+
+
+def _experience_html(
+    cv: ParseResponse,
+    marks: frozenset[str],
+    sources: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> str:
+    overrides = overrides or {}
     entries = []
     for job in cv.work_experience:
-        title_bits = [b for b in (_clean(job.title), _clean(job.employer)) if b]
-        head = _entry_head(
-            _e(", ".join(title_bits) or "Role"),
-            _date_range(job.start_date, job.end_date),
+        where = _clean(job.employer) or _clean(job.title) or "role"
+        left = (
+            _lead_rest(
+                _clean(job.title), _clean(job.employer), where, sources, overrides
+            )
+            or "Role"
         )
-        entries.append(f'<div class="entry">{head}{_bullet_list(job.bullets)}</div>')
+        head = _entry_head(
+            left, _date_range(job.start_date, job.end_date), where, sources, overrides
+        )
+        entries.append(
+            f'<div class="entry">{head}'
+            f"{_bullet_list(job.bullets, marks, where, sources)}</div>"
+        )
     return "".join(entries)
 
 
-def _education_html(cv: ParseResponse) -> str:
+def _education_html(
+    cv: ParseResponse,
+    sources: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> str:
+    overrides = overrides or {}
     entries = []
     for edu in cv.education:
-        left_bits = [
-            _degree_line(_clean(edu.degree), _clean(edu.field_of_study)),
-            _clean(edu.institution),
-        ]
+        where = _clean(edu.institution) or "education"
+        left = (
+            _lead_rest(
+                _clean(edu.institution),
+                _degree_line(_clean(edu.degree), _clean(edu.field_of_study)),
+                where,
+                sources,
+                overrides,
+            )
+            or "Education"
+        )
         head = _entry_head(
-            _e(", ".join(b for b in left_bits if b) or "Education"),
-            _date_range(edu.start_date, edu.end_date),
+            left, _date_range(edu.start_date, edu.end_date), where, sources, overrides
         )
         entries.append(f'<div class="entry">{head}</div>')
     return "".join(entries)
 
 
-def _projects_html(cv: ParseResponse) -> str:
+def _projects_html(
+    cv: ParseResponse,
+    marks: frozenset[str],
+    sources: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> str:
+    overrides = overrides or {}
     entries = []
     for project in cv.projects:
-        left = _e(_clean(project.name) or "Project")
+        where = _clean(project.name) or "project"
+        left = _lead_rest(
+            _clean(project.name) or "Project", "", where, sources, overrides
+        )
         if project.url:
             url = _clean(project.url)
             left += (
                 f'  <span class="url">(<a href="{_e(_href(url))}">'
                 f"{_e(_display_url(url))}</a>)</span>"
             )
-        head = _entry_head(left, _date_range(project.start_date, project.end_date))
+        head = _entry_head(
+            left,
+            _date_range(project.start_date, project.end_date),
+            where,
+            sources,
+            overrides,
+        )
         body = ""
         if project.description:
-            body += f"<p>{_e(_clean(project.description))}</p>"
-        body += _bullet_list(project.bullets)
+            body += (
+                f"<p{_mark_attr(project.description, marks)}"
+                f"{_edit_attrs(project.description, where, sources)}>"
+                f"{_e(_clean(project.description))}</p>"
+            )
+        body += _bullet_list(project.bullets, marks, where, sources)
         entries.append(f'<div class="entry">{head}{body}</div>')
     return "".join(entries)
 
@@ -281,44 +576,197 @@ def _skills_html(cv: ParseResponse) -> str:
     return f'<div class="skills">{"".join(rendered)}</div>'
 
 
-def _section(title: str, body: str) -> str:
+# The classic order; a user's reorder is validated against these names.
+_SECTION_KEYS = ("summary", "skills", "experience", "projects", "education")
+
+
+def _ordered_keys(order: Sequence[str]) -> list[str]:
+    """The user's order first (unknown names dropped), then whatever they
+    didn't mention in the classic order — a stale or partial order can
+    never lose a section."""
+    requested = [key for key in order if key in _SECTION_KEYS]
+    seen = set(requested)
+    return requested + [key for key in _SECTION_KEYS if key not in seen]
+
+
+def _section(
+    key: str,
+    title: str,
+    body: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+) -> str:
     # Headings are uppercased in the markup, not via CSS text-transform:
-    # the glyphs an ATS extracts must be the ones it can see.
-    return f"<h2>{_e(title.upper())}</h2>{body}" if body else ""
+    # the glyphs an ATS extracts must be the ones it can see. An edited
+    # heading is uppercased the same way; the case is the template's, the
+    # words are the user's.
+    if not body:
+        return ""
+    source = title.upper()
+    shown = overrides.get(source, source)
+    mark = ' class="fixed-mark"' if shown != source else ""
+    edit = (
+        f' data-source="{_e(source)}" data-where="{_e(f"{key} heading")}"'
+        if sources is not None
+        else ""
+    )
+    controls = (
+        '<span class="sec-controls">'
+        f'<button type="button" data-move="up" data-section="{key}">move up</button>'
+        f'<button type="button" data-move="down" data-section="{key}">move down</button>'
+        "</span>"
+        if sources is not None
+        else ""
+    )
+    return f"<h2><span{mark}{edit}>{_e(shown.upper())}</span>{controls}</h2>{body}"
 
 
-def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
-    """The ATS-safe copy: user's content, one classical layout, real text."""
-    cv = apply_fixes(parsed, fixes)
-    name = _clean(cv.contact.name)
-
+def _document(
+    cv: ParseResponse,
+    marks: frozenset[str],
+    css: str | None = None,
+    sources: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+    order: Sequence[str] = (),
+) -> tuple[str, list[str]]:
+    """The one document both renderers consume, plus which sections it
+    rendered (in order, for the preview's move controls); css inlines for
+    the preview."""
+    overrides = overrides or {}
+    name_src = _clean(cv.contact.name)
+    name_key = name_src or _add_key("name")
+    name = overrides.get(name_key, name_src)
     parts = [
         "<!doctype html><html><head><meta charset='utf-8'>",
         f"<title>{_e(f'{name} CV' if name else 'CV')}</title>",
         f"<meta name='author' content='{_e(name)}'>" if name else "",
         "<meta name='generator' content='Cvlinter'>",
+        f"<style>{css}</style>" if css else "",
         "</head><body>",
     ]
     if name:
-        parts.append(f"<h1>{_e(name)}</h1>")
-    contact = _contact_html(cv)
+        parts.append(
+            f"<h1>{_rendered_span(name_key, 'name', sources, overrides)}</h1>"
+            if sources is not None
+            else f"<h1>{_e(name)}</h1>"
+        )
+    elif sources is not None:
+        parts.append(
+            f'<h1><span class="add-slot" data-source="{_e(_add_key("name"))}"'
+            ' data-where="name">+ name</span></h1>'
+        )
+    contact = _contact_html(cv, sources, overrides)
     if contact:
         parts.append(f'<p class="contact">{contact}</p>')
 
-    if cv.summary:
-        parts.append(_section("Summary", f"<p>{_e(_clean(cv.summary))}</p>"))
-    parts.append(_section("Experience", _experience_html(cv)))
-    parts.append(_section("Education", _education_html(cv)))
-    parts.append(_section("Projects", _projects_html(cv)))
-    parts.append(_section("Skills", _skills_html(cv)))
-    parts.append("</body></html>")
-
-    font_config = FontConfiguration()
-    pdf: bytes = HTML(string="".join(parts)).write_pdf(
-        stylesheets=[CSS(string=_TEMPLATE_CSS, font_config=font_config)],
-        font_config=font_config,
+    summary_html = (
+        f"<p{_mark_attr(cv.summary, marks)}"
+        f"{_edit_attrs(cv.summary, 'summary', sources)}>"
+        f"{_e(_clean(cv.summary))}</p>"
+        if cv.summary
+        else ""
     )
-    return pdf
+    bodies = {
+        "summary": ("Summary", summary_html),
+        "skills": ("Skills", _skills_html(cv)),
+        "experience": ("Experience", _experience_html(cv, marks, sources, overrides)),
+        "projects": ("Projects", _projects_html(cv, marks, sources, overrides)),
+        "education": ("Education", _education_html(cv, sources, overrides)),
+    }
+    rendered = [key for key in _ordered_keys(order) if bodies[key][1]]
+    for key in rendered:
+        title, body = bodies[key]
+        parts.append(_section(key, title, body, sources, overrides))
+    parts.append("</body></html>")
+    return "".join(parts), rendered
+
+
+def _source_pages(cv: ParseResponse) -> int:
+    """The uploaded CV's own page count (Affinda meta), the fit target. A
+    1-page CV must export as 1 page; a 2-page source is allowed 2."""
+    pages = (cv.raw.get("meta") or {}).get("pages") if cv.raw else None
+    return max(1, len(pages)) if isinstance(pages, list) and pages else 1
+
+
+def _choose_fit(
+    html: HTML, font_config: FontConfiguration, target_pages: int
+) -> tuple[Any, tuple[float, float, int, int]]:
+    """Walk the ladder until the document fits the target page count; the
+    last step wins even when it doesn't fit (content is never dropped)."""
+    for step in _FIT_LADDER:
+        css = CSS(string=_template_css(*step), font_config=font_config)
+        document = html.render(stylesheets=[css], font_config=font_config)
+        if len(document.pages) <= target_pages:
+            break
+    return document, step
+
+
+def render_pdf(
+    parsed: ParseResponse,
+    fixes: list[ApprovedFix],
+    section_order: Sequence[str] = (),
+) -> bytes:
+    """The ATS-safe copy: user's content, one classical layout, real text,
+    matching the source CV's page count whenever the ladder can."""
+    cv = apply_fixes(parsed, fixes)
+    overrides = {f.original: f.revised for f in fixes}
+    doc_html, _ = _document(cv, frozenset(), overrides=overrides, order=section_order)
+    html = HTML(string=doc_html)
+    font_config = FontConfiguration()
+    document, _ = _choose_fit(html, font_config, _source_pages(cv))
+    return bytes(document.write_pdf())
+
+
+class PreviewRender(BaseModel):
+    """What the report's preview pane needs: the document at the exact fit
+    step the PDF would use, plus the geometry to draw true page edges and
+    the rendered section order for the move controls."""
+
+    html: str
+    pages: int
+    target_pages: int
+    sections: list[str]
+    sheet_width_px: float
+    vmargin_px: float
+    page_content_px: float
+
+
+def render_preview(
+    parsed: ParseResponse,
+    fixes: list[ApprovedFix],
+    section_order: Sequence[str] = (),
+) -> PreviewRender:
+    """The same document the PDF is built from, laid out with the same fit
+    step the download would get, so the preview's page edges are honest.
+    Editable lines carry their pre-fix original (what apply_fixes keys on),
+    so an inline edit of an already-revised line replaces its fix instead
+    of stacking a second one."""
+    cv = apply_fixes(parsed, fixes)
+    marks = frozenset(f.revised for f in fixes)
+    sources = {f.revised: f.original for f in fixes}
+    overrides = {f.original: f.revised for f in fixes}
+    target = _source_pages(cv)
+    fit_html, _ = _document(cv, marks, overrides=overrides, order=section_order)
+    font_config = FontConfiguration()
+    document, step = _choose_fit(HTML(string=fit_html), font_config, target)
+    font_pt, line_height, vmargin_mm, hmargin_mm = step
+    html, rendered_sections = _document(
+        cv,
+        marks,
+        css=_preview_css(font_pt, line_height, vmargin_mm, hmargin_mm),
+        sources=sources,
+        overrides=overrides,
+        order=section_order,
+    )
+    return PreviewRender(
+        html=html,
+        pages=len(document.pages),
+        target_pages=target,
+        sections=rendered_sections,
+        sheet_width_px=round(A4_WIDTH_MM * _MM_TO_PX, 2),
+        vmargin_px=round(vmargin_mm * _MM_TO_PX, 2),
+        page_content_px=round((A4_HEIGHT_MM - 2 * vmargin_mm) * _MM_TO_PX, 2),
+    )
 
 
 # A category label: one capitalized word, optionally "& another", then a

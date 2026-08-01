@@ -56,7 +56,7 @@ export default async function OpenGraphImage() {
         <div
           style={{
             display: "flex",
-            fontSize: 64,
+            fontSize: 56,
             fontWeight: 500,
             color: INK,
             whiteSpace: "pre",
@@ -71,19 +71,20 @@ export default async function OpenGraphImage() {
             }}
           >
             problms
-            <Squiggle width={266} />
-          </span>
+            <Squiggle width={235} />
+          </span>{" "}
+          in your CV
         </div>
         <div
           style={{
             display: "flex",
-            fontSize: 64,
+            fontSize: 56,
             fontWeight: 500,
             color: INK,
             marginTop: 8,
           }}
         >
-          in your CV.
+          before an ATS does.
         </div>
 
         <div

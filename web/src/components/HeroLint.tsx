@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 const BEFORE = "Find and fix ";
 const TYPO = "problms";
 const FIXED = "problems";
-const AFTER = " in your CV.";
+const AFTER = " in your CV before an ATS does.";
 const FULL = BEFORE + TYPO + AFTER;
 
 const TYPE_MS = 45;
@@ -100,7 +100,7 @@ export function HeroLint() {
 
   return (
     <h1
-      aria-label="Find and fix problems in your CV."
+      aria-label="Find and fix problems in your CV before an ATS does."
       className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
     >
       <span aria-hidden>

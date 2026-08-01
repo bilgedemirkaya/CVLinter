@@ -31,14 +31,6 @@ const SECTION_WEIGHTS = [
   ["projects", 10],
 ] as const;
 
-const GRADE_BANDS = [
-  ["A", "90–100"],
-  ["B", "75–89"],
-  ["C", "60–74"],
-  ["D", "40–59"],
-  ["F", "0–39"],
-] as const;
-
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
     <h2 className="mb-3 mt-12 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
@@ -155,23 +147,13 @@ export default function MethodologyPage() {
         because a mis-parsed email means no reply at all.
       </p>
 
-      <Eyebrow>Grades (provisional)</Eyebrow>
-      <table className="w-full font-mono text-sm">
-        <tbody>
-          {GRADE_BANDS.map(([grade, range]) => (
-            <tr key={grade} className="border-t border-line">
-              <td className="py-2 pr-4">{grade}</td>
-              <td className="py-2 tabular-nums">{range}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        These bands are provisional round numbers. Once enough real CVs have
-        been scored, we&apos;ll set them where they mean something (&quot;B =
-        parses cleanly enough that a recruiter sees the real CV&quot;) and bump
-        the method version. We&apos;d rather admit that than present arbitrary
-        thresholds as science.
+      <Eyebrow>Numbers, not grades</Eyebrow>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        Scores are shown as plain numbers out of 100, overall and per section.
+        We used to map them to letter grades; the letters added a second scale
+        to learn without adding information, so they&apos;re gone. The number is
+        the whole story, and every point of it is itemized below the section it
+        came from.
       </p>
 
       <Eyebrow>What the signals detect</Eyebrow>
@@ -342,8 +324,11 @@ export default function MethodologyPage() {
         builder: there is exactly one template and no design options, because
         its only job is to parse cleanly. Your skills section is reproduced from
         your CV&apos;s own text, never from the parser&apos;s normalized skill
-        list (which can invent terms you never wrote). The PDF is generated in
-        memory and streamed to you; we keep nothing.
+        list (which can invent terms you never wrote); if your CV has no skills
+        section, the export doesn&apos;t invent one. The layout targets one
+        page: when content overflows, the type and margins step down together
+        until it fits, and nothing is ever dropped to make room. The PDF is
+        generated in memory and streamed to you; we keep nothing.
       </p>
 
       <Eyebrow>What we deliberately don&apos;t do</Eyebrow>

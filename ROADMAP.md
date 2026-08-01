@@ -267,7 +267,9 @@ words and require approval).
 
 - Affinda unit economics at public-demo traffic — when does a rate limit or
   waitlist become necessary?
-- Is the parse score one number or per-section grades? (Decide in Phase 1
-  with recruiter co-founder input.)
+- ~~Is the parse score one number or per-section grades?~~ Decided
+  2026-08-01: plain numbers only, overall and per section. Letter grades
+  added a second scale without adding information and were dropped from the
+  UI (the API still computes them for telemetry continuity).
 - When JD matching lands, do we need our own skill taxonomy to fix cases the
   EMSI normalization gets wrong (Vercel → Linux Kernel)?

@@ -124,6 +124,9 @@ class ExportRequest(BaseModel):
 
     cv: "ParseResponse"
     fixes: list[ApprovedFix] = []
+    # Section order chosen in the preview ("summary", "skills", ...);
+    # unknown names are ignored, unmentioned sections keep the classic order.
+    section_order: list[str] = []
 
 
 class MatchRequest(BaseModel):

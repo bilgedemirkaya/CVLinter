@@ -38,7 +38,6 @@ type Phase =
   | { step: "asking" }
   | { step: "suggesting" }
   | { step: "suggested"; revised: string }
-  | { step: "approved"; revised: string }
   | { step: "error"; message: string };
 
 const actionRow =
@@ -50,11 +49,15 @@ export function FixPanel({
   finding,
   bullet,
   roleLabel,
+  approved,
   onApprove,
 }: {
   finding: Finding;
   bullet: string;
   roleLabel: string;
+  // Approval lives with the page's fixes list, not here: reverting a fix
+  // from the changelog flips this row back to its action state.
+  approved: boolean;
   onApprove: (fix: ApprovedFix) => void;
 }) {
   const questions = finding.rule ? FIX_QUESTIONS[finding.rule] : undefined;
@@ -66,6 +69,14 @@ export function FixPanel({
   if (!finding.rule || questions === undefined) return null;
   const rule = finding.rule;
   const mechanical = questions.length === 0;
+
+  if (approved) {
+    return (
+      <p className="border-t border-line px-4 py-2 font-mono text-xs text-good">
+        ✓ in your changes
+      </p>
+    );
+  }
 
   async function suggest() {
     setPhase({ step: "suggesting" });
@@ -96,14 +107,6 @@ export function FixPanel({
       >
         {mechanical ? "Quick fix →" : "Tighten my words →"}
       </button>
-    );
-  }
-
-  if (phase.step === "approved") {
-    return (
-      <p className="border-t border-line px-4 py-2 font-mono text-xs text-good">
-        ✓ in your changes
-      </p>
     );
   }
 
@@ -171,7 +174,9 @@ export function FixPanel({
                   original: bullet,
                   revised: phase.revised,
                 });
-                setPhase({ step: "approved", revised: phase.revised });
+                // the approved rendering is prop-driven; reset for a redo
+                // after a potential revert
+                setPhase({ step: "closed" });
               }}
               className="rounded-sm border border-line-strong px-3 py-1 font-mono text-xs font-medium text-ink transition-colors duration-120 ease-out hover:bg-surface focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >

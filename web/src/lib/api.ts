@@ -193,34 +193,68 @@ export function reviseBullet(
   });
 }
 
+// raw stays in: the skills section renders from the CV's own raw text,
+// never the normalized skill list. Findings and score aren't needed.
+function slimForExport(cv: ParseResponse): ParseResponse {
+  return { ...cv, findings: [], original_sections: [], score: null };
+}
+
+async function throwApiError(res: Response): Promise<never> {
+  let detail = res.statusText;
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") detail = body.detail;
+  } catch {
+    // non-JSON error body; keep statusText
+  }
+  throw new ApiError(detail, res.status);
+}
+
 export async function exportCV(
   cv: ParseResponse,
   fixes: { original: string; revised: string }[],
+  sectionOrder: string[],
 ): Promise<Blob> {
-  // raw stays in: the skills section renders from the CV's own raw text,
-  // never the normalized skill list. Findings and score aren't needed.
-  const slim: ParseResponse = {
-    ...cv,
-    findings: [],
-    original_sections: [],
-    score: null,
-  };
   const res = await fetchWithRetry(`${API_URL}/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cv: slim, fixes }),
+    body: JSON.stringify({
+      cv: slimForExport(cv),
+      fixes,
+      section_order: sectionOrder,
+    }),
   });
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = await res.json();
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // non-JSON error body; keep statusText
-    }
-    throw new ApiError(detail, res.status);
-  }
+  if (!res.ok) await throwApiError(res);
   return res.blob();
+}
+
+// The export document for the report's preview pane. Same server builder
+// AND same fit step as the PDF, so the preview cannot drift from the
+// download; geometry lets the pane draw true A4 page edges.
+export interface PreviewResponse {
+  html: string;
+  pages: number;
+  target_pages: number; // the source CV's own page count
+  sections: string[]; // rendered order, for the move controls
+  sheet_width_px: number;
+  vmargin_px: number;
+  page_content_px: number;
+}
+
+export function previewCV(
+  cv: ParseResponse,
+  fixes: { original: string; revised: string }[],
+  sectionOrder: string[],
+): Promise<PreviewResponse> {
+  return request("/export/preview", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      cv: slimForExport(cv),
+      fixes,
+      section_order: sectionOrder,
+    }),
+  });
 }
 
 export function matchJD(

@@ -19,7 +19,11 @@ from app.models import (  # noqa: E402
 )
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.content_lint import detect_content  # noqa: E402
-from app.services.export_pdf import render_pdf  # noqa: E402
+from app.services.export_pdf import (  # noqa: E402
+    PreviewRender,
+    render_pdf,
+    render_preview,
+)
 from app.services.findings import detect_signals  # noqa: E402
 from app.services.jd_match import (  # noqa: E402
     JDMatchError,
@@ -84,11 +88,15 @@ RATE_LIMIT_PER_HOUR = int(os.environ.get("PARSE_RATE_LIMIT_PER_HOUR", "20"))
 MATCH_RATE_LIMIT_PER_HOUR = int(os.environ.get("MATCH_RATE_LIMIT_PER_HOUR", "30"))
 REVISION_RATE_LIMIT_PER_HOUR = int(os.environ.get("REVISION_RATE_LIMIT_PER_HOUR", "60"))
 EXPORT_RATE_LIMIT_PER_HOUR = int(os.environ.get("EXPORT_RATE_LIMIT_PER_HOUR", "30"))
+# Refetched on every approved fix; renders layout (no PDF write), so it
+# stays cheaper than /export but is no longer free.
+PREVIEW_RATE_LIMIT_PER_HOUR = int(os.environ.get("PREVIEW_RATE_LIMIT_PER_HOUR", "240"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
 _match_times: dict[str, deque[float]] = defaultdict(deque)
 _revision_times: dict[str, deque[float]] = defaultdict(deque)
 _export_times: dict[str, deque[float]] = defaultdict(deque)
+_preview_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
@@ -247,12 +255,7 @@ async def revise_flagged_bullet(
     return {"revised": revised, "method_version": REVISION_VERSION}
 
 
-@app.post("/export")
-async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response:
-    _check_rate_limit(
-        _client_ip(request), _export_times, EXPORT_RATE_LIMIT_PER_HOUR, "exports"
-    )
-    cv = body.cv
+def _require_exportable(cv: ParseResponse) -> None:
     has_content = bool(
         cv.contact.name or cv.work_experience or cv.education or cv.skills_flat
     )
@@ -262,8 +265,28 @@ async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response
             detail="The parsed CV is too empty to export. Fix the parse first.",
         )
 
+
+@app.post("/export/preview")
+async def export_preview(request: Request, body: ExportRequest) -> PreviewRender:
+    """The export document for the report's preview pane: same builder AND
+    same fit step as the PDF, plus page geometry for honest page edges."""
+    _check_rate_limit(
+        _client_ip(request), _preview_times, PREVIEW_RATE_LIMIT_PER_HOUR, "previews"
+    )
+    _require_exportable(body.cv)
+    return render_preview(body.cv, body.fixes, body.section_order)
+
+
+@app.post("/export")
+async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response:
+    _check_rate_limit(
+        _client_ip(request), _export_times, EXPORT_RATE_LIMIT_PER_HOUR, "exports"
+    )
+    cv = body.cv
+    _require_exportable(cv)
+
     started = time.perf_counter()
-    pdf = render_pdf(cv, body.fixes)
+    pdf = render_pdf(cv, body.fixes, body.section_order)
     log_export_metrics(len(body.fixes), len(pdf), time.perf_counter() - started)
     return Response(
         content=pdf,
