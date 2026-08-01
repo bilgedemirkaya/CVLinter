@@ -66,6 +66,8 @@ Two folders, two dev servers. Restructure only when there's a reason to.
 Nothing lands red. Before finishing any change:
 
 - **api:** `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`
+  (on macOS prefix with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` — WeasyPrint
+  needs Homebrew's Pango; `brew install pango` once per machine)
 - **web:** `pnpm exec tsc --noEmit && pnpm exec eslint .` (never `pnpm build` while a dev server is running)
 
 ### No speculative code

@@ -293,30 +293,30 @@ def _term_in_text(term: str, text: str) -> bool:
 
 
 def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
+    # Without a skills heading there's no ground truth for "explicitly
+    # listed" — comparing bullets against it would fabricate a "not in your
+    # skills section" claim about a section that doesn't exist. Confirmed
+    # live: a CV with no skills section at all still produced over a
+    # hundred Affinda skill tags pulled from plain prose (job titles,
+    # generic nouns like "architecture"), which a source-based proxy
+    # mistook for an explicit list.
+    skills_text = skills_section_text(doc)
+    if skills_text is None:
+        return []
+
     findings = []
     annotations = _skill_annotations(doc)
-    skills_text = skills_section_text(doc)
 
     def listed(term: str) -> bool:
-        return skills_text is not None and _term_in_text(term, skills_text)
+        return _term_in_text(term, skills_text)
 
-    if skills_text is not None:
-        explicit_raws = [
-            clean
-            for ann in annotations
-            if isinstance(ann.get("raw"), str)
-            and len(clean := ann["raw"].strip(" ,.;()")) >= 2
-            and listed(clean)
-        ]
-    else:
-        # no skills heading in the raw text — fall back to Affinda's source
-        # field (absent source usually means the skills section)
-        explicit_raws = [
-            ann["raw"].strip(" ,.;()")
-            for ann in annotations
-            if isinstance(ann.get("raw"), str)
-            and (ann.get("parsed") or {}).get("source") is None
-        ]
+    explicit_raws = [
+        clean
+        for ann in annotations
+        if isinstance(ann.get("raw"), str)
+        and len(clean := ann["raw"].strip(" ,.;()")) >= 2
+        and listed(clean)
+    ]
 
     # Listed but never evidenced: what the candidate wrote in the skills
     # section that no bullet, summary, or project ever demonstrates.

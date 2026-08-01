@@ -128,8 +128,25 @@ export interface JDMatchResult {
   method_version: string;
 }
 
+// Fly stops the API machine when idle and cold-starts it on the next
+// request; if that request is itself slow (an Anthropic call in /revise,
+// say), the wake-up plus the call can outrun the proxy and come back as a
+// 502. One retry after a short delay covers that without surfacing a cold
+// server as a broken button. Confirmed live 2026-08-01.
+const TRANSIENT_STATUSES = new Set([502, 503, 504]);
+
+async function fetchWithRetry(
+  url: string,
+  init?: RequestInit,
+): Promise<Response> {
+  const res = await fetch(url, init);
+  if (!TRANSIENT_STATUSES.has(res.status)) return res;
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  return fetch(url, init);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_URL}${path}`, init);
+  const res = await fetchWithRetry(`${API_URL}${path}`, init);
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -188,7 +205,7 @@ export async function exportCV(
     original_sections: [],
     score: null,
   };
-  const res = await fetch(`${API_URL}/export`, {
+  const res = await fetchWithRetry(`${API_URL}/export`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ cv: slim, fixes }),

@@ -114,9 +114,15 @@ def test_skills_categories_split_into_lines():
     ]
 
 
-def test_skills_fall_back_to_flat_list_without_raw_text():
+def test_skills_omitted_without_a_skills_section():
+    """Affinda's flat skill list is inferred from prose anywhere in the CV,
+    not scraped from a section the candidate wrote (confirmed live: a CV
+    with no skills heading at all still produced a hundred-plus "skills"
+    from job titles and generic nouns). Rendering that list as a "Skills"
+    section would fabricate a section the export can never invent."""
     text = _text(render_pdf(_cv(), []))
-    assert "Python" in text  # flat list is the documented fallback
+    assert "SKILLS" not in text
+    assert "Python" not in text
 
 
 def test_unicode_names_survive():

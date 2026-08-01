@@ -13,6 +13,10 @@ for port in 8001 3000; do
   fi
 done
 
+# WeasyPrint needs Homebrew's Pango; macOS doesn't search /opt/homebrew/lib
+# by default. Harmless elsewhere.
+export DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
+
 # one process group; killing it tears down both servers and their children
 trap 'kill 0' INT TERM EXIT
 

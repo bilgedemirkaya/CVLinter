@@ -7,7 +7,10 @@ primary_region = "ams" # EU, near Affinda's eu1 region
   force_https = true
   auto_stop_machines = "stop"
   auto_start_machines = true
-  min_machines_running = 0
+  # One machine always warm: a cold start (7-9s to boot) stacked on an
+  # Anthropic call in /revise could exceed the proxy's patience and 502.
+  # Confirmed live 2026-08-01.
+  min_machines_running = 1
 
 [[vm]]
   size = "shared-cpu-1x"

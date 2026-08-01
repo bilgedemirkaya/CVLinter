@@ -3,7 +3,8 @@
 Not a resume builder — there is exactly ONE template, forever (locked in
 ROADMAP 4b): single column, embedded real text, uppercase section headings
 an ATS can't miss. The point is a copy of the CV that parses cleanly, not a
-design product.
+design product. The layout is HTML/CSS rendered by WeasyPrint; the CSS
+below IS the template.
 
 Authenticity by construction:
 
@@ -16,24 +17,97 @@ Authenticity by construction:
 - Nothing is stored: the PDF is built in memory and streamed back.
 """
 
+import html
 import re
 from pathlib import Path
 
-from fpdf import FPDF
+from weasyprint import CSS, HTML
+from weasyprint.text.fonts import FontConfiguration
 
 from app.models import ApprovedFix, ParseResponse
 from app.services.content_lint import skills_section_text
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
-MARGIN_MM = 18
-BODY_PT = 10
-BODY_LEAD = 5.2  # mm line height at 10pt
-NAME_PT = 17
-HEADING_PT = 10.5
-CONTACT_PT = 9.5
-INK = (28, 26, 24)  # warm near-black, prints well
-RULE_GRAY = (160, 155, 148)
+_FONT_FACES = "".join(
+    f"""
+    @font-face {{
+      font-family: "Liberation Sans";
+      src: url("{(FONT_DIR / file).as_uri()}");
+      font-weight: {weight};
+      font-style: {style};
+    }}"""
+    for file, weight, style in [
+        ("LiberationSans-Regular.ttf", "normal", "normal"),
+        ("LiberationSans-Bold.ttf", "bold", "normal"),
+        ("LiberationSans-Italic.ttf", "normal", "italic"),
+    ]
+)
+
+# The one template. Plain enough that changing it needs a conversation.
+_TEMPLATE_CSS = (
+    _FONT_FACES
+    + """
+    @page { size: A4; margin: 16mm 18mm; }
+    body {
+      font-family: "Liberation Sans", sans-serif;
+      font-size: 10pt;
+      line-height: 1.38;
+      color: #1c1a18;
+      margin: 0;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    h1 {
+      font-size: 18.5pt;
+      line-height: 1.15;
+      margin: 0;
+    }
+    .contact {
+      font-size: 9pt;
+      color: #55504a;
+      margin: 3pt 0 0;
+    }
+    /* wrap between contact items, never inside one */
+    .contact a { white-space: nowrap; }
+
+    h2 {
+      font-size: 9.5pt;
+      letter-spacing: 1.1pt;
+      margin: 12pt 0 5pt;
+      padding-bottom: 2pt;
+      border-bottom: 0.6pt solid #a89f94;
+      break-after: avoid;
+      break-inside: avoid;
+    }
+
+    p { margin: 0; }
+    .entry { margin-top: 7pt; }
+    /* the first entry under a heading sits on the heading's own margin */
+    h2 + .entry { margin-top: 0; }
+    .entry-head { display: flex; justify-content: space-between; gap: 12pt; }
+    .role { font-weight: bold; }
+    .dates {
+      flex-shrink: 0;
+      white-space: nowrap;
+      font-size: 9.5pt;
+      color: #55504a;
+    }
+    .url { font-weight: normal; color: #55504a; }
+
+    ul { margin: 1.5pt 0 0; padding: 0; list-style: none; }
+    li {
+      position: relative;
+      padding-left: 4.2mm;
+      margin-top: 2pt;
+      break-inside: avoid;
+    }
+    li::before { content: "•"; position: absolute; left: 0.8mm; }
+
+    .skills p { margin-top: 1.5pt; }
+    .skills p:first-of-type { margin-top: 0; }
+    """
+)
 
 
 def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseResponse:
@@ -63,10 +137,18 @@ def _display_url(url: str) -> str:
     return re.sub(r"^https?://(www\.)?", "", url).rstrip("/")
 
 
+def _href(url: str) -> str:
+    return url if url.startswith(("http://", "https://")) else f"https://{url}"
+
+
 def _clean(value: str | None) -> str:
     """Collapse whitespace (parsed fields can carry the source layout's line
     breaks). Formatting only — never changes the user's words."""
     return " ".join(value.split()) if value else ""
+
+
+def _e(value: str) -> str:
+    return html.escape(value, quote=True)
 
 
 _ISO_DATE = re.compile(r"^(\d{4})-(\d{2})(?:-\d{2})?$")
@@ -107,142 +189,136 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
-class _TemplatePDF(FPDF):
-    """The one template. Plain enough that changing it needs a conversation."""
+def _entry_head(left_html: str, dates: str | None) -> str:
+    date_html = f'<span class="dates">{_e(dates)}</span>' if dates else ""
+    return (
+        '<div class="entry-head">'
+        f'<span class="role">{left_html}</span>{date_html}'
+        "</div>"
+    )
 
-    def __init__(self) -> None:
-        super().__init__(format="A4")
-        self.set_margins(MARGIN_MM, MARGIN_MM)
-        self.set_auto_page_break(auto=True, margin=MARGIN_MM)
-        self.add_font("body", "", FONT_DIR / "LiberationSans-Regular.ttf")
-        self.add_font("body", "B", FONT_DIR / "LiberationSans-Bold.ttf")
-        self.add_font("body", "I", FONT_DIR / "LiberationSans-Italic.ttf")
-        self.set_text_color(*INK)
-        self.add_page()
 
-    @property
-    def content_width(self) -> float:
-        return self.w - self.l_margin - self.r_margin
+def _bullet_list(bullets: list[str]) -> str:
+    items = "".join(f"<li>{_e(_clean(b))}</li>" for b in bullets if _clean(b))
+    return f"<ul>{items}</ul>" if items else ""
 
-    def heading(self, text: str) -> None:
-        self.ln(5)
-        self.set_font("body", "B", HEADING_PT)
-        self.cell(0, 6, text.upper(), new_x="LMARGIN", new_y="NEXT")
-        self.set_draw_color(*RULE_GRAY)
-        y = self.get_y()
-        self.line(self.l_margin, y, self.w - self.r_margin, y)
-        self.ln(2)
-        self.set_font("body", "", BODY_PT)
 
-    def entry_header(self, left: str, right: str | None) -> None:
-        """Bold entry title with the date range right-aligned on its first
-        line. Wrapping titles advance the cursor past every wrapped line —
-        the date never overlaps the next entry."""
-        start_y = self.get_y()
-        self.set_font("body", "B", BODY_PT)
-        right_text = right or ""
-        right_width = self.get_string_width(right_text) + 1 if right_text else 0
-        self.multi_cell(self.content_width - right_width, BODY_LEAD, left, align="L")
-        end_y = self.get_y()
-        if right_text:
-            self.set_font("body", "", BODY_PT)
-            self.set_xy(self.w - self.r_margin - right_width, start_y)
-            self.cell(right_width, BODY_LEAD, right_text, align="R")
-        self.set_y(max(end_y, start_y + BODY_LEAD))
-        self.set_x(self.l_margin)
-        self.set_font("body", "", BODY_PT)
+def _contact_html(cv: ParseResponse) -> str:
+    bits: list[str] = []
+    if cv.contact.location:
+        bits.append(_e(_clean(cv.contact.location)))
+    if cv.contact.phone:
+        bits.append(_e(_clean(cv.contact.phone)))
+    if cv.contact.email:
+        email = _clean(cv.contact.email)
+        bits.append(f'<a href="mailto:{_e(email)}">{_e(email)}</a>')
+    for site in cv.contact.websites:
+        bits.append(f'<a href="{_e(_href(site))}">{_e(_display_url(site))}</a>')
+    return "  ·  ".join(bits)
 
-    def bullet(self, text: str) -> None:
-        indent = 5.0
-        self.set_x(self.l_margin)
-        self.cell(indent, BODY_LEAD, "•")
-        self.multi_cell(self.content_width - indent, BODY_LEAD, text, align="L")
 
-    def paragraph(self, text: str) -> None:
-        self.set_x(self.l_margin)
-        self.multi_cell(self.content_width, BODY_LEAD, text, align="L")
+def _experience_html(cv: ParseResponse) -> str:
+    entries = []
+    for job in cv.work_experience:
+        title_bits = [b for b in (_clean(job.title), _clean(job.employer)) if b]
+        head = _entry_head(
+            _e(", ".join(title_bits) or "Role"),
+            _date_range(job.start_date, job.end_date),
+        )
+        entries.append(f'<div class="entry">{head}{_bullet_list(job.bullets)}</div>')
+    return "".join(entries)
+
+
+def _education_html(cv: ParseResponse) -> str:
+    entries = []
+    for edu in cv.education:
+        left_bits = [
+            _degree_line(_clean(edu.degree), _clean(edu.field_of_study)),
+            _clean(edu.institution),
+        ]
+        head = _entry_head(
+            _e(", ".join(b for b in left_bits if b) or "Education"),
+            _date_range(edu.start_date, edu.end_date),
+        )
+        entries.append(f'<div class="entry">{head}</div>')
+    return "".join(entries)
+
+
+def _projects_html(cv: ParseResponse) -> str:
+    entries = []
+    for project in cv.projects:
+        left = _e(_clean(project.name) or "Project")
+        if project.url:
+            url = _clean(project.url)
+            left += (
+                f'  <span class="url">(<a href="{_e(_href(url))}">'
+                f"{_e(_display_url(url))}</a>)</span>"
+            )
+        head = _entry_head(left, _date_range(project.start_date, project.end_date))
+        body = ""
+        if project.description:
+            body += f"<p>{_e(_clean(project.description))}</p>"
+        body += _bullet_list(project.bullets)
+        entries.append(f'<div class="entry">{head}{body}</div>')
+    return "".join(entries)
+
+
+def _skills_html(cv: ParseResponse) -> str:
+    lines = _own_skills_text(cv)
+    if not lines:
+        return ""
+    rendered = []
+    for line in lines:
+        m = _SKILL_LABEL.match(line)
+        if m and m.start() == 0:
+            # Bold the category label. Presentation only, the words are the
+            # user's own.
+            rendered.append(
+                f"<p><strong>{_e(line[: m.end()])}</strong>{_e(line[m.end() :])}</p>"
+            )
+        else:
+            rendered.append(f"<p>{_e(line)}</p>")
+    return f'<div class="skills">{"".join(rendered)}</div>'
+
+
+def _section(title: str, body: str) -> str:
+    # Headings are uppercased in the markup, not via CSS text-transform:
+    # the glyphs an ATS extracts must be the ones it can see.
+    return f"<h2>{_e(title.upper())}</h2>{body}" if body else ""
 
 
 def render_pdf(parsed: ParseResponse, fixes: list[ApprovedFix]) -> bytes:
     """The ATS-safe copy: user's content, one classical layout, real text."""
     cv = apply_fixes(parsed, fixes)
-    pdf = _TemplatePDF()
-
-    # name + contact line
     name = _clean(cv.contact.name)
-    pdf.set_title(f"{name} CV" if name else "CV")
-    if name:
-        pdf.set_author(name)
-    pdf.set_creator("Cvlinter")
-    if name:
-        pdf.set_font("body", "B", NAME_PT)
-        pdf.cell(0, 8, name, new_x="LMARGIN", new_y="NEXT")
-    contact_bits = [
-        cv.contact.location,
-        cv.contact.phone,
-        cv.contact.email,
-        *(_display_url(w) for w in cv.contact.websites),
+
+    parts = [
+        "<!doctype html><html><head><meta charset='utf-8'>",
+        f"<title>{_e(f'{name} CV' if name else 'CV')}</title>",
+        f"<meta name='author' content='{_e(name)}'>" if name else "",
+        "<meta name='generator' content='Cvlinter'>",
+        "</head><body>",
     ]
-    contact_line = "  ·  ".join(b for b in contact_bits if b)
-    if contact_line:
-        pdf.set_font("body", "", CONTACT_PT)
-        pdf.multi_cell(pdf.content_width, 4.6, contact_line, align="L")
-    pdf.ln(1)
+    if name:
+        parts.append(f"<h1>{_e(name)}</h1>")
+    contact = _contact_html(cv)
+    if contact:
+        parts.append(f'<p class="contact">{contact}</p>')
 
     if cv.summary:
-        pdf.heading("Summary")
-        pdf.paragraph(_clean(cv.summary))
+        parts.append(_section("Summary", f"<p>{_e(_clean(cv.summary))}</p>"))
+    parts.append(_section("Experience", _experience_html(cv)))
+    parts.append(_section("Education", _education_html(cv)))
+    parts.append(_section("Projects", _projects_html(cv)))
+    parts.append(_section("Skills", _skills_html(cv)))
+    parts.append("</body></html>")
 
-    if cv.work_experience:
-        pdf.heading("Experience")
-        for i, job in enumerate(cv.work_experience):
-            if i > 0:
-                pdf.ln(2)
-            title_bits = [b for b in (_clean(job.title), _clean(job.employer)) if b]
-            pdf.entry_header(
-                ", ".join(title_bits) or "Role",
-                _date_range(job.start_date, job.end_date),
-            )
-            for bullet in job.bullets:
-                pdf.bullet(_clean(bullet))
-
-    if cv.education:
-        pdf.heading("Education")
-        for i, edu in enumerate(cv.education):
-            if i > 0:
-                pdf.ln(1)
-            left_bits = [
-                _degree_line(_clean(edu.degree), _clean(edu.field_of_study)),
-                _clean(edu.institution),
-            ]
-            pdf.entry_header(
-                ", ".join(b for b in left_bits if b) or "Education",
-                _date_range(edu.start_date, edu.end_date),
-            )
-
-    if cv.projects:
-        pdf.heading("Projects")
-        for i, project in enumerate(cv.projects):
-            if i > 0:
-                pdf.ln(2)
-            left = _clean(project.name) or "Project"
-            if project.url:
-                left += f"  ({project.url})"
-            pdf.entry_header(left, _date_range(project.start_date, project.end_date))
-            if project.description:
-                pdf.paragraph(_clean(project.description))
-            for bullet in project.bullets:
-                pdf.bullet(_clean(bullet))
-
-    # Skills: the user's own skills-section text, never the normalized list
-    # (which can contain parser inventions). Fallback documented above.
-    skills_text = _own_skills_text(cv)
-    if skills_text:
-        pdf.heading("Skills")
-        for line in skills_text:
-            pdf.paragraph(line)
-
-    return bytes(pdf.output())
+    font_config = FontConfiguration()
+    pdf: bytes = HTML(string="".join(parts)).write_pdf(
+        stylesheets=[CSS(string=_TEMPLATE_CSS, font_config=font_config)],
+        font_config=font_config,
+    )
+    return pdf
 
 
 # A category label: one capitalized word, optionally "& another", then a
@@ -281,19 +357,29 @@ def _degree_line(degree: str, field: str) -> str:
 
 
 def _own_skills_text(cv: ParseResponse) -> list[str]:
+    """The candidate's own skills section, verbatim, or nothing.
+
+    Affinda's flat skill list (`cv.skills_flat`) is inferred from prose
+    anywhere in the CV — job titles, generic nouns, whatever the taxonomy
+    fuzzy-matches — not scraped from a section the candidate wrote. A CV
+    with no skills heading at all can still produce a hundred such
+    "skills" (confirmed live: "architecture" in a bullet read as "AutoCAD
+    Architecture"). Rendering that list as an organized "Skills" section in
+    the export would fabricate a section that never existed in the source
+    CV, which the export can never do (ROADMAP 4b). Without a detected
+    heading, the export simply has no skills section — same as the CV.
+    """
     slice_ = skills_section_text(cv.raw) if cv.raw else None
-    if slice_:
-        # Drop the heading itself (ALL-CAPS words at the start of the slice)
-        # and reflow the extraction's arbitrary line wraps, then start a new
-        # line at each "Category:" label. The line breaks matter for more
-        # than looks: rendered inline, a parser reads "…CSS, Tailwind
-        # Backend: FastAPI…" as a term called "Tailwind Backend" — we
-        # verified that against the live engine. Whitespace changes only.
-        body = re.sub(r"^[A-Z]{2,}(?:\s+[A-Z]{2,})*\s*", "", slice_)
-        reflowed = " ".join(body.split())
-        if not reflowed:
-            return []
-        return _split_before_labels(reflowed)
-    if cv.skills_flat:
-        return [", ".join(cv.skills_flat)]
-    return []
+    if not slice_:
+        return []
+    # Drop the heading itself (ALL-CAPS words at the start of the slice)
+    # and reflow the extraction's arbitrary line wraps, then start a new
+    # line at each "Category:" label. The line breaks matter for more
+    # than looks: rendered inline, a parser reads "…CSS, Tailwind
+    # Backend: FastAPI…" as a term called "Tailwind Backend" — we
+    # verified that against the live engine. Whitespace changes only.
+    body = re.sub(r"^[A-Z]{2,}(?:\s+[A-Z]{2,})*\s*", "", slice_)
+    reflowed = " ".join(body.split())
+    if not reflowed:
+        return []
+    return _split_before_labels(reflowed)

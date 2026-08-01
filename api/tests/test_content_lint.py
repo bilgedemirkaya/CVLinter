@@ -103,12 +103,33 @@ def test_unevidenced_skills_aggregate():
         _doc(
             ["Shipped the payments dashboard used by 3 teams"],
             raw_skill_annotations=annotations,
+            raw_text="EXPERIENCE\nAcme\nSKILLS\nKubernetes, Rust",
         )
     )
     unevidenced = [f for f in findings if f.rule == "skill-unevidenced"]
     assert len(unevidenced) == 1  # one aggregate finding, not one per skill
     assert "Kubernetes" in unevidenced[0].message
     assert "Rust" in unevidenced[0].message
+
+
+def test_no_skills_findings_without_a_skills_section():
+    """Without a raw skills heading there's no ground truth for what the
+    candidate explicitly listed; comparing bullets against it would
+    fabricate a claim about a section that doesn't exist. Misfire found on
+    a real CV: no skills section at all, yet Affinda tagged over a hundred
+    "skills" from plain prose (job titles, generic nouns like
+    "architecture" read as "AutoCAD Architecture"), and the old
+    source-field proxy mistook a chunk of that noise for an explicit list."""
+    annotations = [
+        {"raw": "Kubernetes", "parsed": {"name": "Kubernetes", "isSoftware": True}},
+    ]
+    findings, _ = _lint(
+        _doc(
+            ["Shipped the payments dashboard used by 3 teams"],
+            raw_skill_annotations=annotations,
+        )
+    )
+    assert not any(f.rule in ("skill-unevidenced", "skill-unlisted") for f in findings)
 
 
 def test_unlisted_uses_skills_section_text_not_source():
