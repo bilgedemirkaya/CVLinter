@@ -113,75 +113,6 @@ export default function GuidePage() {
           specific bullet. No fictional &quot;your content is 62/100&quot;.
         </li>
         <li>
-          <span className="font-mono text-ink">
-            the JD match counts evidence, not keywords.
-          </span>{" "}
-          A requirement is only &quot;evidenced&quot; if one of your bullets
-          shows you doing it, quoted back as the receipt. A skill that merely
-          appears in your skills list is labeled what it is: mentioned, never
-          shown. And a missing requirement is not an instruction to add
-          keywords.
-        </li>
-      </ul>
-
-      <Eyebrow>First, survive the parser</Eyebrow>
-      <p className="text-sm leading-relaxed text-ink-soft">
-        Before a human reads your CV, a parser does, and layout is where good
-        CVs die. These are the rules the parse score enforces:
-      </p>
-      <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
-        <li>
-          <span className="text-ink">Single column.</span> Multi-column layouts
-          read fine to humans and scramble in many parsers. Columns get
-          interleaved or dropped.
-          <RuleChip rule="two-column" />
-        </li>
-        <li>
-          <span className="text-ink">Real text, never a scan.</span> An
-          image-based PDF forces OCR, which genuinely degrades extraction. The
-          most damaging formatting mistake there is.
-          <RuleChip rule="scanned-cv" />
-        </li>
-        <li>
-          <span className="text-ink">Standard section headings.</span>{" "}
-          EXPERIENCE, EDUCATION, SKILLS, PROJECTS. Clever headings (&quot;Where
-          I&apos;ve been&quot;) can cost you an entire section. If a section
-          extracts empty while its heading exists in your text, that&apos;s
-          scored as the most serious parse failure there is.
-        </li>
-        <li>
-          <span className="text-ink">One or two pages.</span> Engineering
-          convention is 1 page under ~10 years of experience, 2 at most.
-          <RuleChip rule="page-count" />
-        </li>
-        <li>
-          <span className="text-ink">No graphics, icons, or skill bars.</span>{" "}
-          Parsers can&apos;t read them; at best they&apos;re invisible, at worst
-          they mangle nearby text.
-          <Convention />
-        </li>
-        <li>
-          <span className="text-ink">
-            Name, email, and phone as plain text.
-          </span>{" "}
-          Not inside a header image or text box. Missing contact essentials are
-          the heaviest per-field deductions in the score.
-        </li>
-      </ul>
-      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        The parser preview shows you the result directly: your CV side-by-side
-        with what was extracted, mis-reads flagged. And once your findings are
-        fixed, the ATS-safe export gives you a copy in a layout we&apos;ve
-        verified against the same live parsing engine.
-      </p>
-
-      <Eyebrow>Write bullets that carry evidence</Eyebrow>
-      <p className="text-sm leading-relaxed text-ink-soft">
-        A recruiter skims bullets for outcomes. The classic frameworks all force
-        the same discipline. Say what happened, prove it with a number:
-      </p>
-      <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
-        <li>
           <span className="font-mono text-ink">XYZ</span>: accomplished X,
           measured by Y, by doing Z. &quot;Cut p95 API latency 40%, measured in
           New Relic, by adding Redis caching and tightening the worst
@@ -391,10 +322,11 @@ export default function GuidePage() {
           X/100&quot; judgment, and they never touch the parse score.
         </li>
         <li>
-          <span className="font-mono text-ink">No keyword advice.</span> The JD
-          match classifies each requirement as evidenced, mentioned, or missing,
-          and &quot;evidenced&quot; requires a real bullet we can cite. There is
-          no field in the output where suggested wording could travel.
+          <span className="font-mono text-ink">No keyword advice.</span> No rule
+          here tells you to insert a term to satisfy a filter. Matching a CV
+          against a specific posting is a feature we&apos;re still building, and
+          when it lands a requirement will only count as evidenced if one of
+          your bullets shows you doing it.
         </li>
         <li>
           <span className="font-mono text-ink">No rewriting in your name.</span>{" "}

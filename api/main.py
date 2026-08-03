@@ -14,7 +14,6 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.models import (  # noqa: E402
     ExportRequest,
-    MatchRequest,
     ParseResponse,
     RevisionRequest,
 )
@@ -36,13 +35,6 @@ from app.services.feedback import (  # noqa: E402
     send_feedback,
 )
 from app.services.findings import detect_signals  # noqa: E402
-from app.services.jd_match import (  # noqa: E402
-    JDMatchError,
-    JDMatchResult,
-    build_evidence_units,
-    jd_match_enabled,
-    match_jd,
-)
 from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
 from app.services.revision import (  # noqa: E402
@@ -56,7 +48,6 @@ from app.services.revision import (  # noqa: E402
 from app.services.score import compute_score  # noqa: E402
 from app.services.telemetry import (  # noqa: E402
     log_export_metrics,
-    log_match_metrics,
     log_parse_metrics,
     log_revision_metrics,
 )
@@ -97,7 +88,6 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 # matches spend (much cheaper) LLM tokens. In-memory: resets on restart,
 # which is acceptable for a courtesy limit.
 RATE_LIMIT_PER_HOUR = int(os.environ.get("PARSE_RATE_LIMIT_PER_HOUR", "20"))
-MATCH_RATE_LIMIT_PER_HOUR = int(os.environ.get("MATCH_RATE_LIMIT_PER_HOUR", "30"))
 REVISION_RATE_LIMIT_PER_HOUR = int(os.environ.get("REVISION_RATE_LIMIT_PER_HOUR", "60"))
 EXPORT_RATE_LIMIT_PER_HOUR = int(os.environ.get("EXPORT_RATE_LIMIT_PER_HOUR", "30"))
 # Refetched on every approved fix; renders layout (no PDF write), so it
@@ -112,7 +102,6 @@ LINE_LINT_RATE_LIMIT_PER_HOUR = int(
 FEEDBACK_RATE_LIMIT_PER_HOUR = int(os.environ.get("FEEDBACK_RATE_LIMIT_PER_HOUR", "5"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
-_match_times: dict[str, deque[float]] = defaultdict(deque)
 _revision_times: dict[str, deque[float]] = defaultdict(deque)
 _export_times: dict[str, deque[float]] = defaultdict(deque)
 _preview_times: dict[str, deque[float]] = defaultdict(deque)
@@ -187,50 +176,6 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
     response.score = compute_score(response)  # parse lane only, by construction
     log_parse_metrics(response, extension, time.perf_counter() - started)
     return response
-
-
-MIN_JD_CHARS = 100
-MAX_JD_CHARS = 20_000
-
-
-@app.post("/match")
-async def match_cv_to_jd(request: Request, body: MatchRequest) -> JDMatchResult:
-    _check_rate_limit(
-        _client_ip(request), _match_times, MATCH_RATE_LIMIT_PER_HOUR, "matches"
-    )
-    jd_text = body.jd_text.strip()
-    if len(jd_text) < MIN_JD_CHARS:
-        raise HTTPException(
-            status_code=400,
-            detail="That looks too short to be a job description. Paste the "
-            "full posting.",
-        )
-    if len(jd_text) > MAX_JD_CHARS:
-        raise HTTPException(
-            status_code=413,
-            detail="That job description is over 20,000 characters. Trim it "
-            "to the role and requirements.",
-        )
-    if not jd_match_enabled():
-        raise HTTPException(
-            status_code=503,
-            detail="JD matching isn't configured on this server "
-            "(no ANTHROPIC_API_KEY).",
-        )
-    if not build_evidence_units(body.cv):
-        raise HTTPException(
-            status_code=422,
-            detail="The parsed CV has no bullets or skills to match against. "
-            "Fix the parse first.",
-        )
-
-    started = time.perf_counter()
-    try:
-        result = await match_jd(jd_text, body.cv)
-    except JDMatchError as exc:
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    log_match_metrics(result, time.perf_counter() - started)
-    return result
 
 
 MAX_ANSWERS = 3

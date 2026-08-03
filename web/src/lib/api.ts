@@ -105,29 +105,6 @@ export interface ParseResponse {
   raw: Record<string, unknown>;
 }
 
-// JD matching (Phase 3). Mirrors api/app/services/jd_match.py.
-export interface EvidenceUnit {
-  index: number;
-  kind: "bullet" | "skill" | "summary";
-  where: string; // "Chess.com", "Project: VisProbe", "skills", "summary"
-  text: string;
-}
-
-export interface MatchedRequirement {
-  requirement: string;
-  status: "evidenced" | "mentioned" | "missing";
-  evidence: EvidenceUnit[];
-  note: string;
-}
-
-export interface JDMatchResult {
-  requirements: MatchedRequirement[];
-  evidenced: number;
-  mentioned: number;
-  missing: number;
-  method_version: string;
-}
-
 // Fly stops the API machine when idle and cold-starts it on the next
 // request; if that request is itself slow (an Anthropic call in /revise,
 // say), the wake-up plus the call can outrun the proxy and come back as a
@@ -278,25 +255,5 @@ export function lintLine(text: string): Promise<LineLintResponse> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ text }),
-  });
-}
-
-export function matchJD(
-  jdText: string,
-  cv: ParseResponse,
-): Promise<JDMatchResult> {
-  // The matcher only reads summary, experience, projects, and skills —
-  // strip the raw Affinda document and findings to keep the request small.
-  const slim: ParseResponse = {
-    ...cv,
-    raw: {},
-    findings: [],
-    original_sections: [],
-    score: null,
-  };
-  return request("/match", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jd_text: jdText, cv: slim }),
   });
 }

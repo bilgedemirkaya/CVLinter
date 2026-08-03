@@ -4,17 +4,14 @@ import { useEffect, useState } from "react";
 import {
   ApiError,
   exportCV,
-  matchJD,
   parseCV,
   type ApprovedFix,
-  type JDMatchResult,
   type ParseResponse,
 } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
 import { ScoreCard } from "@/components/ScoreCard";
-import { JDModal } from "@/components/JDModal";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ExportPreview } from "@/components/results/ExportPreview";
-import { MatchView } from "@/components/results/MatchView";
 import { VerdictLine } from "@/components/results/VerdictLine";
 import { HeroLint } from "@/components/HeroLint";
 import { DemoLint } from "@/components/DemoLint";
@@ -25,15 +22,6 @@ type State =
   | { status: "parsing"; filename: string }
   | { status: "error"; message: string }
   | { status: "done"; filename: string; result: ParseResponse };
-
-/* Whether a posting has been committed for this CV yet. */
-type JdChoice = "pending" | "provided";
-
-type MatchState =
-  | { status: "idle" }
-  | { status: "matching" }
-  | { status: "error"; error: string }
-  | { status: "done"; result: JDMatchResult };
 
 const SHORTCUTS: [string, string][] = [
   ["u", "upload a CV"],
@@ -52,6 +40,7 @@ export default function Home() {
   // only, restorable; hides the row and leaves the score untouched.
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
 
   function toggleIgnored(key: string) {
     setIgnored((prev) => {
@@ -61,42 +50,6 @@ export default function Home() {
       return next;
     });
   }
-
-  // The JD gate + match run. The match result lives here so switching
-  // between the report and the match view never re-spends a call.
-  const [jdChoice, setJdChoice] = useState<JdChoice>("pending");
-  const [activeJd, setActiveJd] = useState("");
-  const [match, setMatch] = useState<MatchState>({ status: "idle" });
-  const [view, setView] = useState<"report" | "match">("report");
-  const [jdModalFromReport, setJdModalFromReport] = useState(false);
-
-  async function runMatch(jd: string, cv: ParseResponse) {
-    setMatch({ status: "matching" });
-    try {
-      const result = await matchJD(jd, cv);
-      setMatch({ status: "done", result });
-    } catch (err) {
-      setMatch({
-        status: "error",
-        error:
-          err instanceof ApiError
-            ? err.message
-            : "The matcher isn't reachable. Try again in a moment.",
-      });
-    }
-  }
-
-  // The posting can be committed before or after the parse lands; whichever
-  // comes second triggers the match exactly once.
-  useEffect(() => {
-    if (
-      state.status === "done" &&
-      jdChoice === "provided" &&
-      match.status === "idle"
-    ) {
-      runMatch(activeJd, state.result);
-    }
-  }, [state, jdChoice, match.status, activeJd]);
 
   // One entry per original line: approving or inline-editing a line that
   // already has a fix replaces it instead of stacking a second one.
@@ -153,19 +106,31 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
+  // Anything the user made that a reset would discard.
+  const hasUnsavedWork =
+    fixes.length > 0 || sectionOrder.length > 0 || ignored.size > 0;
+
+  function startOver() {
+    setConfirmReset(false);
+    setFixes([]);
+    setSectionOrder([]);
+    setIgnored(new Set());
+    setState({ status: "idle" });
+  }
+
+  function requestReset() {
+    if (hasUnsavedWork) setConfirmReset(true);
+    else startOver();
+  }
+
   function resetReportState() {
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
-    setActiveJd("");
-    setMatch({ status: "idle" });
-    setView("report");
-    setJdModalFromReport(false);
   }
 
   async function handleFile(file: File) {
     resetReportState();
-    setJdChoice("pending");
     setState({ status: "parsing", filename: file.name });
     try {
       const result = await parseCV(file);
@@ -183,7 +148,6 @@ export default function Home() {
   // pipeline at build time. No upload, no JD gate, instant.
   function showSample() {
     resetReportState();
-    setJdChoice("pending");
     setState({
       status: "done",
       filename: "sample-cv.pdf",
@@ -195,6 +159,19 @@ export default function Home() {
   // The report shows as soon as the parse lands. The JD step is opt-in from
   // the report header, not a gate in front of it.
   const showReport = done;
+
+  // The logo lives in the layout, so it asks the page for permission with a
+  // cancelable event rather than reaching into this state.
+  useEffect(() => {
+    if (!showReport) return;
+    function onHome(event: Event) {
+      event.preventDefault();
+      requestReset();
+    }
+    window.addEventListener("cvlinter:home", onHome);
+    return () => window.removeEventListener("cvlinter:home", onHome);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showReport, hasUnsavedWork]);
 
   return (
     <main
@@ -247,21 +224,7 @@ export default function Home() {
         </>
       )}
 
-      {showReport && jdModalFromReport && (
-        <JDModal
-          subtitle="Paste the posting you're targeting. We show which requirements you evidence, mention, or miss."
-          skipLabel="cancel"
-          onSubmit={(jd) => {
-            setActiveJd(jd);
-            setJdChoice("provided");
-            setJdModalFromReport(false);
-            setView("match");
-          }}
-          onSkip={() => setJdModalFromReport(false)}
-        />
-      )}
-
-      {showReport && view === "report" && (
+      {showReport && (
         <>
           {/* Report header: context line, verdict, actions. One place for
               each fact — severity tallies live in the worklist, the file
@@ -272,24 +235,29 @@ export default function Home() {
                 parsed <span className="text-ink-soft">{state.filename}</span>
               </p>
               <div className="flex items-center gap-4">
+                {/* aria-disabled rather than disabled: a disabled button
+                    takes neither hover nor focus, so it could show neither
+                    the tooltip nor a focus ring. No handler, no action. */}
+                <span className="group relative inline-flex shrink-0">
+                  <button
+                    type="button"
+                    aria-disabled="true"
+                    className="cursor-not-allowed rounded-md border border-line px-3 py-1.5 font-mono text-xs font-medium text-ink-faint"
+                  >
+                    Job Description Match
+                  </button>
+                  <span
+                    role="tooltip"
+                    className="pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-elevated px-2 py-1 font-mono text-xs text-ink-soft opacity-0 shadow-sm transition-opacity duration-120 ease-out group-hover:opacity-100 group-focus-within:opacity-100"
+                  >
+                    Feature is coming soon
+                  </span>
+                </span>
                 <button
-                  onClick={() =>
-                    jdChoice === "provided"
-                      ? setView("match")
-                      : setJdModalFromReport(true)
-                  }
-                  className="shrink-0 rounded-md border border-line-strong px-3 py-1.5 font-mono text-xs font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-                >
-                  Job Description Match{jdChoice === "provided" ? " →" : ""}
-                </button>
-                <button
-                  onClick={() => {
-                    setFixes([]);
-                    setState({ status: "idle" });
-                  }}
+                  onClick={requestReset}
                   className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
-                  parse another CV
+                  Reset
                 </button>
               </div>
             </div>
@@ -340,13 +308,13 @@ export default function Home() {
         </>
       )}
 
-      {showReport && view === "match" && match.status !== "idle" && (
-        <MatchView
-          status={match.status}
-          result={match.status === "done" ? match.result : null}
-          error={match.status === "error" ? match.error : null}
-          onBack={() => setView("report")}
-          onRetry={() => runMatch(activeJd, state.result)}
+      {confirmReset && (
+        <ConfirmDialog
+          title="Start over?"
+          message="Your edits and fixes for this CV aren't saved anywhere. Starting over discards them."
+          confirmLabel="discard and start over"
+          onConfirm={startOver}
+          onCancel={() => setConfirmReset(false)}
         />
       )}
 

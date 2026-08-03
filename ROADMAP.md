@@ -128,7 +128,13 @@ lives in Phase 3, anchored to a concrete job description.
 - Corpus precision review, methodology update, deploy. Content telemetry
   starts informing which rules earn their place.
 
-## Phase 3 — JD matching ✅ (shipped)
+## Phase 3 — JD matching (built, then removed 2026-08-02)
+
+**Status: not in the codebase.** It shipped, worked, and was deleted to keep
+the product focused on the preview: the service, `/match`, the modal, and the
+match view are all gone, and the report header carries a disabled "coming
+soon" button. Everything below is the design to rebuild from, including the
+guards that made it honest.
 
 Goal: paste a job description → honest gap analysis, not keyword-stuffing
 advice.
@@ -279,5 +285,5 @@ words and require approval).
   2026-08-01: plain numbers only, overall and per section. Letter grades
   added a second scale without adding information and were dropped from the
   UI (the API still computes them for telemetry continuity).
-- When JD matching lands, do we need our own skill taxonomy to fix cases the
-  EMSI normalization gets wrong (Vercel → Linux Kernel)?
+- When JD matching returns, do we need our own skill taxonomy to fix cases
+  the EMSI normalization gets wrong (Vercel → Linux Kernel)?

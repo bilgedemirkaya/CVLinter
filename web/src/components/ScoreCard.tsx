@@ -112,9 +112,6 @@ export function ScoreCard({ score }: { score: ParseScore }) {
               {advisory}
             </p>
           ))}
-          <p className="pt-1 text-right font-mono text-xs text-ink-faint">
-            {score.method_version}
-          </p>
         </div>
       </div>
     </section>

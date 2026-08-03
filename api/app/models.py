@@ -129,16 +129,6 @@ class ExportRequest(BaseModel):
     section_order: list[str] = []
 
 
-class MatchRequest(BaseModel):
-    """POST /match body: a job description plus the already-parsed CV.
-
-    The CV comes back from the client because nothing is stored server-side —
-    the parse lives in the user's session only."""
-
-    jd_text: str
-    cv: "ParseResponse"
-
-
 # Headings that indicate a section exists in the CV text even when the
 # structured parse came back empty — the difference between "the parser
 # choked on this section" and "the CV genuinely doesn't have one".

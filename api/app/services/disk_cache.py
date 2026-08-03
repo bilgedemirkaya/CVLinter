@@ -1,6 +1,6 @@
 """Whether services may cache to disk.
 
-The disk caches (Affinda parses, LLM lint, JD matches) exist to save credits
+The disk caches (Affinda parses, LLM lint) exist to save credits
 and tokens during local development. In production they would contradict the
 /privacy promise that CVs are parsed in memory and discarded — so disk
 caching is OFF unless explicitly enabled, and the deployed API never sets it.

@@ -768,14 +768,6 @@ export function ExportPreview({
             </button>
           </div>
         </div>
-        {preview &&
-          !updating &&
-          fixes.length === 0 &&
-          sectionOrder.length === 0 && (
-            <p className="mt-2 font-mono text-xs tracking-[0.02em] text-ink-faint">
-              click any line to edit it · hover a heading to move a section
-            </p>
-          )}
       </div>
 
       {error ? (
