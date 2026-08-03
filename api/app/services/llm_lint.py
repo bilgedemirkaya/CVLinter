@@ -15,7 +15,7 @@ Design constraints, all deliberate:
 - One batched call per CV on Haiku (cost routing per CLAUDE.md);
   temperature 0 for stable classification.
 
-Disclosed on /methodology.
+Disclosed on /guide.
 """
 
 import asyncio

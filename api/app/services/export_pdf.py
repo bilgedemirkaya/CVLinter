@@ -173,6 +173,10 @@ def _preview_css(
       color: #1c1a18;
       box-sizing: border-box;
       width: {A4_WIDTH_MM * _MM_TO_PX:.2f}px;
+      /* a sheet of paper is at least one page tall, so the white area ends
+         where the page ends */
+      min-height: {A4_HEIGHT_MM * _MM_TO_PX:.2f}px;
+      margin-inline: auto;
       position: relative;
       background: #ffffff;
     }}
@@ -196,7 +200,7 @@ def _preview_css(
       top: -2px;
       display: none;
     }}
-    h2:hover .sec-controls {{ display: inline; }}
+    h2:hover .sec-controls, .sec-controls:focus-within {{ display: inline; }}
     .sec-controls button {{
       margin-left: 4px;
       padding: 1px 6px;
@@ -558,21 +562,36 @@ def _projects_html(
     return "".join(entries)
 
 
-def _skills_html(cv: ParseResponse) -> str:
+def _skills_html(
+    cv: ParseResponse,
+    sources: Mapping[str, str] | None = None,
+    overrides: Mapping[str, str] | None = None,
+) -> str:
+    """Each category line is an editable unit, overridden at render time
+    like the other rendered strings; the label re-bolds from whatever the
+    edited line says."""
+    overrides = overrides or {}
     lines = _own_skills_text(cv)
     if not lines:
         return ""
     rendered = []
     for line in lines:
-        m = _SKILL_LABEL.match(line)
+        shown = overrides.get(line, line)
+        classes = "fixed-mark" if shown != line else ""
+        class_attr = f' class="{classes}"' if classes else ""
+        edit_attr = (
+            f' data-source="{_e(line)}" data-where="skills"'
+            if sources is not None
+            else ""
+        )
+        m = _SKILL_LABEL.match(shown)
         if m and m.start() == 0:
             # Bold the category label. Presentation only, the words are the
             # user's own.
-            rendered.append(
-                f"<p><strong>{_e(line[: m.end()])}</strong>{_e(line[m.end() :])}</p>"
-            )
+            body = f"<strong>{_e(shown[: m.end()])}</strong>{_e(shown[m.end() :])}"
         else:
-            rendered.append(f"<p>{_e(line)}</p>")
+            body = _e(shown)
+        rendered.append(f"<p{class_attr}{edit_attr}>{body}</p>")
     return f'<div class="skills">{"".join(rendered)}</div>'
 
 
@@ -610,10 +629,15 @@ def _section(
         if sources is not None
         else ""
     )
+    # Preview only: plain buttons on the heading move the section. Tried a
+    # drag handle (2026-08-02); the affordance read as decoration, and
+    # labelled buttons say what they do.
     controls = (
         '<span class="sec-controls">'
-        f'<button type="button" data-move="up" data-section="{key}">move up</button>'
-        f'<button type="button" data-move="down" data-section="{key}">move down</button>'
+        f'<button type="button" data-move="up" data-section="{_e(key)}">'
+        "move up</button>"
+        f'<button type="button" data-move="down" data-section="{_e(key)}">'
+        "move down</button>"
         "</span>"
         if sources is not None
         else ""
@@ -668,7 +692,7 @@ def _document(
     )
     bodies = {
         "summary": ("Summary", summary_html),
-        "skills": ("Skills", _skills_html(cv)),
+        "skills": ("Skills", _skills_html(cv, sources, overrides)),
         "experience": ("Experience", _experience_html(cv, marks, sources, overrides)),
         "projects": ("Projects", _projects_html(cv, marks, sources, overrides)),
         "education": ("Education", _education_html(cv, sources, overrides)),

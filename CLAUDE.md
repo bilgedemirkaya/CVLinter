@@ -17,7 +17,7 @@ The popular resume tools (Jobscan, Resume.io, Teal) push exact-keyword stuffing 
 The demo phase is over. This is a standalone product that will have real users soon. Shipped and live:
 
 - Parser preview: upload → Affinda parse → side-by-side view with mis-parse highlighting
-- Parse score v2 with per-section grades and a public /methodology page
+- Parse score v2 with per-section scores, explained on the public /guide page
 - Content lint: deterministic rules + LLM-assisted classification (Haiku, behind `CONTENT_LLM`), findings tally — never a content score
 - JD matching (`/match`): requirements classified evidenced/mentioned/missing with cited bullets; "evidenced" requires a bullet, enforced in code
 - Anonymous telemetry (rule counts only, never CV content)
@@ -29,7 +29,7 @@ See ROADMAP.md for the phase plan and locked decisions. The bar now is productio
 
 ## Core principles (locked)
 
-1. **Transparency over precision.** Every score is component-broken-down and explainable; the methodology page changes in the same release as the scoring code. No black-box numbers, and no content-quality score ever — findings tally only.
+1. **Transparency over precision.** Every score is component-broken-down and explainable; the public explanation (the /guide page, which absorbed the old /methodology page on 2026-08-02) changes in the same release as the scoring code. No black-box numbers, and no content-quality score ever — findings tally only.
 2. **Authenticity over rewriting.** We never auto-rewrite a user's CV with AI. The LLM lint classifies; its output schema has no field a rewrite could travel in. Later features ask users what they meant and help them tighten their own words.
 3. **Tech-specific only.** For software engineers applying to tech roles. Don't generalize to other fields.
 4. **No gamification.** No badges, streaks, points, confetti. Engineers find it condescending.
@@ -91,7 +91,7 @@ Nothing lands red. Before finishing any change:
 
 ### Privacy and security
 
-- CVs are PII. Disk caching is opt-in via `DISK_CACHE` (dev only — never set in production, which stays memory-only per the /methodology promise); `.cache/` and `fixtures/` stay out of git and Docker images.
+- CVs are PII. Disk caching is opt-in via `DISK_CACHE` (dev only — never set in production, which stays memory-only per the /privacy promise); `.cache/` and `fixtures/` stay out of git and Docker images.
 - Telemetry logs rule counts only, never CV content (pinned by test).
 - Secrets live in env vars only (root `.env` locally, Fly/Vercel settings in prod) — never in code, fixtures, or committed files.
 - Validate uploads (type, size) before spending parser credits on them.

@@ -99,11 +99,19 @@ export function HeroLint() {
   const typing = stage === "typing";
 
   return (
+    /* The final headline is rendered invisibly in the same grid cell as the
+       animated one: the h1 is its finished height from the first keystroke,
+       so typing never reflows the page. */
     <h1
-      aria-label="Find and fix problems in your CV before an ATS does."
-      className="text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
+      aria-label={`${BEFORE}${FIXED}${AFTER}`}
+      className="grid text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
     >
-      <span aria-hidden>
+      <span className="invisible col-start-1 row-start-1" aria-hidden>
+        {BEFORE}
+        {FIXED}
+        {AFTER}
+      </span>
+      <span className="col-start-1 row-start-1" aria-hidden>
         {typing ? typedBefore : BEFORE}
         <span className="relative inline-block">
           <span

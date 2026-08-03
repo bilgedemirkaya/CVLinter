@@ -286,3 +286,28 @@ def test_scanned_cv_is_a_parse_lane_warning():
     assert scanned[0].lane == "parse"
     assert scanned[0].severity == "warning"
     assert "OCR" in scanned[0].message
+
+
+def test_lint_line_reevaluates_a_rewrite():
+    """The inline-rewrite loop: same deterministic rules, one line at a
+    time, so 'is it better now?' has an honest answer."""
+    from app.services.content_lint import lint_line
+
+    before = lint_line("Responsible for maintaining the ingestion pipeline")
+    assert [h.rule for h in before.hits] == ["weak-opener"]
+    assert before.has_metric is False
+
+    after = lint_line("Rebuilt the ingestion pipeline, cutting failures 40%")
+    assert after.hits == []
+    assert after.has_metric is True
+
+
+def test_lint_line_endpoint(client):
+    r = client.post(
+        "/lint/line", json={"text": "I designed the checkout testing framework"}
+    )
+    assert r.status_code == 200
+    body = r.json()
+    assert [h["rule"] for h in body["hits"]] == ["first-person"]
+    assert body["has_metric"] is False
+    assert client.post("/lint/line", json={"text": "  "}).status_code == 400

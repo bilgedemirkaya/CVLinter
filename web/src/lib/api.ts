@@ -160,37 +160,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export function getHealth(): Promise<{ status: string }> {
-  return request("/health");
-}
-
 export function parseCV(file: File): Promise<ParseResponse> {
   const formData = new FormData();
   formData.append("file", file);
   return request("/parse", { method: "POST", body: formData });
 }
 
-export interface RevisionResponse {
+// One approved change: the exact original text and its replacement. Also
+// the shape /export and /export/preview take, and the key inline editing
+// matches on (see the preview's data-source).
+export interface ApprovedFix {
+  where: string; // role label, "summary", "skills", "contact", …
+  rule: string; // the rule it answers, or "edited" / "added"
+  original: string;
   revised: string;
-  method_version: string;
 }
 
-export function reviseBullet(
-  rule: string,
-  bullet: string,
-  answers: string[],
-  roleLabel: string,
-): Promise<RevisionResponse> {
-  return request("/revise", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      rule,
-      bullet,
-      answers,
-      role_label: roleLabel,
-    }),
-  });
+// A finding's stable identity, for the session-only ignore set.
+export function findingKey(finding: Finding): string {
+  return `${finding.rule ?? "parse"}|${finding.field_path}|${finding.detected_value}`;
 }
 
 // raw stays in: the skills section renders from the CV's own raw text,
@@ -254,6 +242,42 @@ export function previewCV(
       fixes,
       section_order: sectionOrder,
     }),
+  });
+}
+
+// Contact form delivery. The server relays the message and stores nothing;
+// an unconfigured server says so (503) rather than dropping it silently.
+export function sendFeedback(body: {
+  name: string;
+  email: string;
+  message: string;
+  trap: string;
+}): Promise<{ sent: boolean }> {
+  return request("/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// One-line re-evaluation for the inline rewrite loop: the same
+// deterministic bullet rules the report runs, on the text just typed.
+export interface LineHit {
+  rule: string;
+  severity: string;
+  message: string;
+}
+
+export interface LineLintResponse {
+  hits: LineHit[];
+  has_metric: boolean;
+}
+
+export function lintLine(text: string): Promise<LineLintResponse> {
+  return request("/lint/line", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text }),
   });
 }
 

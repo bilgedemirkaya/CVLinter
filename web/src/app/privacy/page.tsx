@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 /* The privacy register: every service that touches CV data, what it
    receives, and what persists. This page changes in the same release as
-   the behavior it describes, same rule as /methodology. */
+   the behavior it describes, same rule as the guide. */
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -84,6 +84,15 @@ export default function PrivacyPage() {
             flagged sentence with the answers you typed. Anthropic does not
             train models on API data. The output schemas carry classifications
             or one revised sentence, nothing else.
+          </p>
+        </Service>
+
+        <Service name="Resend" role="delivers contact messages">
+          <p>
+            Only if you use the contact form. Your name, your email, and your
+            message pass through Resend to reach our inbox, and nothing about
+            them is stored on our side. Mailing us directly skips this service
+            entirely.
           </p>
         </Service>
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
 
 # Secrets live in the repo-root .env; load it so `uvicorn main:app` just works.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
@@ -18,11 +19,21 @@ from app.models import (  # noqa: E402
     RevisionRequest,
 )
 from app.services.affinda_parser import get_parser  # noqa: E402
-from app.services.content_lint import detect_content  # noqa: E402
+from app.services.content_lint import (  # noqa: E402
+    LineLint,
+    detect_content,
+    lint_line,
+)
 from app.services.export_pdf import (  # noqa: E402
     PreviewRender,
     render_pdf,
     render_preview,
+)
+from app.services.feedback import (  # noqa: E402
+    FeedbackError,
+    FeedbackSent,
+    feedback_enabled,
+    send_feedback,
 )
 from app.services.findings import detect_signals  # noqa: E402
 from app.services.jd_match import (  # noqa: E402
@@ -53,6 +64,7 @@ from app.services.telemetry import (  # noqa: E402
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure
 # app loggers, so give the root logger a handler.
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+logger = logging.getLogger("cvlinter.api")
 
 app = FastAPI(title="Cvlinter API")
 
@@ -91,12 +103,21 @@ EXPORT_RATE_LIMIT_PER_HOUR = int(os.environ.get("EXPORT_RATE_LIMIT_PER_HOUR", "3
 # Refetched on every approved fix; renders layout (no PDF write), so it
 # stays cheaper than /export but is no longer free.
 PREVIEW_RATE_LIMIT_PER_HOUR = int(os.environ.get("PREVIEW_RATE_LIMIT_PER_HOUR", "240"))
+# String checks on one line; fired per inline rewrite.
+LINE_LINT_RATE_LIMIT_PER_HOUR = int(
+    os.environ.get("LINE_LINT_RATE_LIMIT_PER_HOUR", "600")
+)
+# Deliberately tight: this one relays a message outward, so it's the spam
+# surface.
+FEEDBACK_RATE_LIMIT_PER_HOUR = int(os.environ.get("FEEDBACK_RATE_LIMIT_PER_HOUR", "5"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
 _match_times: dict[str, deque[float]] = defaultdict(deque)
 _revision_times: dict[str, deque[float]] = defaultdict(deque)
 _export_times: dict[str, deque[float]] = defaultdict(deque)
 _preview_times: dict[str, deque[float]] = defaultdict(deque)
+_line_lint_times: dict[str, deque[float]] = defaultdict(deque)
+_feedback_times: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _client_ip(request: Request) -> str:
@@ -264,6 +285,83 @@ def _require_exportable(cv: ParseResponse) -> None:
             status_code=422,
             detail="The parsed CV is too empty to export. Fix the parse first.",
         )
+
+
+MAX_FEEDBACK_CHARS = 4000
+
+
+class FeedbackRequest(BaseModel):
+    name: str
+    email: str
+    message: str
+    # Bots fill hidden fields; humans don't. Cheaper and kinder than a
+    # captcha, and it never blocks a real person.
+    trap: str = ""
+
+
+@app.post("/feedback")
+async def submit_feedback(request: Request, body: FeedbackRequest) -> FeedbackSent:
+    """Relay one contact-form message. Nothing is stored, and the message
+    body never reaches a log line."""
+    _check_rate_limit(
+        _client_ip(request), _feedback_times, FEEDBACK_RATE_LIMIT_PER_HOUR, "messages"
+    )
+    name = body.name.strip()
+    email = body.email.strip()
+    message = body.message.strip()
+    if not name or not email or len(message) < 10:
+        raise HTTPException(
+            status_code=400,
+            detail="Add your name, your email, and a message of at least "
+            "10 characters.",
+        )
+    if "@" not in email or " " in email or len(email) > 200:
+        raise HTTPException(status_code=400, detail="That email doesn't look right.")
+    if len(message) > MAX_FEEDBACK_CHARS or len(name) > 200:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Keep the message under {MAX_FEEDBACK_CHARS} characters.",
+        )
+    if body.trap:
+        # a bot filled the hidden field; accept and drop
+        return FeedbackSent(sent=True)
+    if not feedback_enabled():
+        raise HTTPException(
+            status_code=503,
+            detail="The contact form isn't configured on this server. "
+            "Mail us directly instead.",
+        )
+
+    started = time.perf_counter()
+    try:
+        await send_feedback(name, email, message)
+    except FeedbackError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    # counts and timing only, never the message
+    logger.info(
+        "feedback_sent chars=%d duration=%.1fs",
+        len(message),
+        time.perf_counter() - started,
+    )
+    return FeedbackSent(sent=True)
+
+
+class LintLineRequest(BaseModel):
+    text: str
+
+
+@app.post("/lint/line")
+async def lint_single_line(request: Request, body: LintLineRequest) -> LineLint:
+    """Re-evaluate one rewritten line with the deterministic bullet rules,
+    so the preview can answer "is it better now?" the moment an inline
+    edit is saved. No LLM, no storage."""
+    _check_rate_limit(
+        _client_ip(request), _line_lint_times, LINE_LINT_RATE_LIMIT_PER_HOUR, "checks"
+    )
+    text = body.text.strip()
+    if not text or len(text) > 2000:
+        raise HTTPException(status_code=400, detail="Send one line of text.")
+    return lint_line(text)
 
 
 @app.post("/export/preview")

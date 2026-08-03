@@ -1,0 +1,302 @@
+{
+  "contact": {
+    "name": "Jordan Reyes",
+    "email": "jordan.reyes@example.com",
+    "phone": null,
+    "location": "Berlin, Germany",
+    "websites": [
+      "jordanreyes.dev",
+      "github.com/jordanreyes"
+    ]
+  },
+  "summary": "Passionate full-stack engineer with a proven track record of building scalable products.",
+  "work_experience": [
+    {
+      "employer": "Nova Analytics",
+      "title": "Senior Software Engineer",
+      "start_date": "2022-03-01",
+      "end_date": "Present",
+      "bullets": [
+        "Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views",
+        "Responsible for the ingestion pipeline and the weekly on-call rotation",
+        "Built internal prototypes with Lovable so support teams could test admin flows before engineering built them"
+      ]
+    },
+    {
+      "employer": "Brightcart",
+      "title": "Software Engineer",
+      "start_date": "2019-06-01",
+      "end_date": "2022-02-28",
+      "bullets": [
+        "I designed the checkout A/B testing framework used by three product teams",
+        "Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
+      ]
+    }
+  ],
+  "education": [
+    {
+      "institution": "TU Berlin",
+      "degree": "BSc",
+      "field_of_study": "Computer Science",
+      "start_date": "2015-10-01",
+      "end_date": "2019-05-31"
+    }
+  ],
+  "projects": [
+    {
+      "name": "Meshpad",
+      "description": "Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)",
+      "bullets": [],
+      "url": "github.com/jordanreyes/meshpad)",
+      "start_date": null,
+      "end_date": null
+    }
+  ],
+  "skill_categories": [
+    {
+      "category": null,
+      "skills": [
+        "TypeScript",
+        "Python (Programming Language)",
+        "Go (Programming Language)",
+        "React.js",
+        "Next.js",
+        "Amazon Web Services",
+        "Docker (Software)",
+        "Terraform",
+        "Postgres"
+      ]
+    },
+    {
+      "category": "Energy and Utilities",
+      "skills": [
+        "Water Supply"
+      ]
+    }
+  ],
+  "skills_flat": [
+    "TypeScript",
+    "Python (Programming Language)",
+    "Go (Programming Language)",
+    "React.js",
+    "Next.js",
+    "Amazon Web Services",
+    "Docker (Software)",
+    "Terraform",
+    "Postgres",
+    "Water Supply"
+  ],
+  "original_sections": [
+    {
+      "title": "Contact",
+      "blocks": [
+        "Jordan Reyes",
+        "jordan.reyes@example.com",
+        "jordanreyes.dev",
+        "github.com/jordanreyes",
+        "Berlin, Germany"
+      ]
+    },
+    {
+      "title": "Summary",
+      "blocks": [
+        "Passionate full-stack engineer with a proven track record of building scalable products."
+      ]
+    },
+    {
+      "title": "Experience",
+      "blocks": [
+        "Senior Software Engineer\nNova Analytics\nMar 2022 – Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them",
+        "Software Engineer\nBrightcart\nJun 2019 – Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
+      ]
+    },
+    {
+      "title": "Education",
+      "blocks": [
+        "BSc Computer Science, TU Berlin — Oct 2015 to May 2019"
+      ]
+    },
+    {
+      "title": "Projects",
+      "blocks": [
+        "Meshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)"
+      ]
+    },
+    {
+      "title": "Skills",
+      "blocks": [
+        "Languages: TypeScript, Python, Go\nFrontend: React, Next.js\nInfrastructure: AWS, Docker, Terraform\n\nEXPERIENCE\nSenior Software Engineer, Nova Analytics — Mar 2022 to Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them\n\nSoftware Engineer, Brightcart — Jun 2019 to Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost\n\nPROJECTS\nMeshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)\n\nEDUCATION\nBSc Computer Science, TU Berlin — Oct 2015 to May 2019"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "lane": "parse",
+      "rule": null,
+      "field_path": "skills[9]",
+      "severity": "error",
+      "detected_value": "Water Supply",
+      "message": "\"Lovable\" was read as \"Water Supply\", an Energy and Utilities skill, which doesn't belong on a software CV.",
+      "why_it_matters": "Keyword matching runs on the normalized skill, not your words. Recruiters searching for what you actually wrote won't find this.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "parse",
+      "rule": null,
+      "field_path": "contact.phone",
+      "severity": "warning",
+      "detected_value": "(empty)",
+      "message": "No phone number was extracted.",
+      "why_it_matters": "Recruiters expect one; some ATS filters treat a missing phone as an incomplete profile.",
+      "affects_single_item": false,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "weak-opener",
+      "field_path": "work_experience[0].bullets",
+      "severity": "warning",
+      "detected_value": "Responsible for the ingestion pipeline and the weekly on-cal",
+      "message": "A bullet under Nova Analytics opens with \"responsible for\". That describes responsibility, not impact.",
+      "why_it_matters": "Recruiters skim for outcomes; a weak opener buries yours behind filler.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "no-metric",
+      "field_path": "work_experience[1].bullets",
+      "severity": "warning",
+      "detected_value": "Brightcart",
+      "message": "No bullet under Brightcart shows a measurable outcome.",
+      "why_it_matters": "Numbers are what make claims credible: scale, speed, money, users, anything countable.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "summary-buzzword",
+      "field_path": "summary",
+      "severity": "warning",
+      "detected_value": "Passionate full-stack engineer with a proven track record of",
+      "message": "Your summary leans on \"passionate\", \"proven track record\", self-description a recruiter can't verify.",
+      "why_it_matters": "The summary is prime real estate; generic adjectives spend it saying nothing your bullets don't have to prove anyway.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "first-person",
+      "field_path": "work_experience[1].bullets",
+      "severity": "info",
+      "detected_value": "I designed the checkout A/B testing framework used by three ",
+      "message": "A bullet under Brightcart uses first person.",
+      "why_it_matters": "CV convention is implied first person; \"I\" reads as unedited.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "long-bullet",
+      "field_path": "work_experience[1].bullets",
+      "severity": "info",
+      "detected_value": "Migrated the legacy order service from a Rails monolith to f",
+      "message": "A bullet under Brightcart runs 46 words. Consider splitting it.",
+      "why_it_matters": "Bullets over a couple of lines stop being skimmable and stop being read.",
+      "affects_single_item": true,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "skill-unevidenced",
+      "field_path": "skills",
+      "severity": "info",
+      "detected_value": "Python, Go, React, Next.js, AWS, Docker, Terraform",
+      "message": "Listed in skills but not shown in any bullet: Python, Go, React, Next.js, AWS, Docker, Terraform.",
+      "why_it_matters": "A recruiter can't verify a skill no experience demonstrates; the strongest skills sections are receipts for the bullets.",
+      "affects_single_item": false,
+      "confidence": null
+    },
+    {
+      "lane": "content",
+      "rule": "skill-unlisted",
+      "field_path": "skills",
+      "severity": "info",
+      "detected_value": "Postgres",
+      "message": "In your bullets but not your skills section: Postgres.",
+      "why_it_matters": "Keyword filters usually run on the skills section; tech that only lives in prose can be missed.",
+      "affects_single_item": false,
+      "confidence": null
+    }
+  ],
+  "score": {
+    "overall": 95,
+    "grade": "A",
+    "sections": [
+      {
+        "section": "contact",
+        "score": 78,
+        "grade": "B",
+        "weight": 0.1818,
+        "deductions": [
+          {
+            "field_path": "contact.phone",
+            "severity": "warning",
+            "points": 22,
+            "message": "No phone number was extracted."
+          }
+        ]
+      },
+      {
+        "section": "experience",
+        "score": 100,
+        "grade": "A",
+        "weight": 0.3636,
+        "deductions": []
+      },
+      {
+        "section": "education",
+        "score": 100,
+        "grade": "A",
+        "weight": 0.1364,
+        "deductions": []
+      },
+      {
+        "section": "skills",
+        "score": 94,
+        "grade": "A",
+        "weight": 0.2273,
+        "deductions": [
+          {
+            "field_path": "skills[9]",
+            "severity": "error",
+            "points": 6,
+            "message": "\"Lovable\" was read as \"Water Supply\", an Energy and Utilities skill, which doesn't belong on a software CV."
+          }
+        ]
+      },
+      {
+        "section": "projects",
+        "score": 100,
+        "grade": "A",
+        "weight": 0.0909,
+        "deductions": []
+      }
+    ],
+    "advisories": [],
+    "method_version": "parse-score/v2"
+  },
+  "raw": {
+    "data": {
+      "rawText": "Jordan Reyes\nBerlin, Germany · jordan.reyes@example.com · jordanreyes.dev · github.com/jordanreyes\n\nSUMMARY\nPassionate full-stack engineer with a proven track record of building scalable products.\n\nSKILLS\nLanguages: TypeScript, Python, Go\nFrontend: React, Next.js\nInfrastructure: AWS, Docker, Terraform\n\nEXPERIENCE\nSenior Software Engineer, Nova Analytics — Mar 2022 to Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them\n\nSoftware Engineer, Brightcart — Jun 2019 to Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost\n\nPROJECTS\nMeshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)\n\nEDUCATION\nBSc Computer Science, TU Berlin — Oct 2015 to May 2019\n"
+    },
+    "meta": {
+      "pages": [
+        {
+          "pageIndex": 0
+        }
+      ]
+    }
+  }
+}

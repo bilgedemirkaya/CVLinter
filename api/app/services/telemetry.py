@@ -4,7 +4,7 @@ Aggregate facts about how detection and scoring behaved — which rules fired,
 at what severity, what the sections scored. Never CV content: no names, no
 employers, no skills, no text, no filenames. This is how the provisional
 scoring constants get calibrated against real traffic without storing
-anyone's CV. Disclosed on /methodology.
+anyone's CV. Disclosed on /guide.
 """
 
 import logging

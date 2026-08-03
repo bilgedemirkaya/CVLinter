@@ -133,10 +133,10 @@ export function MatchView({
             <p className="mt-4 text-xs leading-relaxed text-ink-faint">
               Anchored to this posting only. See the{" "}
               <a
-                href="/methodology"
+                href="/guide#score"
                 className="text-accent hover:text-accent-hover"
               >
-                methodology
+                guide
               </a>
               . Missing doesn&apos;t mean add keywords. Claim it only if you
               have the work.

@@ -19,7 +19,7 @@ Design, mirroring the proven llm_lint pattern:
 Unlike the lint lane this IS the feature, so failures surface as errors
 instead of degrading silently.
 
-Disclosed on /methodology.
+Disclosed on /guide.
 """
 
 import asyncio

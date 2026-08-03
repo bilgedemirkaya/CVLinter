@@ -14,7 +14,7 @@ Empty sections are split into two cases: the parser failing to read a
 section the CV clearly has (a heavy parse failure) vs. the CV genuinely not
 having one (an advisory, never a penalty).
 
-Every constant is published verbatim on /methodology. Change one, bump
+Every constant is published verbatim on the public /guide page. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
 
@@ -55,7 +55,7 @@ OPTIONAL_SECTIONS = {"projects"}
 # Core sections whose absence needs the parse-failure vs genuinely-absent test.
 CORE_CONTENT_SECTIONS = ("experience", "education", "skills")
 
-# Provisional until calibrated against the corpus; /methodology says so.
+# Provisional until calibrated against the corpus; the guide says so.
 GRADE_BANDS = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
 
 _PREFIX_TO_SECTION = {

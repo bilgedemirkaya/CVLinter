@@ -7,10 +7,34 @@ export const metadata: Metadata = {
     "How to write an engineering CV that survives an ATS, and how Cvlinter checks each rule. No keyword counting, no fake scores.",
 };
 
-/* The practices page: what makes a CV survive, mapped to the checks this
-   tool actually runs. /methodology explains the mechanics; this page
-   explains the craft. Rules marked "checked" name a real lint/parse rule —
-   never claim a check that doesn't exist in the codebase. */
+/* The one public explanation: what makes a CV survive, mapped to the
+   checks this tool actually runs, plus how the parse score is computed.
+   Rules marked "checked" name a real lint/parse rule, and the score
+   constants below are the ones in api/app/services/score.py — never claim
+   a check or a number that doesn't exist in the codebase. When the scoring
+   code changes, this page changes in the same release. */
+
+const SEVERITY_BASE = [
+  [
+    "error",
+    "55%",
+    "the parser got this factually wrong (a misread skill, a swapped field)",
+  ],
+  [
+    "warning",
+    "22%",
+    "worth double-checking (missing dates, a low-confidence read)",
+  ],
+  ["info", "5%", "a quiet note (minor normalization oddities)"],
+] as const;
+
+const SECTION_WEIGHTS = [
+  ["experience", 40],
+  ["skills", 25],
+  ["contact", 20],
+  ["education", 15],
+  ["projects", 10],
+] as const;
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
@@ -76,12 +100,9 @@ export default function GuidePage() {
         <li>
           <span className="font-mono text-ink">the parse score</span> measures
           the one thing you can measure: whether an ATS can extract your CV.
-          Every lost point is itemized. The full method is public on the{" "}
-          <Link
-            href="/methodology"
-            className="text-accent hover:text-accent-hover"
-          >
-            methodology page
+          Every lost point is itemized, and the whole method is{" "}
+          <Link href="#score" className="text-accent hover:text-accent-hover">
+            spelled out below
           </Link>
           .
         </li>
@@ -283,6 +304,124 @@ export default function GuidePage() {
         </li>
       </ul>
 
+      <h2
+        id="score"
+        className="mb-3 mt-12 scroll-mt-6 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+      >
+        How the parse score is calculated
+      </h2>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        The parse score measures one thing: how well your CV survives being read
+        by an applicant tracking system. It is not a judgment of your
+        experience, your writing, or your fit for any role. A brilliant CV in a
+        layout that parsers mangle scores low, and that&apos;s the point. We run
+        your file through the same commercial engine real ATSs use, then inspect
+        the result for likely mis-parses. Each finding does a measured amount of
+        damage to the section it belongs to; the score is nothing but a roll-up
+        of the findings you can already see.
+      </p>
+      <table className="mt-4 w-full font-mono text-sm">
+        <thead>
+          <tr className="text-left text-xs uppercase tracking-[0.02em] text-ink-faint">
+            <th className="pb-2 font-medium">severity</th>
+            <th className="pb-2 font-medium">base damage</th>
+            <th className="pb-2 font-medium">meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SEVERITY_BASE.map(([severity, damage, meaning]) => (
+            <tr key={severity} className="border-t border-line">
+              <td className="py-2 pr-4 align-top">{severity}</td>
+              <td className="py-2 pr-4 align-top tabular-nums">−{damage}</td>
+              <td className="py-2 font-sans text-ink-soft">{meaning}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft">
+        <li>
+          <span className="font-mono text-ink">coverage scaling</span>: a
+          problem on one item out of many hurts less than one across a whole
+          section, so fixing four of five undated roles visibly moves the score.
+          The divisor caps at 10, because keyword-search damage is absolute: a
+          recruiter searching the one skill that was misread gets zero hits
+          either way.
+        </li>
+        <li>
+          <span className="font-mono text-ink">diminishing returns</span>: each
+          finding removes its share of what <em>remains</em>, so a section
+          scores <span className="font-mono">100 × ∏(1 − damage)</span>. It
+          degrades toward a floor instead of slamming to zero, which keeps the
+          number discriminating between bad and worse.
+        </li>
+        <li>
+          <span className="font-mono text-ink">empty sections</span>: if a core
+          section&apos;s heading is in your raw text but nothing parsed out of
+          it, that&apos;s the worst failure we can detect and the section loses
+          95%. If your CV genuinely doesn&apos;t have the section, it&apos;s
+          excluded from the roll-up and noted instead.
+        </li>
+        <li>
+          <span className="font-mono text-ink">no letter grades</span>: plain
+          numbers out of 100, overall and per section. Letters added a second
+          scale to learn without adding information.
+        </li>
+      </ul>
+      <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+        Section weights, rescaled over the sections your CV actually has:{" "}
+        {SECTION_WEIGHTS.map(([section, weight], i) => (
+          <span key={section}>
+            {i > 0 ? ", " : ""}
+            <span className="font-mono text-ink">{section}</span> {weight}
+          </span>
+        ))}
+        . Experience weighs most because it&apos;s what recruiters search;
+        contact matters because a mis-parsed email means no reply at all. The
+        severity numbers are chosen judgment calls, not yet derived from data,
+        and we&apos;re calibrating them against real CVs. Every score carries
+        its method version, and when the weights or rules change, the version
+        changes and this page changes with it.
+      </p>
+
+      <Eyebrow>What we deliberately don&apos;t do</Eyebrow>
+      <ul className="space-y-2 text-sm leading-relaxed text-ink-soft">
+        <li>
+          <span className="font-mono text-ink">No quality grade.</span> Content
+          findings are itemized; they never roll into a &quot;your CV is
+          X/100&quot; judgment, and they never touch the parse score.
+        </li>
+        <li>
+          <span className="font-mono text-ink">No keyword advice.</span> The JD
+          match classifies each requirement as evidenced, mentioned, or missing,
+          and &quot;evidenced&quot; requires a real bullet we can cite. There is
+          no field in the output where suggested wording could travel.
+        </li>
+        <li>
+          <span className="font-mono text-ink">No rewriting in your name.</span>{" "}
+          Suggestions compose only from your own words and answers, a fact guard
+          rejects any number you didn&apos;t state, and nothing applies without
+          your approval.
+        </li>
+        <li>
+          <span className="font-mono text-ink">No invented sections.</span> The
+          ATS-safe export renders your parsed content plus the fixes you
+          approved: one classical template, your skills section reproduced from
+          your CV&apos;s own text, and no skills section at all if your CV
+          didn&apos;t have one. It targets your CV&apos;s own page count and
+          never drops content to get there.
+        </li>
+        <li>
+          <span className="font-mono text-ink">No storage.</span> Your CV is
+          parsed in memory, discarded, and never used to train anything. We log
+          which checks fired and what the sections scored: counts only, never
+          your CV&apos;s content. The{" "}
+          <Link href="/privacy" className="text-accent hover:text-accent-hover">
+            privacy page
+          </Link>{" "}
+          lists every service that touches your file.
+        </li>
+      </ul>
+
       <Eyebrow>Using a chatbot instead</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
         You can get useful CV feedback for free by pasting your CV into any
@@ -301,15 +440,12 @@ export default function GuidePage() {
         <Link href="/" className="text-accent hover:text-accent-hover">
           Parse your CV
         </Link>{" "}
-        to see all of this against your own file. Nothing is stored, and the
-        method behind every number is on the{" "}
-        <Link
-          href="/methodology"
-          className="text-accent hover:text-accent-hover"
-        >
-          methodology page
+        to see all of this against your own file. Nothing is stored. If a check
+        misfires or the parser mangles something,{" "}
+        <Link href="/contact" className="text-accent hover:text-accent-hover">
+          tell us
         </Link>
-        .
+        : that is how the detection gets better.
       </p>
     </main>
   );

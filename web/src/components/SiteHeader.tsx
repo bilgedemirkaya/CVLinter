@@ -19,10 +19,10 @@ export function SiteHeader() {
             guide
           </Link>
           <Link
-            href="/methodology"
+            href="/contact"
             className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
-            methodology
+            contact
           </Link>
           <ThemeToggle />
         </nav>

@@ -16,7 +16,7 @@ structural, not aspirational:
 - Nothing is cached or stored: a revision request is interactive and
   personal.
 
-Disclosed on /methodology (ships with the 4b export release).
+Disclosed on /guide (ships with the 4b export release).
 """
 
 import asyncio

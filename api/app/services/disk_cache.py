@@ -2,7 +2,7 @@
 
 The disk caches (Affinda parses, LLM lint, JD matches) exist to save credits
 and tokens during local development. In production they would contradict the
-/methodology promise that CVs are parsed in memory and discarded — so disk
+/privacy promise that CVs are parsed in memory and discarded — so disk
 caching is OFF unless explicitly enabled, and the deployed API never sets it.
 Bounded in-memory caches still apply everywhere.
 """

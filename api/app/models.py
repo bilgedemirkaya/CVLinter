@@ -96,7 +96,7 @@ class ParseScore(BaseModel):
     grade: str
     sections: list[SectionScore]
     advisories: list[str] = []  # genuine absences: noted, never penalized
-    method_version: str  # bump when weights/points change; methodology page matches
+    method_version: str  # bump when weights/points change; /guide matches
 
 
 class RevisionRequest(BaseModel):

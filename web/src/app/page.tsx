@@ -1,23 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ApiError,
   exportCV,
   matchJD,
   parseCV,
+  type ApprovedFix,
   type JDMatchResult,
   type ParseResponse,
 } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
-import { ParserPreview } from "@/components/ParserPreview";
+import { ScoreCard } from "@/components/ScoreCard";
 import { JDModal } from "@/components/JDModal";
 import { ExportPreview } from "@/components/results/ExportPreview";
 import { MatchView } from "@/components/results/MatchView";
 import { VerdictLine } from "@/components/results/VerdictLine";
 import { HeroLint } from "@/components/HeroLint";
 import { DemoLint } from "@/components/DemoLint";
-import type { ApprovedFix } from "@/components/FixFlow";
+import sampleReport from "@/data/sample-report.json";
 
 type State =
   | { status: "idle" }
@@ -25,8 +26,8 @@ type State =
   | { status: "error"; message: string }
   | { status: "done"; filename: string; result: ParseResponse };
 
-/* The JD decision gate: made explicitly, before the report renders. */
-type JdChoice = "pending" | "provided" | "skipped";
+/* Whether a posting has been committed for this CV yet. */
+type JdChoice = "pending" | "provided";
 
 type MatchState =
   | { status: "idle" }
@@ -39,8 +40,6 @@ const SHORTCUTS: [string, string][] = [
   ["r", "show / hide the raw response"],
   ["?", "toggle this panel"],
 ];
-
-const DEFAULT_PREVIEW_PX = 440;
 
 export default function Home() {
   const [state, setState] = useState<State>({ status: "idle" });
@@ -61,33 +60,6 @@ export default function Home() {
       else next.add(key);
       return next;
     });
-  }
-
-  // The editor split: a draggable divider between analysis and preview,
-  // either side collapsible to a slim rail. Desktop only; small screens
-  // stack the panes.
-  const [previewPx, setPreviewPx] = useState(DEFAULT_PREVIEW_PX);
-  const [pane, setPane] = useState<"split" | "analysis" | "preview">("split");
-  const [dragging, setDragging] = useState(false);
-  const splitRef = useRef<HTMLDivElement>(null);
-
-  function onDividerPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    setDragging(true);
-  }
-
-  function onDividerPointerMove(e: React.PointerEvent<HTMLDivElement>) {
-    if (!dragging || !splitRef.current) return;
-    const rect = splitRef.current.getBoundingClientRect();
-    const width = Math.round(rect.right - e.clientX);
-    const widest = Math.max(320, Math.round(rect.width) - 420);
-    setPreviewPx(Math.min(Math.max(width, 320), widest));
-  }
-
-  function onDividerPointerUp(e: React.PointerEvent<HTMLDivElement>) {
-    e.currentTarget.releasePointerCapture(e.pointerId);
-    setDragging(false);
   }
 
   // The JD gate + match run. The match result lives here so switching
@@ -181,15 +153,19 @@ export default function Home() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  async function handleFile(file: File) {
+  function resetReportState() {
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
-    setJdChoice("pending");
     setActiveJd("");
     setMatch({ status: "idle" });
     setView("report");
     setJdModalFromReport(false);
+  }
+
+  async function handleFile(file: File) {
+    resetReportState();
+    setJdChoice("pending");
     setState({ status: "parsing", filename: file.name });
     try {
       const result = await parseCV(file);
@@ -203,16 +179,26 @@ export default function Home() {
     }
   }
 
+  // The sample report: a fictional engineer's CV, analyzed by the real
+  // pipeline at build time. No upload, no JD gate, instant.
+  function showSample() {
+    resetReportState();
+    setJdChoice("pending");
+    setState({
+      status: "done",
+      filename: "sample-cv.pdf",
+      result: sampleReport as unknown as ParseResponse,
+    });
+  }
+
   const done = state.status === "done";
-  // The report waits for the JD decision — paste or skip, explicitly.
-  const showReport = done && jdChoice !== "pending";
-  const gateOpen =
-    jdChoice === "pending" &&
-    (state.status === "parsing" || state.status === "done");
+  // The report shows as soon as the parse lands. The JD step is opt-in from
+  // the report header, not a gate in front of it.
+  const showReport = done;
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-7xl" : "max-w-2xl"}`}
+      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-5xl" : "max-w-2xl"}`}
     >
       {!showReport && (
         <>
@@ -232,6 +218,15 @@ export default function Home() {
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
             Nothing is stored. Your CV is parsed in memory and discarded.
           </p>
+          <p className="mt-2 text-center">
+            <button
+              onClick={showSample}
+              disabled={state.status === "parsing"}
+              className="font-mono text-xs tracking-[0.02em] text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
+            >
+              no CV handy? see a sample report →
+            </button>
+          </p>
 
           {state.status === "parsing" && (
             <div className="mt-8 flex items-center gap-3">
@@ -244,37 +239,12 @@ export default function Home() {
             </div>
           )}
 
-          {done && jdChoice === "pending" && (
-            <div className="mt-8 flex items-center gap-3">
-              <span className="h-2 w-2 rounded-full bg-good" />
-              <p className="text-sm text-ink-soft">
-                Your report is ready. Paste a posting above, or skip.
-              </p>
-            </div>
-          )}
-
           {state.status === "error" && (
             <div className="mt-8 rounded-md border border-error/40 bg-error/8 px-4 py-3 text-sm text-ink">
               {state.message}
             </div>
           )}
         </>
-      )}
-
-      {gateOpen && (
-        <JDModal
-          subtitle={
-            state.status === "parsing"
-              ? "While your CV parses, paste the posting you're targeting. The match runs alongside your report."
-              : "Your report is ready. Paste a posting for the match, or skip."
-          }
-          skipLabel="skip, straight to my report"
-          onSubmit={(jd) => {
-            setActiveJd(jd);
-            setJdChoice("provided");
-          }}
-          onSkip={() => setJdChoice("skipped")}
-        />
       )}
 
       {showReport && jdModalFromReport && (
@@ -297,19 +267,31 @@ export default function Home() {
               each fact — severity tallies live in the worklist, the file
               name appears once, and only real actions get button weight. */}
           <header className="mb-10">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
                 parsed <span className="text-ink-soft">{state.filename}</span>
               </p>
-              <button
-                onClick={() => {
-                  setFixes([]);
-                  setState({ status: "idle" });
-                }}
-                className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              >
-                parse another CV
-              </button>
+              <div className="flex items-center gap-4">
+                <button
+                  onClick={() =>
+                    jdChoice === "provided"
+                      ? setView("match")
+                      : setJdModalFromReport(true)
+                  }
+                  className="shrink-0 rounded-md border border-line-strong px-3 py-1.5 font-mono text-xs font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
+                >
+                  Job Description Match{jdChoice === "provided" ? " →" : ""}
+                </button>
+                <button
+                  onClick={() => {
+                    setFixes([]);
+                    setState({ status: "idle" });
+                  }}
+                  className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  parse another CV
+                </button>
+              </div>
             </div>
 
             <div className="mt-3">
@@ -335,131 +317,26 @@ export default function Home() {
                 )}
               </p>
             </div>
-
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
-              <button
-                onClick={() =>
-                  jdChoice === "provided"
-                    ? setView("match")
-                    : setJdModalFromReport(true)
-                }
-                className="shrink-0 rounded-md border border-line-strong px-4 py-2 font-mono text-sm font-medium text-ink transition-colors duration-120 ease-out hover:bg-elevated focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base"
-              >
-                {jdChoice === "provided"
-                  ? "see JD match analysis →"
-                  : "match against a JD"}
-              </button>
-              <nav className="hidden gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint md:flex">
-                <a className="hover:text-ink-soft" href="#score">
-                  score
-                </a>
-                <a className="hover:text-ink-soft" href="#findings">
-                  findings
-                </a>
-                <a className="hover:text-ink-soft" href="#extraction">
-                  extraction
-                </a>
-              </nav>
-            </div>
           </header>
-          {/* The editor split: analysis left, the live export preview
-              right, a draggable divider between them; either side collapses
-              to a slim rail. Stacks on small screens. */}
-          <div
-            ref={splitRef}
-            className={`lg:flex lg:items-start ${dragging ? "cursor-col-resize select-none" : ""}`}
-          >
-            {pane === "preview" && (
-              <button
-                onClick={() => setPane("split")}
-                title="show the analysis"
-                aria-label="Show the analysis"
-                className="sticky top-6 mr-3 hidden h-[calc(100vh-3rem)] w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink lg:flex"
-              >
-                ›
-              </button>
-            )}
-
-            <div
-              className={`min-w-0 lg:flex-1 ${pane === "preview" ? "lg:hidden" : ""}`}
-            >
-              <ParserPreview
-                result={state.result}
-                fixes={fixes}
-                ignored={ignored}
-                onApprove={addFix}
-                onToggleIgnore={toggleIgnored}
-              />
+          {state.result.score && (
+            <div id="score" className="scroll-mt-6">
+              <ScoreCard score={state.result.score} />
             </div>
-
-            {pane === "split" && (
-              <div
-                role="separator"
-                aria-orientation="vertical"
-                aria-label="Resize the preview"
-                onPointerDown={onDividerPointerDown}
-                onPointerMove={onDividerPointerMove}
-                onPointerUp={onDividerPointerUp}
-                onDoubleClick={() => setPreviewPx(DEFAULT_PREVIEW_PX)}
-                className="group sticky top-6 mx-1.5 hidden h-[calc(100vh-3rem)] w-4 shrink-0 cursor-col-resize flex-col items-center justify-center gap-2 lg:flex"
-              >
-                <button
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => setPane("preview")}
-                  title="hide the analysis"
-                  aria-label="Hide the analysis"
-                  className="rounded-sm border border-line bg-surface px-1 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink"
-                >
-                  ‹
-                </button>
-                <div className="h-16 w-[3px] rounded-full bg-line transition-colors duration-120 ease-out group-hover:bg-line-strong" />
-                <button
-                  onPointerDown={(e) => e.stopPropagation()}
-                  onClick={() => setPane("analysis")}
-                  title="hide the preview"
-                  aria-label="Hide the preview"
-                  className="rounded-sm border border-line bg-surface px-1 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink"
-                >
-                  ›
-                </button>
-              </div>
-            )}
-
-            <div
-              style={{ "--preview-w": `${previewPx}px` } as React.CSSProperties}
-              className={`min-w-0 ${
-                pane === "analysis"
-                  ? "lg:hidden"
-                  : pane === "preview"
-                    ? "lg:flex-1"
-                    : "lg:w-[var(--preview-w)] lg:shrink-0"
-              }`}
-            >
-              <ExportPreview
-                result={state.result}
-                fixes={fixes}
-                sectionOrder={sectionOrder}
-                exporting={exporting}
-                onDownload={() => handleExport(state.result)}
-                onRevert={(fix) =>
-                  setFixes((prev) => prev.filter((f) => f !== fix))
-                }
-                onEdit={addFix}
-                onReorder={setSectionOrder}
-              />
-            </div>
-
-            {pane === "analysis" && (
-              <button
-                onClick={() => setPane("split")}
-                title="show the preview"
-                aria-label="Show the preview"
-                className="sticky top-6 ml-3 hidden h-[calc(100vh-3rem)] w-6 shrink-0 items-center justify-center rounded-md border border-line bg-surface font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink lg:flex"
-              >
-                ‹
-              </button>
-            )}
-          </div>
+          )}
+          <ExportPreview
+            result={state.result}
+            fixes={fixes}
+            sectionOrder={sectionOrder}
+            ignored={ignored}
+            exporting={exporting}
+            onDownload={() => handleExport(state.result)}
+            onRevert={(fix) =>
+              setFixes((prev) => prev.filter((f) => f !== fix))
+            }
+            onToggleIgnore={toggleIgnored}
+            onEdit={addFix}
+            onReorder={setSectionOrder}
+          />
         </>
       )}
 

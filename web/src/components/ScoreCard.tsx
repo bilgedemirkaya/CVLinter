@@ -6,7 +6,7 @@ import type { ParseScore } from "@/lib/api";
 
 /* The parse score: one overall number out of 100 and a plain bar per
    section — no letter grades, no weight jargon (the weights live on
-   /methodology). The breakdown IS the interface — no black-box number.
+   the guide). The breakdown IS the interface — no black-box number.
    Deduction rows collapse behind each section: the same findings sit in
    the worklist below, so here they explain the number on demand. */
 
@@ -56,7 +56,7 @@ export function ScoreCard({ score }: { score: ParseScore }) {
             How well this CV survives ATS extraction. Not how good the CV is.
           </p>
           <Link
-            href="/methodology"
+            href="/guide#score"
             className="mt-3 inline-block font-mono text-xs text-accent hover:text-accent-hover"
           >
             how this is calculated →

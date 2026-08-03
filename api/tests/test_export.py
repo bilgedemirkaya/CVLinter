@@ -312,3 +312,29 @@ def test_name_edit_applies_everywhere():
     text = _text(render_pdf(_cv(), fixes))
     assert "J. Reyes" in text
     assert "Jordan Reyes" not in text
+
+
+def test_skills_lines_are_editable_and_overridable():
+    """Skills category lines edit like any rendered string: the preview
+    tags each line with its own text, and an override lands in the PDF
+    with the label re-bolded from the edited line."""
+    from app.services.export_pdf import render_preview
+
+    raw = {
+        "data": {
+            "rawText": "EXPERIENCE\nChess.com\nTECHNICAL SKILLS\n"
+            "Languages: Python, TypeScript\nFrontend: Tailwind"
+        }
+    }
+    html = render_preview(_cv(raw=raw), []).html
+    assert 'data-source="Languages: Python, TypeScript"' in html
+    assert 'data-where="skills"' in html
+
+    fixes = [
+        ApprovedFix(
+            original="Languages: Python, TypeScript",
+            revised="Languages: Python, TypeScript, Rust",
+        )
+    ]
+    text = _text(render_pdf(_cv(raw=raw), fixes))
+    assert "Languages: Python, TypeScript, Rust" in text

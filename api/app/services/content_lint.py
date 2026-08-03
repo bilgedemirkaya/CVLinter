@@ -15,11 +15,13 @@ The word lists are placeholders for the recruiter co-founder to own.
 import re
 from typing import Any
 
+from pydantic import BaseModel
+
 from app.models import SECTION_HEADING_MARKERS, Finding, ParseResponse, Severity
 from app.services.findings import SUSPECT_SKILL_CATEGORIES
 from app.services.text_match import is_acronym_of, tokens, tokens_overlap
 
-# --- knobs (published on /methodology) ---------------------------------------
+# --- knobs (published on /guide) ---------------------------------------------
 
 WEAK_OPENERS = (
     "responsible for",
@@ -82,6 +84,68 @@ def content_finding(
         why_it_matters=why,
         affects_single_item=per_item,
     )
+
+
+class LineHit(BaseModel):
+    """One deterministic rule firing on a single line of text."""
+
+    rule: str
+    severity: str
+    message: str
+
+
+class LineLint(BaseModel):
+    """POST /lint/line response: the same deterministic bullet rules the
+    report runs, on one line, so an inline rewrite gets re-evaluated the
+    moment it's saved."""
+
+    hits: list[LineHit]
+    has_metric: bool
+
+
+def lint_line(text: str) -> LineLint:
+    """The per-bullet deterministic rules, phrased line-local (no role
+    label: the caller is looking at the line). Same constants as the
+    report's rules; a rewrite that clears a rule here clears it there."""
+    line = " ".join(text.split())
+    hits: list[LineHit] = []
+    lowered = line.lower()
+    opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
+    if opener:
+        hits.append(
+            LineHit(
+                rule="weak-opener",
+                severity="warning",
+                message=f'Opens with "{opener}". That describes responsibility, '
+                "not impact.",
+            )
+        )
+    words = len(line.split())
+    if words > LONG_BULLET_WORDS:
+        hits.append(
+            LineHit(
+                rule="long-bullet",
+                severity="info",
+                message=f"Runs {words} words. Consider splitting it.",
+            )
+        )
+    elif words <= FRAGMENT_MAX_WORDS and len(line) >= 20:
+        hits.append(
+            LineHit(
+                rule="fragment-bullet",
+                severity="info",
+                message="Reads as a fragment. It spends a line without making a claim.",
+            )
+        )
+    if _FIRST_PERSON.search(line):
+        hits.append(
+            LineHit(
+                rule="first-person",
+                severity="info",
+                message="Uses first person. CV convention is implied first person.",
+            )
+        )
+    return LineLint(hits=hits, has_metric=bool(_HAS_METRIC.search(line)))
 
 
 # --- bullet rules -------------------------------------------------------------
