@@ -260,6 +260,103 @@ brand — the site should demonstrate it, not just describe it.
   web/src/data/sample-report.json; rerun it when detectors change). Zero
   credits, instant, shows the misread + fix flow + preview end to end.
 
+## Phase 6 — Make the findings act on ✅
+
+### 6a — The rule catalog (2026-08-03)
+
+The linter had 28 checks and no one place that described them. A finding
+told you what was wrong and never what right looks like.
+
+- `api/app/rules.py` is now the single source of truth: id, lane, title,
+  why it matters, a before/after fix pattern, and a `priority` (fix order
+  across the whole report, parse errors ahead of writing notes).
+- `Finding.rule` is required and must be a catalog key; the finding carries
+  the rule's `fix_hint` and `priority`, so the report can show the fix
+  pattern next to the problem and rank what to do first. Pinned by
+  `tests/test_rules.py`, including that a rule's lane matches the lane it
+  gets emitted in (a content rule on a parse finding would move the score).
+- Report: a "Start here" block above the document lists the three
+  highest-priority findings with their fix pattern; clicking one switches to
+  problems mode and scrolls to the line. Problem tooltips gained a
+  "Better:" line.
+- /guide#rules is generated from the catalog
+  (`scripts/build_rule_catalog.py` → `web/src/data/rules.json`), so the
+  public rule list can't drift from the code.
+
+Deferred: new deterministic rules (skill casing, AI-ish phrasing,
+superlatives, percentages with no baseline) and a precision harness over
+the fixture corpus. Word lists behind judgment rules need the recruiter
+co-founder's sign-off first.
+
+### 6b — The preview becomes a real editor (2026-08-10)
+
+- **Delete**: clearing a line commits it as a fix with an empty revision, and
+  the renderer drops it. Works on bullets, the summary, skills lines, dates,
+  entry heads, contact fields, project links and the name. An entry with
+  nothing left disappears; a heading cleared to nothing removes its whole
+  section (a body with no heading extracts worse than no section). Deletions
+  show in the diff under "removed" with a revert, which is the only way back
+  once a line is off the page. Clearing a field you had ADDED just undoes the
+  addition.
+- **Project links**: a project with no URL shows a preview-only "+ link"
+  slot, one per project; an existing link is editable like any other field
+  and stays a real anchor in the PDF. `_contact_bit` generalized to
+  `_editable_field` (the two callers need the same behavior now).
+- **Mapper**: project URLs no longer keep the punctuation around them.
+  `\S+` was swallowing the bracket in "(github.com/x)", which exported a
+  broken href and rendered a stray bracket.
+- **Section headings, the big one**: heading detection was ALL CAPS only,
+  matched by substring. Affinda returns one long line with the source
+  layout's breaks collapsed, and in our 27-CV corpus *no* extraction has an
+  ALL-CAPS skills heading while 12 write it in Title Case, so every one of
+  those CVs exported with no skills section at all. `heading_spans()` in
+  models.py is now the single definition (three copies before: models,
+  content_lint, mapper) and matches both cases. Case can't decide it alone,
+  so shape does: what follows a heading is section content, never a
+  lowercase word, a comma, or a period, which is what keeps "TAV
+  Technologies in Istanbul" and "Acme Technologies, Krakow" from reading as
+  a skills section. A colon after an end marker means a category label
+  inside the section ("Languages: Go"), not the next section.
+  Measured over the corpus: 8 CVs gained their real skills section, 12
+  unchanged, 0 lost, 0 scores moved.
+- **Preview geometry, two bugs**: the page-break marker was derived from the
+  sheet's own height, and the sheet is one page tall by design, so EVERY CV
+  got a "page 2" line drawn near the bottom of page 1. Markers now come from
+  the page count WeasyPrint reports, so a one-page CV gets none. And the pane
+  now grows with the scaled document up to one page's height and scrolls past
+  that, instead of a fixed 1125px that left dead paper under a short CV and
+  looked like a cut-off page. Audited the PDF side over the 27 cached
+  parses: none exceeds its source page count, so the fit ladder was fine.
+
+### 6c — Bold, and rows you can add (2026-08-10)
+
+- **Bold** is the only formatting the editor offers, and it travels as
+  `**markers**` in the fix text, never as HTML. The editor stays
+  plaintext-only (nothing pasted can carry markup) and the server escapes CV
+  text BEFORE turning the markers into `<strong>`, so the only tag that can
+  appear is the one we write. Selecting text inside a line being edited opens
+  a small popup with a B, centered just above the selection (so on a wrapped
+  bullet it tracks the selected row, not the whole line); cmd/ctrl+B does the
+  same, and with nothing selected it toggles the whole line. Markers never
+  nest: a selection that already carries bold anywhere inside it comes off
+  instead, which is what stops a bare toggle on a partly-bolded line from
+  mangling it. The popup lives in the sheet so it scrolls with the document,
+  and carries the inverse of the sheet's zoom so it stays a readable UI size
+  at any pane width. Reopening a line rebuilds the markers from
+  `<strong class="bold">`, so a second edit can't flatten the bold; the
+  class is what separates the user's own bold from the skills section's
+  inferred category label. Explicit bold on a skills line wins over that
+  label. `lint_line` strips markers before it runs, so bolding an opener
+  can't hide the rule from the re-check.
+- **Skills rows**: the section ends with a "+ add a line" row in the
+  preview; filling it adds a category line of the user's own words and a
+  fresh empty row appears after it. Keys are `__add-skills-N__` and are
+  never reused, so deleting a row can't resurrect it. If every row is gone
+  the section disappears in the preview exactly as in the PDF, which is the
+  invariant that keeps the two from drifting.
+- A CV with no skills section at all still gets none: adding the section
+  itself is a separate decision (it borders on the never-fabricate rule).
+
 ## Infrastructure (pulled in only when a phase demands it)
 
 | Trigger | Add |

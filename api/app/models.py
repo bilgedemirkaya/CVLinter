@@ -1,3 +1,6 @@
+import re
+from collections.abc import Sequence
+from functools import cache
 from typing import Any, Literal
 
 from pydantic import BaseModel
@@ -61,7 +64,10 @@ class Finding(BaseModel):
     """
 
     lane: Literal["parse", "content"] = "parse"
-    rule: str | None = None  # rule id, e.g. "weak-opener" — for grouping/telemetry
+    # Which check produced this, e.g. "weak-opener". Always set, and always a
+    # key in app.rules.CATALOG (pinned by tests/test_rules.py) — that's what
+    # lets the report show a fix pattern and telemetry count by rule.
+    rule: str
     field_path: str  # e.g. "work_experience[0].employer"
     severity: Severity
     detected_value: str  # what Affinda pulled
@@ -72,6 +78,11 @@ class Finding(BaseModel):
     # confidence when that's what triggered the signal.
     affects_single_item: bool = False
     confidence: float | None = None
+    # From the rule catalog (app/rules.py), not from this CV: what a good
+    # version of this line looks like. The catalog also ranks rules by fix
+    # order, but that stays in the catalog (it orders the public list on
+    # /guide); no consumer needs it per finding.
+    fix_hint: str | None = None
 
 
 class Deduction(BaseModel):
@@ -131,14 +142,52 @@ class ExportRequest(BaseModel):
 
 # Headings that indicate a section exists in the CV text even when the
 # structured parse came back empty — the difference between "the parser
-# choked on this section" and "the CV genuinely doesn't have one".
-# Matched case-sensitively: CV section headings are conventionally uppercase,
-# and lowercase matching would false-positive on prose ("5 years of experience").
+# choked on this section" and "the CV genuinely doesn't have one". Written
+# here in caps; heading_spans() matches Title Case too.
 SECTION_HEADING_MARKERS = {
     "experience": ("EXPERIENCE", "EMPLOYMENT", "WORK HISTORY"),
     "education": ("EDUCATION", "ACADEMIC"),
     "skills": ("SKILLS", "TECHNOLOGIES", "TECH STACK"),
 }
+
+# What disqualifies a capitalized word from being a heading. The extraction
+# collapses the source layout's line breaks, so a heading sits mid-line
+# ("... September 2019 Skills Languages: ..."), and "starts a line" is not
+# available to us. Case alone doesn't settle it either: real CVs write
+# headings in Title Case as often as caps (in our corpus, more often). So the
+# shape decides. What follows a heading is the start of a section, which is
+# never a lowercase word ("TAV Technologies in Istanbul") and never a comma
+# or a period ("Acme Technologies, Krakow" / "at Acme Technologies. Built").
+_NOT_A_HEADING = r"(?!\s*[a-z])(?!\s*[,.;])"
+
+
+@cache
+def _heading_pattern(heading: str, allow_colon: bool) -> re.Pattern[str]:
+    words = r"\s+".join(f"(?:{w}|{w.capitalize()})" for w in heading.split())
+    # a trailing "s" so "Experiences" reads as the Experience heading
+    label = "" if allow_colon else "(?!:)"
+    return re.compile(rf"\b{words}s?\b{_NOT_A_HEADING}{label}")
+
+
+def heading_spans(
+    raw_text: str,
+    headings: Sequence[str],
+    *,
+    allow_colon: bool = True,
+) -> list[tuple[int, int]]:
+    """Where each of these headings occurs, earliest first, as (start, end).
+
+    `allow_colon=False` rejects a match followed by a colon. Looking for
+    where a section STARTS, "Skills:" is a heading; looking for what ENDS
+    the skills section, "Languages:" is a category label inside it, not the
+    start of a languages section.
+    """
+    spans = [
+        m.span()
+        for heading in headings
+        for m in _heading_pattern(heading, allow_colon).finditer(raw_text)
+    ]
+    return sorted(spans)
 
 
 class ParseResponse(BaseModel):
@@ -157,4 +206,4 @@ class ParseResponse(BaseModel):
     def raw_text_has_section(self, section: str) -> bool:
         """Does the raw extracted text show a heading for this section?"""
         raw_text = (self.raw.get("data") or {}).get("rawText") or ""
-        return any(m in raw_text for m in SECTION_HEADING_MARKERS.get(section, ()))
+        return bool(heading_spans(raw_text, SECTION_HEADING_MARKERS.get(section, ())))

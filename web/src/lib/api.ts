@@ -58,7 +58,7 @@ export interface OriginalSection {
 // the score; "content" findings (Phase 2) are lint and never touch it.
 export interface Finding {
   lane: "parse" | "content";
-  rule: string | null;
+  rule: string; // always a rule id from the server catalog (api/app/rules.py)
   field_path: string;
   severity: "error" | "warning" | "info";
   detected_value: string;
@@ -66,6 +66,9 @@ export interface Finding {
   why_it_matters: string;
   affects_single_item: boolean;
   confidence: number | null;
+  // From the server's rule catalog (api/app/rules.py): what a good version
+  // of this line looks like.
+  fix_hint: string | null;
 }
 
 export interface Deduction {
@@ -155,7 +158,7 @@ export interface ApprovedFix {
 
 // A finding's stable identity, for the session-only ignore set.
 export function findingKey(finding: Finding): string {
-  return `${finding.rule ?? "parse"}|${finding.field_path}|${finding.detected_value}`;
+  return `${finding.rule}|${finding.field_path}|${finding.detected_value}`;
 }
 
 // raw stays in: the skills section renders from the CV's own raw text,

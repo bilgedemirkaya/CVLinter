@@ -13,6 +13,7 @@ import re
 from typing import Any
 
 from app.models import Finding, ParseResponse, Severity
+from app.rules import fix_hint
 from app.services.text_match import is_acronym_of, tokens, tokens_overlap
 
 LOW_CONFIDENCE = 0.75
@@ -67,6 +68,7 @@ _KNOWN_GOOD_READS = {
 
 
 def parse_finding(
+    rule: str,
     field_path: str,
     severity: Severity,
     detected: Any,
@@ -77,6 +79,8 @@ def parse_finding(
     confidence: float | None = None,
 ) -> Finding:
     return Finding(
+        rule=rule,
+        fix_hint=fix_hint(rule),
         field_path=field_path,
         severity=severity,
         detected_value=str(detected) if detected is not None else "(empty)",
@@ -93,6 +97,7 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
     if not contact.name:
         signals.append(
             parse_finding(
+                "missing-name",
                 "contact.name",
                 "error",
                 None,
@@ -104,6 +109,7 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
     if not contact.email:
         signals.append(
             parse_finding(
+                "missing-email",
                 "contact.email",
                 "error",
                 None,
@@ -115,6 +121,7 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
     if not contact.phone:
         signals.append(
             parse_finding(
+                "missing-phone",
                 "contact.phone",
                 "warning",
                 None,
@@ -126,6 +133,7 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
     if not contact.location:
         signals.append(
             parse_finding(
+                "missing-location",
                 "contact.location",
                 "info",
                 None,
@@ -146,6 +154,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
         if job.employer and _TITLE_WORDS.search(job.employer):
             signals.append(
                 parse_finding(
+                    "employer-title-swap",
                     f"{path}.employer",
                     "error",
                     job.employer,
@@ -160,6 +169,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
         if job.title and _COMPANY_SUFFIX.search(job.title):
             signals.append(
                 parse_finding(
+                    "employer-title-swap",
                     f"{path}.title",
                     "error",
                     job.title,
@@ -173,6 +183,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
         if not job.start_date and not job.end_date:
             signals.append(
                 parse_finding(
+                    "missing-role-dates",
                     f"{path}.dates",
                     "warning",
                     None,
@@ -185,6 +196,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
         if not job.bullets:
             signals.append(
                 parse_finding(
+                    "empty-role",
                     f"{path}.bullets",
                     "warning",
                     None,
@@ -197,6 +209,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
             short = next(b for b in job.bullets if len(b) < 20)
             signals.append(
                 parse_finding(
+                    "fragmented-bullets",
                     f"{path}.bullets",
                     "info",
                     short,
@@ -217,6 +230,7 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
         if not edu.start_date and not edu.end_date:
             signals.append(
                 parse_finding(
+                    "missing-education-dates",
                     f"{path}.dates",
                     "warning",
                     None,
@@ -228,6 +242,7 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
         if not edu.degree and not edu.field_of_study:
             signals.append(
                 parse_finding(
+                    "unparsed-degree",
                     f"{path}.degree",
                     "warning",
                     None,
@@ -259,6 +274,7 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
         if edu_key in seen_edu:
             signals.append(
                 parse_finding(
+                    "duplicate-entry",
                     f"education[{i}].institution",
                     "warning",
                     edu.institution,
@@ -286,6 +302,7 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
         if work_key in seen_work:
             signals.append(
                 parse_finding(
+                    "duplicate-entry",
                     f"work_experience[{i}].employer",
                     "warning",
                     job.employer,
@@ -338,6 +355,7 @@ def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
         if isinstance(confidence, (int, float)) and confidence < LOW_CONFIDENCE:
             signals.append(
                 parse_finding(
+                    "low-confidence-field",
                     field_path,
                     "warning",
                     raw,
@@ -423,7 +441,13 @@ def _skill_signals(data: dict[str, Any]) -> list[Finding]:
                 message = f'"{raw.strip()}" was read as "{name}".'
             signals.append(
                 parse_finding(
-                    f"skills[{i}]", severity, name, message, why, per_item=True
+                    "skill-misread",
+                    f"skills[{i}]",
+                    severity,
+                    name,
+                    message,
+                    why,
+                    per_item=True,
                 )
             )
     return signals
@@ -438,6 +462,7 @@ def _document_signals(doc: dict[str, Any]) -> list[Finding]:
     if (doc.get("meta") or {}).get("isOcrd") is True:
         return [
             parse_finding(
+                "scanned-document",
                 "document",
                 "warning",
                 "scanned document (OCR)",

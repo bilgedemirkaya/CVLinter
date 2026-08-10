@@ -73,3 +73,47 @@ def test_tolerates_empty_data():
     assert p.contact.name is None
     assert p.work_experience == []
     assert p.original_sections == []
+
+
+def test_project_url_drops_the_punctuation_wrapped_around_it():
+    """CVs write links in brackets or at the end of a sentence. Keeping the
+    bracket exports a broken href and renders a stray one."""
+    from app.services.mapper import _url_in
+
+    assert _url_in("Whiteboard app (github.com/jordanreyes/meshpad)") == (
+        "github.com/jordanreyes/meshpad"
+    )
+    assert _url_in("Docs at https://example.com/docs.") == "https://example.com/docs"
+    assert _url_in("See github.com/a/b, then the demo") == "github.com/a/b"
+    assert _url_in("no link here") is None
+    # a path that legitimately ends in a slash is left alone
+    assert _url_in("https://example.com/x/") == "https://example.com/x/"
+
+
+def test_labels_drop_the_separator_extraction_left_attached():
+    """A CV writing "Software Engineer, Akkio" comes back with the comma
+    stuck to the title, and the template adds its own when it joins the two,
+    so the export read "Software Engineer,, Akkio". Live misfire 2026-08-10."""
+    from app.services.mapper import _label
+
+    assert _label("Software Engineer,") == "Software Engineer"
+    assert _label("Senior Frontend Engineer, ") == "Senior Frontend Engineer"
+    assert (
+        _label("Northeastern University London -") == "Northeastern University London"
+    )
+    assert _label("Acme Inc.") == "Acme Inc."  # a real abbreviation survives
+    assert _label("Ph.D.") == "Ph.D."
+    assert _label(",") is None
+    assert _label(None) is None
+
+
+def test_work_and_education_labels_are_cleaned(sample_doc):
+    from app.services.mapper import map_resume
+
+    parsed = map_resume(sample_doc)
+    for job in parsed.work_experience:
+        for field in (job.title, job.employer):
+            assert field is None or field == field.strip(" ,;:·|–—-")
+    for edu in parsed.education:
+        for field in (edu.institution, edu.degree):
+            assert field is None or field == field.strip(" ,;:·|–—-")

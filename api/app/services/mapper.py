@@ -11,6 +11,7 @@ import re
 from typing import Any
 
 from app.models import (
+    SECTION_HEADING_MARKERS,
     ContactInfo,
     Education,
     OriginalSection,
@@ -18,6 +19,7 @@ from app.models import (
     Project,
     SkillCategory,
     WorkExperience,
+    heading_spans,
 )
 
 
@@ -66,6 +68,25 @@ def _first(entry: dict[str, Any], *keys: str) -> Any:
     return None
 
 
+# Separators a CV puts BETWEEN two fields, which extraction leaves attached
+# to one of them. A trailing period is not in the set: "Inc." and "Ph.D." end
+# that way legitimately.
+_FIELD_SEPARATORS = " ,;:·|–—-"
+
+
+def _label(value: Any) -> str | None:
+    """A short field the template joins with others: a job title, an
+    employer, an institution.
+
+    "Software Engineer, Akkio" in the CV comes back as title "Software
+    Engineer," with the comma attached, and the template adds its own
+    comma when it joins title to employer, so the export read
+    "Software Engineer,, Akkio". Confirmed live 2026-08-10.
+    """
+    text = _text(value)
+    return text.strip(_FIELD_SEPARATORS) or None if text else None
+
+
 def _text_list(value: Any) -> list[str]:
     items = _unwrap(value)
     if not isinstance(items, list):
@@ -110,6 +131,17 @@ def _entries(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 
 _URL_PATTERN = re.compile(r"https?://\S+|(?:github\.com|gitlab\.com)/\S+")
+# CVs write links inside brackets or at the end of a sentence, and \S+ eats
+# the punctuation with them: "(github.com/x)" would export a link to
+# "github.com/x)" and render a stray bracket.
+_URL_TRAILING = ".,;:)]}>\"'"
+
+
+def _url_in(text: str | None) -> str | None:
+    match = _URL_PATTERN.search(text or "")
+    if not match:
+        return None
+    return match.group().rstrip(_URL_TRAILING) or None
 
 
 def _map_contact(data: dict[str, Any]) -> ContactInfo:
@@ -130,10 +162,10 @@ def _map_work_experience(data: dict[str, Any]) -> list[WorkExperience]:
         )
         result.append(
             WorkExperience(
-                employer=_text(
+                employer=_label(
                     _first(entry, "workExperienceOrganization", "organization")
                 ),
-                title=_text(_first(entry, "workExperienceJobTitle", "jobTitle")),
+                title=_label(_first(entry, "workExperienceJobTitle", "jobTitle")),
                 start_date=start,
                 end_date=end,
                 bullets=_bullets(
@@ -153,10 +185,10 @@ def _map_education(data: dict[str, Any]) -> list[Education]:
         majors = [m.strip(" ,;.") for m in _text_list(entry.get("educationMajor"))]
         result.append(
             Education(
-                institution=_text(
+                institution=_label(
                     _first(entry, "educationOrganization", "organization")
                 ),
-                degree=_text(_first(entry, "educationAccreditation", "accreditation")),
+                degree=_label(_first(entry, "educationAccreditation", "accreditation")),
                 field_of_study=", ".join(m for m in majors if m) or None,
                 start_date=start,
                 end_date=end,
@@ -171,15 +203,14 @@ def _map_projects(data: dict[str, Any]) -> list[Project]:
         start, end = _date_range(entry, "projectDates", "projectDateRange")
         description = _text(_first(entry, "projectDescription", "description"))
         bullets = _bullets(description)
-        url_match = _URL_PATTERN.search(description or "")
         # A single bullet reads as a one-liner (use the cleaned line, without
         # the "• " prefix); multiple bullets render as a list.
         result.append(
             Project(
-                name=_text(_first(entry, "projectTitle", "title", "name")),
+                name=_label(_first(entry, "projectTitle", "title", "name")),
                 description=bullets[0] if len(bullets) == 1 else None,
                 bullets=bullets if len(bullets) > 1 else [],
-                url=url_match.group() if url_match else None,
+                url=_url_in(description),
                 start_date=start,
                 end_date=end,
             )
@@ -223,9 +254,11 @@ def _raw_blocks(data: dict[str, Any], key: str) -> list[str]:
     return [raw for e in entries if (raw := _raw_of(e))]
 
 
-_SKILLS_HEADING = re.compile(
-    r"\b(TECHNICAL SKILLS|SKILLS & TOOLS|CORE SKILLS|SKILLS)\b(?!.*\b\1\b)"
-)
+def _skills_heading_end(raw_text: str) -> int | None:
+    """Where the skills heading stops, so the section's own text starts.
+    Same matcher the export and the lint use: one definition of a heading."""
+    spans = heading_spans(raw_text, SECTION_HEADING_MARKERS["skills"])
+    return spans[0][1] if spans else None
 
 
 def build_original_sections(doc: dict[str, Any]) -> list[OriginalSection]:
@@ -260,11 +293,9 @@ def build_original_sections(doc: dict[str, Any]) -> list[OriginalSection]:
 
     raw_text = data.get("rawText")
     if isinstance(raw_text, str):
-        match = _SKILLS_HEADING.search(raw_text)
-        if match:
-            skills_text = raw_text[match.end() :].strip()
-            if skills_text:
-                sections.append(OriginalSection(title="Skills", blocks=[skills_text]))
+        end = _skills_heading_end(raw_text)
+        if end is not None and (skills_text := raw_text[end:].strip()):
+            sections.append(OriginalSection(title="Skills", blocks=[skills_text]))
 
     return sections
 

@@ -27,8 +27,14 @@ from pydantic import BaseModel
 from weasyprint import CSS, HTML
 from weasyprint.text.fonts import FontConfiguration
 
-from app.models import ApprovedFix, ParseResponse
+from app.models import (
+    SECTION_HEADING_MARKERS,
+    ApprovedFix,
+    ParseResponse,
+    heading_spans,
+)
 from app.services.content_lint import skills_section_text
+from app.services.text_match import BOLD_MARKER, BOLD_PATTERN, without_bold
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
@@ -214,6 +220,33 @@ def _preview_css(
       cursor: pointer;
     }}
     .sec-controls button:hover {{ color: #1c1a18; border-color: #a89f94; }}
+    /* the bold popup: floats over the SELECTION inside the line being
+       edited, never inside the line itself, so its markup can never end up
+       in the fix text */
+    .edit-bar {{
+      position: absolute;
+      z-index: 60;
+      display: none;
+      gap: 4px;
+      padding: 2px 3px;
+      border: 1px solid #ddd8d1;
+      border-radius: 4px;
+      background: #ffffff;
+      box-shadow: 0 4px 12px rgba(28, 26, 24, 0.14);
+    }}
+    .edit-bar button {{
+      min-width: 22px;
+      padding: 2px 6px;
+      border: none;
+      border-radius: 3px;
+      background: transparent;
+      font-family: "Liberation Sans", Arial, sans-serif;
+      font-size: 12px;
+      font-weight: bold;
+      color: #55504a;
+      cursor: pointer;
+    }}
+    .edit-bar button:hover {{ background: #f6e7c8; color: #1c1a18; }}
     [data-source]:hover {{
       outline: 1.5px dashed rgba(201, 130, 30, 0.55);
       outline-offset: 2px;
@@ -284,6 +317,25 @@ def _e(value: str) -> str:
     return html.escape(value, quote=True)
 
 
+# The one piece of formatting the editor can produce (the convention itself
+# lives in text_match). It travels through the whole pipeline as text, never
+# as HTML: fixes stay plain strings, the data-source keys stay stable, and
+# apply_fixes still matches exactly.
+def _rich(value: str) -> str:
+    """CV text as HTML: escaped first, then the markers become <strong>.
+
+    Order matters and is the whole security argument. Escaping runs before
+    the substitution, so a user typing "<b>" or "<script>" gets escaped text
+    and the only tag that can appear is the one this function writes.
+
+    The class marks bold the USER asked for, which is what lets the editor
+    turn it back into markers when they reopen the line. The skills
+    section's inferred category label is bold too, and must not become an
+    explicit marker just because someone edited the line.
+    """
+    return BOLD_PATTERN.sub(r'<strong class="bold">\1</strong>', _e(value))
+
+
 _ISO_DATE = re.compile(r"^(\d{4})-(\d{2})(?:-\d{2})?$")
 _MONTHS = [
     "Jan",
@@ -322,6 +374,13 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
+def _shown(source: str, overrides: Mapping[str, str]) -> str:
+    """What to render for an editable piece: the user's revision if they made
+    one, the original otherwise. An empty revision means they deleted the
+    piece, so this returns "" and the caller renders nothing at all."""
+    return _clean(overrides.get(source, source))
+
+
 def _rendered_span(
     source: str,
     where: str,
@@ -332,8 +391,11 @@ def _rendered_span(
     """A rendered string (a title, an employer, a date range) that inline
     editing keys on directly: the original rendered text is the stable
     data-source, and an edit overrides it at render time in both the
-    preview and the PDF. Overridden text gets the wash."""
-    shown = overrides.get(source, source)
+    preview and the PDF. Overridden text gets the wash, deleted text
+    disappears."""
+    shown = _shown(source, overrides)
+    if not shown:
+        return ""
     classes = " ".join(c for c in (cls, "fixed-mark" if shown != source else "") if c)
     class_attr = f' class="{classes}"' if classes else ""
     edit_attr = (
@@ -341,7 +403,7 @@ def _rendered_span(
         if sources is not None
         else ""
     )
-    return f"<span{class_attr}{edit_attr}>{_e(shown)}</span>"
+    return f"<span{class_attr}{edit_attr}>{_rich(shown)}</span>"
 
 
 def _entry_head(
@@ -354,6 +416,8 @@ def _entry_head(
     date_html = (
         _rendered_span(dates, where, sources, overrides, cls="dates") if dates else ""
     )
+    if not left_html and not date_html:
+        return ""
     return f'<div class="entry-head"><span>{left_html}</span>{date_html}</div>'
 
 
@@ -366,15 +430,19 @@ def _lead_rest(
 ) -> str:
     """Classic entry line: the lead (title, institution, project name) bold,
     the rest regular. Both are the user's own extracted words, and both are
-    editable pieces in the preview."""
+    editable pieces in the preview. The comma joins what survived: deleting
+    either side must not leave it dangling, and a lead that already ends in
+    one must not get a second (the mapper strips extraction's separators, but
+    a user can type their own)."""
     lead_html = (
         _rendered_span(lead, where, sources, overrides, cls="role-title")
         if lead
         else ""
     )
     rest_html = _rendered_span(rest, where, sources, overrides) if rest else ""
-    if lead and rest:
-        return f"{lead_html}, {rest_html}"
+    if lead_html and rest_html:
+        joiner = "" if _shown(lead, overrides).endswith(",") else ","
+        return f"{lead_html}{joiner} {rest_html}"
     return lead_html or rest_html
 
 
@@ -402,7 +470,7 @@ def _bullet_list(
 ) -> str:
     items = "".join(
         f"<li{_mark_attr(b, marks)}{_edit_attrs(b, where, sources)}>"
-        f"{_e(_clean(b))}</li>"
+        f"{_rich(_clean(b))}</li>"
         for b in bullets
         if _clean(b)
     )
@@ -415,17 +483,21 @@ def _add_key(key: str) -> str:
     return f"__add-{key}__"
 
 
-def _contact_bit(
+def _editable_field(
     value: str | None,
     key: str,
     label: str,
+    where: str,
     sources: Mapping[str, str] | None,
     overrides: Mapping[str, str],
     href_prefix: str | None = None,
 ) -> str:
-    """One contact-line item. Present: editable in the preview, a link in
-    the PDF where that makes sense. Missing: a preview-only add slot until
-    a fix supplies the value."""
+    """A single short field (a phone number, a project link). Present:
+    editable in the preview, a link in the PDF where that makes sense.
+    Missing: a preview-only add slot until a fix supplies the value. An
+    empty label means no slot, so the field only ever shows if the CV has
+    it. Plain text in the preview even when the PDF links it: the editor
+    owns clicks on the document, and an anchor would swallow them."""
     src = _clean(value or "")
     sentinel = _add_key(key)
     if src:
@@ -435,20 +507,22 @@ def _contact_bit(
     elif sources is not None and label:
         return (
             f'<span class="add-slot" data-source="{_e(sentinel)}"'
-            f' data-where="contact">+ {_e(label)}</span>'
+            f' data-where="{_e(where)}">+ {_e(label)}</span>'
         )
     else:
         return ""
-    shown = overrides.get(source_key, src)
+    shown = _clean(overrides.get(source_key, src))
+    if not shown:  # deleted
+        return ""
     if sources is None:
         if href_prefix is not None:
             href = href_prefix + shown if href_prefix else _href(shown)
-            return f'<a href="{_e(href)}">{_e(shown)}</a>'
-        return f"<span>{_e(shown)}</span>"
+            return f'<a href="{_e(href)}">{_rich(shown)}</a>'
+        return f"<span>{_rich(shown)}</span>"
     mark = ' class="fixed-mark"' if shown != src else ""
     return (
-        f'<span{mark} data-source="{_e(source_key)}" data-where="contact">'
-        f"{_e(shown)}</span>"
+        f'<span{mark} data-source="{_e(source_key)}" data-where="{_e(where)}">'
+        f"{_rich(shown)}</span>"
     )
 
 
@@ -459,13 +533,29 @@ def _contact_html(
 ) -> str:
     contact = cv.contact
     bits = [
-        _contact_bit(contact.location, "location", "location", sources, overrides),
-        _contact_bit(contact.phone, "phone", "phone", sources, overrides),
-        _contact_bit(
-            contact.email, "email", "email", sources, overrides, href_prefix="mailto:"
+        _editable_field(
+            contact.location, "location", "location", "contact", sources, overrides
+        ),
+        _editable_field(contact.phone, "phone", "phone", "contact", sources, overrides),
+        _editable_field(
+            contact.email,
+            "email",
+            "email",
+            "contact",
+            sources,
+            overrides,
+            href_prefix="mailto:",
         ),
         *(
-            _contact_bit(_display_url(site), f"website-{i}", "", sources, overrides, "")
+            _editable_field(
+                _display_url(site),
+                f"website-{i}",
+                "",
+                "contact",
+                sources,
+                overrides,
+                "",
+            )
             for i, site in enumerate(contact.websites)
         ),
     ]
@@ -481,20 +571,20 @@ def _experience_html(
     overrides = overrides or {}
     entries = []
     for job in cv.work_experience:
-        where = _clean(job.employer) or _clean(job.title) or "role"
-        left = (
-            _lead_rest(
-                _clean(job.title), _clean(job.employer), where, sources, overrides
-            )
-            or "Role"
-        )
+        title, employer = _clean(job.title), _clean(job.employer)
+        where = employer or title or "role"
+        left = _lead_rest(title, employer, where, sources, overrides)
+        # the placeholder is for a parse that found no title or employer, not
+        # for a user who deleted both
+        if not left and not (title or employer):
+            left = "Role"
         head = _entry_head(
             left, _date_range(job.start_date, job.end_date), where, sources, overrides
         )
-        entries.append(
-            f'<div class="entry">{head}'
-            f"{_bullet_list(job.bullets, marks, where, sources)}</div>"
-        )
+        body = _bullet_list(job.bullets, marks, where, sources)
+        if not head and not body:
+            continue
+        entries.append(f'<div class="entry">{head}{body}</div>')
     return "".join(entries)
 
 
@@ -506,20 +596,17 @@ def _education_html(
     overrides = overrides or {}
     entries = []
     for edu in cv.education:
-        where = _clean(edu.institution) or "education"
-        left = (
-            _lead_rest(
-                _clean(edu.institution),
-                _degree_line(_clean(edu.degree), _clean(edu.field_of_study)),
-                where,
-                sources,
-                overrides,
-            )
-            or "Education"
-        )
+        institution = _clean(edu.institution)
+        degree = _degree_line(_clean(edu.degree), _clean(edu.field_of_study))
+        where = institution or "education"
+        left = _lead_rest(institution, degree, where, sources, overrides)
+        if not left and not (institution or degree):
+            left = "Education"
         head = _entry_head(
             left, _date_range(edu.start_date, edu.end_date), where, sources, overrides
         )
+        if not head:
+            continue
         entries.append(f'<div class="entry">{head}</div>')
     return "".join(entries)
 
@@ -532,17 +619,29 @@ def _projects_html(
 ) -> str:
     overrides = overrides or {}
     entries = []
-    for project in cv.projects:
+    for i, project in enumerate(cv.projects):
         where = _clean(project.name) or "project"
         left = _lead_rest(
             _clean(project.name) or "Project", "", where, sources, overrides
         )
-        if project.url:
-            url = _clean(project.url)
-            left += (
-                f'  <span class="url">(<a href="{_e(_href(url))}">'
-                f"{_e(_display_url(url))}</a>)</span>"
-            )
+        # A project without a link is a claim nobody can check, so the preview
+        # asks for one. Shown as the shortened URL, editable like any other
+        # field, a real link in the PDF.
+        url_key = f"project-url-{i}"
+        url_src = _clean(project.url)
+        link = _editable_field(
+            _display_url(url_src) if url_src else None,
+            url_key,
+            "link",
+            where,
+            sources,
+            overrides,
+            href_prefix="",
+        )
+        if link:
+            # parentheses belong around a URL, not around the "+ link" prompt
+            has_url = bool(url_src or _clean(overrides.get(_add_key(url_key))))
+            left += f'  <span class="url">({link})</span>' if has_url else f"  {link}"
         head = _entry_head(
             left,
             _date_range(project.start_date, project.end_date),
@@ -551,13 +650,17 @@ def _projects_html(
             overrides,
         )
         body = ""
-        if project.description:
+        # a description the user cleared arrives here as an empty string
+        description = project.description or ""
+        if _clean(description):
             body += (
-                f"<p{_mark_attr(project.description, marks)}"
-                f"{_edit_attrs(project.description, where, sources)}>"
-                f"{_e(_clean(project.description))}</p>"
+                f"<p{_mark_attr(description, marks)}"
+                f"{_edit_attrs(description, where, sources)}>"
+                f"{_rich(_clean(description))}</p>"
             )
         body += _bullet_list(project.bullets, marks, where, sources)
+        if not head and not body:
+            continue
         entries.append(f'<div class="entry">{head}{body}</div>')
     return "".join(entries)
 
@@ -574,25 +677,74 @@ def _skills_html(
     lines = _own_skills_text(cv)
     if not lines:
         return ""
-    rendered = []
-    for line in lines:
-        shown = overrides.get(line, line)
-        classes = "fixed-mark" if shown != line else ""
-        class_attr = f' class="{classes}"' if classes else ""
-        edit_attr = (
-            f' data-source="{_e(line)}" data-where="skills"'
-            if sources is not None
-            else ""
+    rendered = [
+        row for line in lines if (row := _skills_line(line, line, sources, overrides))
+    ]
+    # rows the user added, in the order they added them
+    rendered += [
+        row
+        for key in _added_skill_keys(overrides)
+        if (row := _skills_line(key, "", sources, overrides))
+    ]
+    # nothing left means no section, in the preview exactly as in the PDF
+    if not rendered:
+        return ""
+    if sources is not None:
+        # preview only: one empty row, always at the end
+        slot = _add_key(f"skills-{_next_skill_index(overrides)}")
+        rendered.append(
+            f'<p><span class="add-slot" data-source="{_e(slot)}"'
+            ' data-where="skills">+ add a line</span></p>'
         )
-        m = _SKILL_LABEL.match(shown)
-        if m and m.start() == 0:
-            # Bold the category label. Presentation only, the words are the
-            # user's own.
-            body = f"<strong>{_e(shown[: m.end()])}</strong>{_e(shown[m.end() :])}"
-        else:
-            body = _e(shown)
-        rendered.append(f"<p{class_attr}{edit_attr}>{body}</p>")
     return f'<div class="skills">{"".join(rendered)}</div>'
+
+
+_ADDED_SKILL_KEY = re.compile("^" + _add_key(r"skills-(\d+)") + "$")
+
+
+def _added_skill_keys(overrides: Mapping[str, str]) -> list[str]:
+    """The sentinels for skills rows the user added, lowest index first."""
+    keyed = sorted(
+        (int(m.group(1)), key)
+        for key in overrides
+        if (m := _ADDED_SKILL_KEY.match(key)) and _clean(overrides[key])
+    )
+    return [key for _, key in keyed]
+
+
+def _next_skill_index(overrides: Mapping[str, str]) -> int:
+    """One past the highest index ever used, so filling the empty row never
+    reuses a key (a deleted row's key stays spent)."""
+    used = [int(m.group(1)) for key in overrides if (m := _ADDED_SKILL_KEY.match(key))]
+    return max(used) + 1 if used else 0
+
+
+def _skills_line(
+    source: str,
+    original: str,
+    sources: Mapping[str, str] | None,
+    overrides: Mapping[str, str],
+) -> str:
+    """One skills row. `original` is the CV's own text for it, empty for a
+    row the user added, so only a real revision gets the wash."""
+    shown = _shown(source, overrides)
+    if not shown:  # deleted, or an added row with nothing in it
+        return ""
+    class_attr = ' class="fixed-mark"' if shown != original else ""
+    edit_attr = (
+        f' data-source="{_e(source)}" data-where="skills"'
+        if sources is not None
+        else ""
+    )
+    label = _SKILL_LABEL.match(shown)
+    if BOLD_MARKER in shown or not (label and label.start() == 0):
+        # explicit bold wins over the inferred category label
+        body = _rich(shown)
+    else:
+        # Bold the category label. Presentation only, the words are the
+        # user's own.
+        body = f"<strong>{_e(shown[: label.end()])}</strong>{_e(shown[label.end() :])}"
+    return f"<p{class_attr}{edit_attr}>{body}</p>"
 
 
 # The classic order; a user's reorder is validated against these names.
@@ -622,7 +774,11 @@ def _section(
     if not body:
         return ""
     source = title.upper()
-    shown = overrides.get(source, source)
+    shown = _shown(source, overrides)
+    # a heading cleared to nothing removes the section it heads: a body with
+    # no heading is worse for extraction than no section at all
+    if not shown:
+        return ""
     mark = ' class="fixed-mark"' if shown != source else ""
     edit = (
         f' data-source="{_e(source)}" data-where="{_e(f"{key} heading")}"'
@@ -659,11 +815,12 @@ def _document(
     overrides = overrides or {}
     name_src = _clean(cv.contact.name)
     name_key = name_src or _add_key("name")
-    name = overrides.get(name_key, name_src)
+    # deleting the name puts the add slot back, same as a parse that missed it
+    name = _shown(name_key, overrides) if name_src else _clean(overrides.get(name_key))
     parts = [
         "<!doctype html><html><head><meta charset='utf-8'>",
-        f"<title>{_e(f'{name} CV' if name else 'CV')}</title>",
-        f"<meta name='author' content='{_e(name)}'>" if name else "",
+        f"<title>{_e(f'{without_bold(name)} CV' if name else 'CV')}</title>",
+        f"<meta name='author' content='{_e(without_bold(name))}'>" if name else "",
         "<meta name='generator' content='Cvlinter'>",
         f"<style>{css}</style>" if css else "",
         "</head><body>",
@@ -672,7 +829,7 @@ def _document(
         parts.append(
             f"<h1>{_rendered_span(name_key, 'name', sources, overrides)}</h1>"
             if sources is not None
-            else f"<h1>{_e(name)}</h1>"
+            else f"<h1>{_rich(name)}</h1>"
         )
     elif sources is not None:
         parts.append(
@@ -686,7 +843,7 @@ def _document(
     summary_html = (
         f"<p{_mark_attr(cv.summary, marks)}"
         f"{_edit_attrs(cv.summary, 'summary', sources)}>"
-        f"{_e(_clean(cv.summary))}</p>"
+        f"{_rich(_clean(cv.summary))}</p>"
         if cv.summary
         else ""
     )
@@ -697,10 +854,16 @@ def _document(
         "projects": ("Projects", _projects_html(cv, marks, sources, overrides)),
         "education": ("Education", _education_html(cv, sources, overrides)),
     }
-    rendered = [key for key in _ordered_keys(order) if bodies[key][1]]
-    for key in rendered:
+    # a section that rendered nothing (empty, or deleted) is not in the
+    # document and must not appear in the preview's move controls either
+    rendered = []
+    for key in _ordered_keys(order):
         title, body = bodies[key]
-        parts.append(_section(key, title, body, sources, overrides))
+        section_html = _section(key, title, body, sources, overrides)
+        if not section_html:
+            continue
+        rendered.append(key)
+        parts.append(section_html)
     parts.append("</body></html>")
     return "".join(parts), rendered
 
@@ -766,8 +929,10 @@ def render_preview(
     so an inline edit of an already-revised line replaces its fix instead
     of stacking a second one."""
     cv = apply_fixes(parsed, fixes)
-    marks = frozenset(f.revised for f in fixes)
-    sources = {f.revised: f.original for f in fixes}
+    # the wash and the edit handles describe replacement text; a deletion has
+    # none, so it only travels in overrides (where "" means "render nothing")
+    marks = frozenset(f.revised for f in fixes if f.revised)
+    sources = {f.revised: f.original for f in fixes if f.revised}
     overrides = {f.original: f.revised for f in fixes}
     target = _source_pages(cv)
     fit_html, _ = _document(cv, marks, overrides=overrides, order=section_order)
@@ -844,13 +1009,14 @@ def _own_skills_text(cv: ParseResponse) -> list[str]:
     slice_ = skills_section_text(cv.raw) if cv.raw else None
     if not slice_:
         return []
-    # Drop the heading itself (ALL-CAPS words at the start of the slice)
-    # and reflow the extraction's arbitrary line wraps, then start a new
-    # line at each "Category:" label. The line breaks matter for more
-    # than looks: rendered inline, a parser reads "…CSS, Tailwind
-    # Backend: FastAPI…" as a term called "Tailwind Backend" — we
-    # verified that against the live engine. Whitespace changes only.
-    body = re.sub(r"^[A-Z]{2,}(?:\s+[A-Z]{2,})*\s*", "", slice_)
+    # Drop the heading itself (the slice starts at it) and reflow the
+    # extraction's arbitrary line wraps, then start a new line at each
+    # "Category:" label. The line breaks matter for more than looks:
+    # rendered inline, a parser reads "…CSS, Tailwind Backend: FastAPI…"
+    # as a term called "Tailwind Backend" — we verified that against the
+    # live engine. Whitespace changes only.
+    heading = heading_spans(slice_, SECTION_HEADING_MARKERS["skills"])
+    body = slice_[heading[0][1] :].lstrip(": ") if heading else slice_
     reflowed = " ".join(body.split())
     if not reflowed:
         return []

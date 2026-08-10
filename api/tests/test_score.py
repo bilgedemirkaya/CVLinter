@@ -86,6 +86,7 @@ def test_diminishing_returns_never_hard_zero():
     """More problems keep lowering the score, but it stays discriminating."""
     signals = [
         Finding(
+            rule="skill-misread",
             field_path="skills[0]",
             severity="error",
             detected_value="x",
@@ -113,6 +114,7 @@ def test_diminishing_returns_never_hard_zero():
 def test_confidence_modulates_damage():
     def signal(conf):
         return Finding(
+            rule="unparsed-degree",
             field_path="education[0].degree",
             severity="warning",
             detected_value="x",
@@ -181,6 +183,7 @@ def test_content_lane_never_affects_score(sample_doc):
         *parsed.findings,
         Finding(
             lane="content",
+            rule="no-metric",
             field_path="work_experience[0].bullets",
             severity="error",
             detected_value="x",

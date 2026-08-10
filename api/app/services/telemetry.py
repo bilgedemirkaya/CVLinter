@@ -15,13 +15,6 @@ from app.models import ParseResponse
 logger = logging.getLogger("cvlinter.telemetry")
 
 
-def _rule_key(field_path: str) -> str:
-    """Collapse a field path to its rule family: 'work_experience[0].dates'
-    -> 'dates', 'skills[3]' -> 'skills'. No indices, no values."""
-    tail = field_path.split(".")[-1]
-    return tail.split("[")[0]
-
-
 def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -> None:
     try:
         score = parsed.score
@@ -30,9 +23,9 @@ def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -
             if score
             else ""
         )
+        # Keyed by rule id, never by field path: no indices, no values.
         signal_counts = Counter(
-            f"{s.lane}.{s.rule or _rule_key(s.field_path)}.{s.severity}"
-            for s in parsed.findings
+            f"{s.lane}.{s.rule}.{s.severity}" for s in parsed.findings
         )
         signals = ",".join(f"{k}:{v}" for k, v in sorted(signal_counts.items()))
         logger.info(

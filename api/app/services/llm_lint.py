@@ -38,7 +38,7 @@ logger = logging.getLogger("cvlinter.llm_lint")
 MODEL = "claude-haiku-4-5-20251001"
 LLM_TIMEOUT_SECONDS = 60.0  # a 35+-bullet CV can exceed 30s in one batched call
 MAX_NOTE_CHARS = 140
-PROMPT_VERSION = "llm-lint/v5"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "llm-lint/v6"  # cache key: bump when prompt OR post-processing changes
 
 
 class BulletClassification(BaseModel):
@@ -79,7 +79,7 @@ _UNASSESSABLE = re.compile(
     r"cannot (?:be )?(?:fully )?assess|truncated|fragment|incomplete", re.IGNORECASE
 )
 
-_RULE_SEVERITY: dict[str, Severity] = {
+RULE_SEVERITY: dict[str, Severity] = {
     "responsibility-phrasing": "warning",
     "vague-claim": "warning",
     "tense-inconsistent": "info",
@@ -193,7 +193,7 @@ def _to_findings(result: LintClassifications, parsed: ParseResponse) -> list[Fin
             content_finding(
                 c.rule,
                 f"work_experience[{c.role_index}].bullets",
-                _RULE_SEVERITY[c.rule],
+                RULE_SEVERITY[c.rule],
                 job.bullets[c.bullet_index][:60],
                 f"A bullet under {label} {_RULE_MESSAGE[c.rule]}"
                 + (f" ({note})" if note else "")

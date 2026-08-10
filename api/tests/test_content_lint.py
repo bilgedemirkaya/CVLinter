@@ -311,3 +311,12 @@ def test_lint_line_endpoint(client):
     assert [h["rule"] for h in body["hits"]] == ["first-person"]
     assert body["has_metric"] is False
     assert client.post("/lint/line", json={"text": "  "}).status_code == 400
+
+
+def test_bold_markers_do_not_hide_a_rule_from_the_recheck():
+    """Bolding is formatting. Wrapping the opener in the editor's markers
+    must not make weak-opener stop firing on the rewrite."""
+    from app.services.content_lint import lint_line
+
+    hits = lint_line("**Responsible for** the ingestion pipeline and on-call")
+    assert [h.rule for h in hits.hits] == ["weak-opener"]

@@ -21,15 +21,16 @@ import {
      type, Enter or click away to save; Escape cancels), headings move
      sections, missing contact fields show add slots.
    - problems: every finding annotated in place, on the line it concerns;
-     what didn't fit a line lands in end notes. Rewriting a flagged line
-     re-runs the deterministic rules on it and answers "is it better now?"
-     right under the line.
+     what has no line lands in a dismissible strip under the pane, never in
+     the document. Rewriting a flagged line re-runs the deterministic rules
+     on it and answers "is it better now?" right under the line.
    - diff: GitHub-PR-style review of every change, with inline revert.
 
    A saved edit becomes a fix like any other, keyed on the line's pre-fix
    original (data-source, set server side), so editing an already-revised
-   line replaces its fix instead of stacking. Empty edits are rejected;
-   deleting content is not a side effect we allow.
+   line replaces its fix instead of stacking. Clearing a line deletes it: the
+   fix carries an empty revision, the server renders nothing for it, and the
+   diff lists it under "removed" with a revert.
 
    The document renders in a shadow root, not an iframe: same style
    isolation, but it paints and scrolls like normal content. All CV content
@@ -40,6 +41,10 @@ const quietAction =
   "shrink-0 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 const CHIP = "shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
+
+// A4 at 96dpi is 1123px; +2 for the pane's borders. The pane grows with the
+// document up to this, then scrolls, so one page is never taller than a page.
+const MAX_PANE_PX = 1125;
 
 /* GitHub-PR-style diff, in the CV's own layout: changed lines show the
    original struck through in red above the replacement in green, with the
@@ -57,9 +62,37 @@ const DIFF_CSS = `
   .diff-add-inline { background: #e9f0e5; border-radius: 2px; padding: 0 3px; }
   .diff-revert { margin-left: 6px; padding: 0 5px; border: 1px solid #ddd8d1; border-radius: 3px; background: #ffffff; font-family: "Liberation Sans", Arial, sans-serif; font-size: 8.5px; color: #55504a; cursor: pointer; vertical-align: middle; }
   .diff-revert:hover { color: #c25450; border-color: #c25450; }
+  .diff-removed { margin-top: 16px; border-top: 1px dashed #a89f94; padding-top: 8px; }
+  .diff-removed .dr-title { font-family: "Liberation Sans", Arial, sans-serif; font-weight: bold; font-size: 8.5pt; letter-spacing: 0.5px; color: #55504a; margin: 0 0 4px; }
 `;
 
-function transformToDiff(doc: Document) {
+/* Deleted lines have no place left in the document, so the review lists them
+   at the end. Same struck-through treatment and same revert button, which is
+   the only way back once the line is gone from the page. */
+function appendRemoved(doc: Document, deletions: ApprovedFix[]) {
+  if (deletions.length === 0) return;
+  const block = doc.createElement("div");
+  block.className = "diff-removed";
+  const title = doc.createElement("p");
+  title.className = "dr-title";
+  title.textContent = "REMOVED";
+  block.appendChild(title);
+  for (const fix of deletions) {
+    const row = doc.createElement("p");
+    row.className = "diff-del";
+    row.textContent = fix.original.replace(/\s+/g, " ").trim();
+    const revert = doc.createElement("button");
+    revert.type = "button";
+    revert.className = "diff-revert";
+    revert.setAttribute("data-revert", fix.original);
+    revert.textContent = "revert";
+    row.appendChild(revert);
+    block.appendChild(row);
+  }
+  doc.body.appendChild(block);
+}
+
+function transformToDiff(doc: Document, deletions: ApprovedFix[]) {
   // review mode: no section controls, no add slots, no editing handles
   doc.querySelectorAll(".sec-controls, .add-slot").forEach((el) => el.remove());
   doc
@@ -96,18 +129,126 @@ function transformToDiff(doc: Document) {
   doc
     .querySelectorAll("[data-source]")
     .forEach((el) => el.removeAttribute("data-source"));
+  appendRemoved(doc, deletions);
 }
 
 // findingKey() is pipe-delimited, so a line carrying several findings needs
 // a separator that can't appear inside a key.
 const KEY_SEPARATOR = "\u001f";
 
+/* Bold, the only formatting the editor offers. It travels as **markers** in
+   the fix text, never as HTML: the editor stays plaintext-only (so nothing
+   pasted can carry markup) and the server escapes the text before turning
+   the markers into <strong>. You see the markers while typing and real bold
+   the moment the line is saved, the way editing markdown works.
+
+   MARKER must match BOLD_MARKER in api/app/services/export_pdf.py. */
+const MARKER = "**";
+
+/* The line's text with its bold turned back into markers, so reopening a
+   line for editing shows what the fix actually holds. Only bold the user
+   asked for carries the class; the skills section's inferred category label
+   is left alone. */
+function markerText(line: HTMLElement): string {
+  let text = "";
+  for (const node of line.childNodes) {
+    const content = node.textContent ?? "";
+    const element = node instanceof HTMLElement ? node : null;
+    text +=
+      element?.tagName === "STRONG" && element.classList.contains("bold")
+        ? MARKER + content + MARKER
+        : content;
+  }
+  return text;
+}
+
+/** The character offset of a position inside a line's text. */
+function offsetOf(line: HTMLElement, node: Node, nodeOffset: number): number {
+  if (node === line) {
+    return nodeOffset === 0 ? 0 : (line.textContent ?? "").length;
+  }
+  let offset = 0;
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  let current = walker.nextNode();
+  while (current) {
+    if (current === node) return offset + nodeOffset;
+    offset += (current.textContent ?? "").length;
+    current = walker.nextNode();
+  }
+  return offset;
+}
+
+/* Wraps the selection in markers, or takes them off when they're already
+   there, whether the selection includes them ("**Senior**") or sits inside
+   them (just the word selected). With nothing selected it toggles the whole
+   line, which is what a bare Cmd+B on a skills label or a role title should
+   do. */
+/* Chromium exposes ShadowRoot.getSelection; Firefox reports shadow nodes on
+   the document selection instead. */
+function selectionIn(root: ShadowRoot): Selection | null {
+  const scoped = (
+    root as ShadowRoot & { getSelection?: () => Selection | null }
+  ).getSelection;
+  return scoped ? scoped.call(root) : getSelection();
+}
+
+function toggleBold(root: ShadowRoot, line: HTMLElement) {
+  const text = line.textContent ?? "";
+  const selection = selectionIn(root);
+  const range =
+    selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+  let start = 0;
+  let end = text.length;
+  if (
+    range &&
+    !range.collapsed &&
+    line.contains(range.startContainer) &&
+    line.contains(range.endContainer)
+  ) {
+    start = offsetOf(line, range.startContainer, range.startOffset);
+    end = offsetOf(line, range.endContainer, range.endOffset);
+  }
+  const before = text.slice(0, start);
+  const middle = text.slice(start, end);
+  const after = text.slice(end);
+  if (!middle.trim()) return;
+
+  // Markers never nest: a selection that already carries bold anywhere
+  // inside it comes off, which is also what makes a bare toggle on a
+  // partly-bolded line mean "clear the bold" instead of mangling it.
+  const bare = middle.split(MARKER).join("");
+  let next: string;
+  let marked: string;
+  if (bare !== middle) {
+    marked = bare;
+    next = before + marked + after;
+  } else if (before.endsWith(MARKER) && after.startsWith(MARKER)) {
+    marked = middle;
+    next =
+      before.slice(0, -MARKER.length) + middle + after.slice(MARKER.length);
+    start -= MARKER.length;
+  } else {
+    marked = MARKER + middle + MARKER;
+    next = before + marked + after;
+  }
+  line.textContent = next;
+
+  // keep the same words selected, so pressing it again undoes it
+  const textNode = line.firstChild;
+  if (!selection || !textNode) return;
+  const restored = document.createRange();
+  restored.setStart(textNode, start);
+  restored.setEnd(textNode, start + marked.length);
+  selection.removeAllRanges();
+  selection.addRange(restored);
+}
+
 /* Problems mode, editor-style: the offending text gets a wavy underline in
    its severity colour, hovering it opens a diagnostic tooltip with the
    message and the rule id, and clicking it opens the line for editing.
-   Findings with no line to sit under become end notes. The tooltip is a
-   single floating element positioned by script, never a child of an
-   editable line — nesting it would put tooltip text inside the fix. */
+   The tooltip is a single floating element positioned by script, never a
+   child of an editable line — nesting it would put tooltip text inside the
+   fix. */
 const PROBLEMS_CSS = `
   [data-prob-msg] {
     text-decoration: underline wavy var(--prob-color);
@@ -134,6 +275,12 @@ const PROBLEMS_CSS = `
     color: #1c1a18;
   }
   .prob-tip .tip-rule { color: #98928a; white-space: nowrap; }
+  .prob-tip .tip-good {
+    margin: 5px 0 0;
+    padding-top: 5px;
+    border-top: 1px solid #eee9e3;
+    color: #4a6b47;
+  }
   .prob-tip .tip-actions { margin-top: 5px; display: flex; gap: 10px; }
   .prob-tip button {
     padding: 1px 6px;
@@ -160,9 +307,6 @@ const PROBLEMS_CSS = `
   }
   li.verdict { list-style: none; }
   li.verdict::before { content: none; }
-  .end-notes { margin-top: 16px; border-top: 1px dashed #a89f94; padding-top: 8px; }
-  .end-notes .en-title { font-family: "Liberation Sans", Arial, sans-serif; font-weight: bold; font-size: 8.5pt; letter-spacing: 0.5px; color: #55504a; margin: 0 0 4px; }
-  .end-notes p.en-item { font-family: "Liberation Sans", Arial, sans-serif; font-size: 8.5pt; line-height: 1.45; color: #55504a; margin-top: 3px; }
 `;
 
 /* Verdicts answer an action the user just took, so unlike findings they are
@@ -175,13 +319,16 @@ function attachVerdict(doc: Document, target: HTMLElement, text: string) {
   target.after(note);
 }
 
+/* Annotates the document in place and returns the notes that had no line to
+   sit under (a missing phone number, an advisory about the whole CV). Those
+   are the tool talking, not the CV, so they never get drawn into the page. */
 function transformToProblems(
   doc: Document,
   findings: Finding[],
   advisories: string[],
   feedback: Map<string, string>,
   ignored: Set<string>,
-) {
+): string[] {
   const lines = [...doc.querySelectorAll<HTMLElement>("[data-source]")];
 
   const lineFor = (finding: Finding): HTMLElement | null => {
@@ -237,9 +384,11 @@ function transformToProblems(
     target.dataset.probMsg = existing
       ? `${existing}\n${finding.message}`
       : finding.message;
-    const rule = finding.rule ?? "parse";
     const rules = target.dataset.probRule;
-    target.dataset.probRule = rules ? `${rules},${rule}` : rule;
+    target.dataset.probRule = rules ? `${rules},${finding.rule}` : finding.rule;
+    if (finding.fix_hint && !target.dataset.probFix) {
+      target.dataset.probFix = finding.fix_hint;
+    }
     const keys = target.dataset.probKey;
     target.dataset.probKey = keys
       ? `${keys}${KEY_SEPARATOR}${findingKey(finding)}`
@@ -258,21 +407,7 @@ function transformToProblems(
   }
 
   for (const advisory of advisories) endNotes.push(advisory);
-  if (endNotes.length > 0) {
-    const block = doc.createElement("div");
-    block.className = "end-notes";
-    const title = doc.createElement("p");
-    title.className = "en-title";
-    title.textContent = "NOT ON A LINE";
-    block.appendChild(title);
-    for (const text of endNotes) {
-      const item = doc.createElement("p");
-      item.className = "en-item";
-      item.textContent = text;
-      block.appendChild(item);
-    }
-    doc.body.appendChild(block);
-  }
+  return endNotes;
 }
 
 /* "Is it better now?" — composed from what the line's parse-time rules
@@ -420,9 +555,21 @@ export function ExportPreview({
   // bumping the tick re-projects the document with fresh verdicts
   const feedbackRef = useRef<Map<string, string>>(new Map());
   const [lintTick, setLintTick] = useState(0);
+  // problems with no line to sit under, shown under the pane instead of
+  // inside the document. Dismissal remembers the text it dismissed, so a
+  // different set of notes comes back rather than staying hidden.
+  const [offPageNotes, setOffPageNotes] = useState<string[]>([]);
+  const [dismissedNotes, setDismissedNotes] = useState("");
   // no changes left = nothing to diff
   const mode = viewMode === "diff" && fixes.length === 0 ? "preview" : viewMode;
-  const visibleProblems = result.findings.filter(
+  // a fix with nothing on the other side is a deletion. Complaints about a
+  // line that no longer exists are moot, so they leave the report with it.
+  const deletions = fixes.filter((f) => !f.revised);
+  const deletedText = new Set(deletions.map((f) => f.original.slice(0, 60)));
+  const liveFindings = result.findings.filter(
+    (f) => !deletedText.has(f.detected_value),
+  );
+  const visibleProblems = liveFindings.filter(
     (f) => !ignored.has(findingKey(f)),
   ).length;
   const hostRef = useRef<HTMLDivElement>(null);
@@ -445,6 +592,7 @@ export function ExportPreview({
   const previewRef = useRef<PreviewResponse | null>(null);
   const editWiredRef = useRef(false);
   const tipRef = useRef<HTMLElement | null>(null);
+  const barRef = useRef<HTMLElement | null>(null);
   // The one line being edited right now: starting an edit elsewhere commits
   // it first, so an edit can never be left dangling (blur alone isn't a
   // reliable signal when the window loses focus).
@@ -568,6 +716,13 @@ export function ExportPreview({
           row.textContent = message;
           tip.appendChild(row);
         }
+        const fixPattern = line.dataset.probFix;
+        if (fixPattern) {
+          const better = document.createElement("p");
+          better.className = "tip-good";
+          better.textContent = `Better: ${fixPattern}`;
+          tip.appendChild(better);
+        }
         const rules = document.createElement("p");
         rules.className = "tip-rule";
         rules.style.margin = "3px 0 0";
@@ -583,7 +738,7 @@ export function ExportPreview({
         actions.appendChild(ignore);
         const hint = document.createElement("span");
         hint.className = "tip-rule";
-        hint.textContent = "click the line to edit it";
+        hint.textContent = "click to edit, clear it to delete";
         actions.appendChild(hint);
         tip.appendChild(actions);
 
@@ -593,13 +748,55 @@ export function ExportPreview({
       });
     }
 
+    function hidePopup() {
+      if (barRef.current) barRef.current.style.display = "none";
+    }
+
+    /* The bold popup, positioned over the selection like a word processor's.
+       It lives inside the sheet so it travels with the document as the pane
+       scrolls, and carries the inverse of the sheet's zoom so it stays the
+       same readable size however the sheet is scaled. That inverse also
+       scales its own offsets, hence multiplying them back. */
+    function showPopupOverSelection(line: HTMLElement) {
+      const bar = barRef.current;
+      const sheet = bar?.parentElement as HTMLElement | null;
+      if (!bar || !sheet) return;
+      const selection = selectionIn(root);
+      const range =
+        selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+      if (
+        !range ||
+        range.collapsed ||
+        !line.contains(range.startContainer) ||
+        !line.contains(range.endContainer)
+      ) {
+        hidePopup();
+        return;
+      }
+      const zoom = parseFloat(sheet.style.zoom) || 1;
+      bar.style.display = "flex";
+      bar.style.zoom = String(1 / zoom);
+      const box = range.getBoundingClientRect();
+      const sheetBox = sheet.getBoundingClientRect();
+      const barBox = bar.getBoundingClientRect();
+      const top = (box.top - sheetBox.top - barBox.height - 6) / zoom;
+      const left =
+        (box.left + box.width / 2 - sheetBox.left - barBox.width / 2) / zoom;
+      bar.style.top = `${Math.max(0, top) * zoom}px`;
+      bar.style.left = `${Math.max(0, left) * zoom}px`;
+    }
+
     function beginEdit(line: HTMLElement) {
       activeEditRef.current?.finish(true);
       // add slots ("+ phone") start empty: the placeholder is a prompt,
       // not content
       const isAdd = line.classList.contains("add-slot");
-      const before = line.textContent ?? "";
-      if (isAdd) line.textContent = "";
+      // edit the marker form, so bold already on the line survives a second
+      // edit instead of being flattened by plaintext-only. Backing out
+      // restores the rendered markup, markers and all, from this snapshot.
+      const beforeHtml = line.innerHTML;
+      const before = markerText(line);
+      line.textContent = isAdd ? "" : before;
       line.setAttribute("contenteditable", "plaintext-only");
       if (!line.isContentEditable) line.setAttribute("contenteditable", "true");
 
@@ -607,25 +804,36 @@ export function ExportPreview({
         if (activeEditRef.current?.el === line) activeEditRef.current = null;
         line.removeEventListener("blur", onBlur);
         line.removeEventListener("keydown", onKey);
+        document.removeEventListener("selectionchange", onSelectionChange);
         line.removeAttribute("contenteditable");
+        hidePopup();
         const revised = (line.textContent ?? "").replace(/\s+/g, " ").trim();
         const unchanged = revised === before.replace(/\s+/g, " ").trim();
-        // an empty edit is a delete, and deleting content is never a side
-        // effect: restore and do nothing
-        if (!commit || !revised || unchanged) {
-          line.textContent = before;
+        // escaped, changed nothing, or backed out of an add slot: put the
+        // line back. Clearing real text is a delete, and that does commit.
+        if (!commit || unchanged || (isAdd && !revised)) {
+          line.innerHTML = beforeHtml;
           return;
         }
         const original = line.dataset.source ?? before;
+        // clearing a field the user had ADDED just undoes the addition: the
+        // CV never had it, so it has nothing to report as removed
+        if (!revised && original.startsWith("__add-")) {
+          const added = fixesRef.current.find((f) => f.original === original);
+          if (added) onRevertRef.current(added);
+          return;
+        }
         onEditRef.current({
           where: line.dataset.where || "document",
-          rule: isAdd ? "added" : "edited",
+          rule: isAdd ? "added" : revised ? "edited" : "deleted",
           original,
           revised,
         });
         // the rewrite loop: re-run the deterministic rules on the new line
-        // and answer under it (bullets and summary only; problems view)
+        // and answer under it (bullets and summary only; problems view).
+        // Nothing to re-check when the line is gone.
         if (
+          revised &&
           modeRef.current === "problems" &&
           !isAdd &&
           (line.tagName === "LI" || line.dataset.where === "summary")
@@ -634,14 +842,13 @@ export function ExportPreview({
           const priorRules = resultRef.current.findings
             .filter(
               (f) =>
-                f.rule !== null &&
                 f.detected_value &&
                 (original.slice(0, 60) === f.detected_value ||
                   // no-metric is role-level: it belongs to every bullet
                   // in that role
                   (f.rule === "no-metric" && f.detected_value === where)),
             )
-            .map((f) => f.rule as string);
+            .map((f) => f.rule);
           lintLine(revised)
             .then((lint) => {
               feedbackRef.current.set(original, verdictFor(priorRules, lint));
@@ -653,6 +860,7 @@ export function ExportPreview({
         }
       };
       const onBlur = () => finish(true);
+      const onSelectionChange = () => showPopupOverSelection(line);
       const onKey = (event: KeyboardEvent) => {
         if (event.key === "Enter") {
           event.preventDefault();
@@ -662,27 +870,42 @@ export function ExportPreview({
           event.preventDefault();
           finish(false);
           line.blur();
+        } else if ((event.metaKey || event.ctrlKey) && event.key === "b") {
+          // plaintext-only kills the browser's own bold command, which is
+          // the point: ours edits the text, so it survives as a fix
+          event.preventDefault();
+          toggleBold(root, line);
+          // the markers moved the words, so the popup follows them
+          showPopupOverSelection(line);
         }
       };
       activeEditRef.current = { el: line, finish };
       line.addEventListener("blur", onBlur);
       line.addEventListener("keydown", onKey);
       line.focus();
+
+      // the bold popup follows the selection, so it appears the moment
+      // there is something to bold and goes away when there isn't
+      document.addEventListener("selectionchange", onSelectionChange);
     }
 
     const doc = new DOMParser().parseFromString(preview.html, "text/html");
     const style = doc.querySelector("style")?.textContent ?? "";
     let extraCss = "";
     if (mode === "diff") {
-      transformToDiff(doc);
+      transformToDiff(doc, deletions);
       extraCss = DIFF_CSS;
     } else if (mode === "problems") {
-      transformToProblems(
+      const notes = transformToProblems(
         doc,
-        result.findings,
+        liveFindings,
         result.score?.advisories ?? [],
         feedbackRef.current,
         ignored,
+      );
+      // set only on a real change: this runs inside the projection effect
+      setOffPageNotes((prev) =>
+        prev.join("\n") === notes.join("\n") ? prev : notes,
       );
       extraCss = PROBLEMS_CSS;
     }
@@ -698,14 +921,38 @@ export function ExportPreview({
       tipRef.current = null;
     }
 
-    // page edges only make sense for the real document flow
+    // The editing toolbar, one per rendered document. It floats over the
+    // line being edited rather than living inside it, so its markup can
+    // never land in the fix text.
+    if (mode !== "diff") {
+      const bar = document.createElement("div");
+      bar.className = "edit-bar";
+      const bold = document.createElement("button");
+      bold.type = "button";
+      bold.textContent = "B";
+      bold.setAttribute("aria-label", "Bold the selection");
+      bar.append(bold);
+      // mousedown, not click, and default-prevented: the line must keep
+      // focus and its selection, or there would be nothing to bold
+      bold.addEventListener("mousedown", (event) => {
+        event.preventDefault();
+        const editing = activeEditRef.current?.el;
+        if (!editing) return;
+        toggleBold(root, editing);
+        showPopupOverSelection(editing);
+      });
+      sheet.appendChild(bar);
+      barRef.current = bar;
+    } else {
+      barRef.current = null;
+    }
+
+    // How many pages the download has is WeasyPrint's answer, not something
+    // to re-derive here: a sheet of paper is at least one page tall by
+    // design, so measuring the sheet marked a page 2 on every CV. Only a
+    // document that really paginates gets an edge.
     if (mode === "preview") {
-      const sheetHeight = sheet.scrollHeight;
-      for (
-        let page = 1;
-        preview.vmargin_px + page * preview.page_content_px < sheetHeight;
-        page++
-      ) {
+      for (let page = 1; page < preview.pages; page++) {
         const edge = document.createElement("div");
         edge.className = "page-edge";
         edge.style.top = `${preview.vmargin_px + page * preview.page_content_px}px`;
@@ -721,6 +968,12 @@ export function ExportPreview({
       // instead of blowing the type up.
       const fit = host.clientWidth / preview.sheet_width_px;
       sheet.style.zoom = String(Math.min(1, fit));
+      // The pane hugs the scaled document: no dead paper under a short CV,
+      // and a long one scrolls rather than ending at one page's worth of
+      // height with the rest out of reach.
+      const visible = Math.ceil(sheet.getBoundingClientRect().height) + 2;
+      const height = `${Math.min(visible, MAX_PANE_PX)}px`;
+      if (host.style.height !== height) host.style.height = height;
     };
     applyZoom();
     const observer = new ResizeObserver(applyZoom);
@@ -744,7 +997,9 @@ export function ExportPreview({
             </h3>
             <StatusChip preview={preview} updating={updating} />
           </div>
-          <div className="flex shrink-0 items-center gap-3">
+          {/* wraps rather than shrinking: on a phone the download button
+              used to sit off the right edge of the screen */}
+          <div className="flex flex-wrap items-center justify-end gap-3">
             {mode === "problems" && ignored.size > 0 && (
               <button
                 onClick={() => ignored.forEach((key) => onToggleIgnore(key))}
@@ -768,6 +1023,13 @@ export function ExportPreview({
             </button>
           </div>
         </div>
+        {/* the editing affordances, until the first change proves they landed */}
+        {fixes.length === 0 && mode !== "diff" && (
+          <p className="mt-2 font-mono text-xs text-ink-faint">
+            click a line to edit it · select text to bold it · clear a line to
+            delete it
+          </p>
+        )}
       </div>
 
       {error ? (
@@ -779,11 +1041,36 @@ export function ExportPreview({
           ref={hostRef}
           role="document"
           aria-label="Preview of the PDF download"
-          // A4 at 96dpi is 1123px; +2px for the pane's own borders, so a
-          // one-page CV fits exactly and no scrollbar appears.
-          className="h-[80vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated lg:h-[1125px]"
+          // Height is set from the scaled document (see applyZoom); this is
+          // the pre-paint placeholder. The stable scrollbar gutter keeps the
+          // width fixed, so a scrollbar appearing can't re-trigger the fit.
+          className="h-[60vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated [scrollbar-gutter:stable] lg:h-[1125px]"
         />
       )}
+
+      {mode === "problems" &&
+        offPageNotes.length > 0 &&
+        dismissedNotes !== offPageNotes.join("\n") && (
+          <div className="mt-3 flex items-start gap-3 rounded-md border border-warn/40 bg-warn/10 px-4 py-3">
+            <ul className="min-w-0 flex-1 space-y-1">
+              {offPageNotes.map((note) => (
+                <li
+                  key={note}
+                  className="text-sm leading-relaxed text-ink-soft"
+                >
+                  {note}
+                </li>
+              ))}
+            </ul>
+            <button
+              onClick={() => setDismissedNotes(offPageNotes.join("\n"))}
+              aria-label="Dismiss these notes"
+              className={quietAction}
+            >
+              close
+            </button>
+          </div>
+        )}
     </aside>
   );
 }

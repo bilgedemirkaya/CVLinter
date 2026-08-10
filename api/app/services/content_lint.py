@@ -17,9 +17,21 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.models import SECTION_HEADING_MARKERS, Finding, ParseResponse, Severity
+from app.models import (
+    SECTION_HEADING_MARKERS,
+    Finding,
+    ParseResponse,
+    Severity,
+    heading_spans,
+)
+from app.rules import fix_hint
 from app.services.findings import SUSPECT_SKILL_CATEGORIES
-from app.services.text_match import is_acronym_of, tokens, tokens_overlap
+from app.services.text_match import (
+    is_acronym_of,
+    tokens,
+    tokens_overlap,
+    without_bold,
+)
 
 # --- knobs (published on /guide) ---------------------------------------------
 
@@ -77,6 +89,7 @@ def content_finding(
     return Finding(
         lane="content",
         rule=rule,
+        fix_hint=fix_hint(rule),
         field_path=field_path,
         severity=severity,
         detected_value=str(detected) if detected is not None else "(empty)",
@@ -107,7 +120,9 @@ def lint_line(text: str) -> LineLint:
     """The per-bullet deterministic rules, phrased line-local (no role
     label: the caller is looking at the line). Same constants as the
     report's rules; a rewrite that clears a rule here clears it there."""
-    line = " ".join(text.split())
+    # the editor's bold markers are formatting, not words: a bolded opener
+    # is still an opener
+    line = " ".join(without_bold(text).split())
     hits: list[LineHit] = []
     lowered = line.lower()
     opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
@@ -305,9 +320,9 @@ def _evidence_text(parsed: ParseResponse) -> str:
     return " ".join(parts).lower()
 
 
-# Uppercase headings that end a skills section when slicing raw text —
-# sections that conventionally follow it. Title-case subsection labels inside
-# a skills block ("Languages:") don't match; headings are matched uppercase.
+# Headings that end a skills section when slicing raw text: the sections that
+# conventionally follow it. A category label inside the skills block
+# ("Languages: Go, Python") is excluded by the colon, not by its case.
 _SKILLS_SECTION_END_MARKERS = (
     SECTION_HEADING_MARKERS["experience"]
     + SECTION_HEADING_MARKERS["education"]
@@ -333,16 +348,16 @@ def skills_section_text(doc: dict[str, Any]) -> str | None:
     raw_text = (doc.get("data") or {}).get("rawText")
     if not isinstance(raw_text, str):
         return None
-    starts = [
-        i for m in SECTION_HEADING_MARKERS["skills"] if (i := raw_text.find(m)) != -1
-    ]
+    starts = heading_spans(raw_text, SECTION_HEADING_MARKERS["skills"])
     if not starts:
         return None
-    start = min(starts)
+    start, body = starts[0]
     ends = [
-        i
-        for m in _SKILLS_SECTION_END_MARKERS
-        if (i := raw_text.find(m, start + 1)) != -1
+        s
+        for s, _ in heading_spans(
+            raw_text, _SKILLS_SECTION_END_MARKERS, allow_colon=False
+        )
+        if s >= body
     ]
     return raw_text[start : min(ends)] if ends else raw_text[start:]
 

@@ -34,3 +34,14 @@ def is_acronym_of(raw: str, name: str) -> bool:
     letters = re.sub(r"[^a-z]", "", raw.lower())
     initials = "".join(w[0] for w in re.findall(r"[a-z]+", name.lower()))
     return len(letters) > 1 and initials in (letters, letters.rstrip("s"))
+
+
+# The preview's inline editor marks bold with **markers** (export_pdf turns
+# them into <strong>). They live in the fix text, so anything that reads that
+# text as prose has to look past them: a bolded opener is still an opener.
+BOLD_MARKER = "**"
+BOLD_PATTERN = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
+
+
+def without_bold(text: str) -> str:
+    return BOLD_PATTERN.sub(r"\1", text)

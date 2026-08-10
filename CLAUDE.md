@@ -51,7 +51,8 @@ See ROADMAP.md for the phase plan and locked decisions. The bar now is productio
 /
 ├── web/          # Next.js frontend (Vercel)
 └── api/          # FastAPI backend (Fly.io)
-    ├── app/          # models + services (parsing, findings, lint, score, telemetry)
+    ├── app/          # models, rules.py (the rule catalog), services
+    │                 # (parsing, findings, lint, score, export, telemetry)
     ├── tests/        # offline, fixture-driven
     ├── scripts/      # corpus tooling (report_signals, save_fixture)
     └── .cache/       # local parse/LLM cache — PII, never committed or shipped
@@ -69,6 +70,17 @@ Nothing lands red. Before finishing any change:
   (on macOS prefix with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` — WeasyPrint
   needs Homebrew's Pango; `brew install pango` once per machine)
 - **web:** `pnpm exec tsc --noEmit && pnpm exec eslint .` (never `pnpm build` while a dev server is running)
+
+### Adding or changing a rule
+
+`api/app/rules.py` is the only place a check is described. Adding a rule
+means adding a catalog entry (id, lane, why it matters, a before/after fix
+pattern, a priority) — a finding whose rule isn't catalogued fails the
+tests, because it would reach the user with no fix to show. After any
+catalog change, regenerate the public list:
+`uv run python scripts/build_rule_catalog.py` (writes
+`web/src/data/rules.json`, which /guide renders) and
+`uv run python scripts/build_sample_report.py`.
 
 ### No speculative code
 

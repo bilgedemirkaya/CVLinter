@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import rules from "@/data/rules.json";
 
 export const metadata: Metadata = {
   title: "CV guide",
@@ -353,6 +354,49 @@ export default function GuidePage() {
           lists every service that touches your file.
         </li>
       </ul>
+
+      <h2
+        id="rules"
+        className="mb-3 mt-12 scroll-mt-6 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+      >
+        Every check, in fix order
+      </h2>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        All {rules.length} of them, generated from the same catalog the report
+        runs, so this list can&apos;t drift from the code. The order is the
+        order the report tells you to fix things in: a field the ATS read wrong
+        outranks a bullet that reads a little long.{" "}
+        <span className="font-mono text-ink">parse</span> means the machine
+        couldn&apos;t read it and it costs score;{" "}
+        <span className="font-mono text-ink">content</span> means it reads fine
+        but says less than it could, and never touches the score.
+      </p>
+      <ol className="mt-4 space-y-4">
+        {rules.map((rule) => (
+          <li key={rule.id} className="border-t border-line pt-3">
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="w-14 shrink-0 font-mono text-xs text-ink-faint">
+                {rule.lane}
+              </span>
+              <span className="font-mono text-sm text-ink">{rule.title}</span>
+              <span className="font-mono text-xs text-ink-faint">
+                cvlinter({rule.id})
+              </span>
+            </div>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              {rule.why}
+            </p>
+            {rule.bad && (
+              <p className="mt-1.5 font-mono text-xs leading-relaxed text-ink-faint">
+                <span className="text-error">before</span> {rule.bad}
+              </p>
+            )}
+            <p className="mt-0.5 font-mono text-xs leading-relaxed text-ink-soft">
+              <span className="text-good">after</span> {rule.good}
+            </p>
+          </li>
+        ))}
+      </ol>
 
       <Eyebrow>Using a chatbot instead</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">

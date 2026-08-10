@@ -47,7 +47,7 @@
       "name": "Meshpad",
       "description": "Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)",
       "bullets": [],
-      "url": "github.com/jordanreyes/meshpad)",
+      "url": "github.com/jordanreyes/meshpad",
       "start_date": null,
       "end_date": null
     }
@@ -132,25 +132,27 @@
   "findings": [
     {
       "lane": "parse",
-      "rule": null,
+      "rule": "skill-misread",
       "field_path": "skills[9]",
       "severity": "error",
       "detected_value": "Water Supply",
       "message": "\"Lovable\" was read as \"Water Supply\", an Energy and Utilities skill, which doesn't belong on a software CV.",
       "why_it_matters": "Keyword matching runs on the normalized skill, not your words. Recruiters searching for what you actually wrote won't find this.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Write the tool's full canonical name so normalization has nothing to guess: Google Cloud Platform (GCP), not GCP alone."
     },
     {
       "lane": "parse",
-      "rule": null,
+      "rule": "missing-phone",
       "field_path": "contact.phone",
       "severity": "warning",
       "detected_value": "(empty)",
       "message": "No phone number was extracted.",
       "why_it_matters": "Recruiters expect one; some ATS filters treat a missing phone as an incomplete profile.",
       "affects_single_item": false,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Include the country code: +49 151 234 5678"
     },
     {
       "lane": "content",
@@ -161,7 +163,8 @@
       "message": "A bullet under Nova Analytics opens with \"responsible for\". That describes responsibility, not impact.",
       "why_it_matters": "Recruiters skim for outcomes; a weak opener buries yours behind filler.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Cut the ingestion pipeline's failure rate 40% by adding retries and dead-letter queues."
     },
     {
       "lane": "content",
@@ -172,7 +175,8 @@
       "message": "No bullet under Brightcart shows a measurable outcome.",
       "why_it_matters": "Numbers are what make claims credible: scale, speed, money, users, anything countable.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users."
     },
     {
       "lane": "content",
@@ -183,7 +187,8 @@
       "message": "Your summary leans on \"passionate\", \"proven track record\", self-description a recruiter can't verify.",
       "why_it_matters": "The summary is prime real estate; generic adjectives spend it saying nothing your bullets don't have to prove anyway.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Senior full-stack engineer, 6 years on consumer products, TypeScript and Go, real-time systems at 250M-user scale."
     },
     {
       "lane": "content",
@@ -194,7 +199,8 @@
       "message": "A bullet under Brightcart uses first person.",
       "why_it_matters": "CV convention is implied first person; \"I\" reads as unedited.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Drop the pronoun: \"Designed the checkout test framework\", not \"I designed the checkout test framework\"."
     },
     {
       "lane": "content",
@@ -205,7 +211,8 @@
       "message": "A bullet under Brightcart runs 46 words. Consider splitting it.",
       "why_it_matters": "Bullets over a couple of lines stop being skimmable and stop being read.",
       "affects_single_item": true,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Split it: one claim per bullet, under about 30 words."
     },
     {
       "lane": "content",
@@ -216,7 +223,8 @@
       "message": "Listed in skills but not shown in any bullet: Python, Go, React, Next.js, AWS, Docker, Terraform.",
       "why_it_matters": "A recruiter can't verify a skill no experience demonstrates; the strongest skills sections are receipts for the bullets.",
       "affects_single_item": false,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Either show the skill in a bullet, or drop it from the list."
     },
     {
       "lane": "content",
@@ -227,7 +235,8 @@
       "message": "In your bullets but not your skills section: Postgres.",
       "why_it_matters": "Keyword filters usually run on the skills section; tech that only lives in prose can be missed.",
       "affects_single_item": false,
-      "confidence": null
+      "confidence": null,
+      "fix_hint": "Add it to the skills section under the right category."
     }
   ],
   "score": {

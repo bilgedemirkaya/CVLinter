@@ -5,7 +5,7 @@ import io
 
 from pypdf import PdfReader
 
-from app.models import ApprovedFix, ParseResponse
+from app.models import ApprovedFix, ParseResponse, Project
 from app.services.export_pdf import render_pdf
 
 
@@ -52,6 +52,14 @@ def _text(pdf_bytes: bytes) -> str:
     assert pdf_bytes.startswith(b"%PDF"), "not a PDF"
     reader = PdfReader(io.BytesIO(pdf_bytes))
     return "\n".join(page.extract_text() for page in reader.pages)
+
+
+def _document_for(cv, fixes):
+    """The PDF's own HTML (no editing handles), for asserting on real links."""
+    from app.services.export_pdf import _document, apply_fixes
+
+    overrides = {f.original: f.revised for f in fixes}
+    return _document(apply_fixes(cv, fixes), frozenset(), overrides=overrides)
 
 
 def test_export_renders_selectable_text():
@@ -338,3 +346,338 @@ def test_skills_lines_are_editable_and_overridable():
     ]
     text = _text(render_pdf(_cv(raw=raw), fixes))
     assert "Languages: Python, TypeScript, Rust" in text
+
+
+def _deleted(original: str) -> ApprovedFix:
+    """Clearing a line in the preview is a fix with nothing on the other
+    side: an empty revision means remove this, not "keep the original"."""
+    return ApprovedFix(original=original, revised="")
+
+
+def test_deleting_a_bullet_removes_it():
+    text = _text(
+        render_pdf(
+            _cv(), [_deleted("Built a CI/CD pipeline deploying 8 QA environments")]
+        )
+    )
+    assert "CI/CD pipeline" not in text
+    # the role it belonged to stays
+    assert "Senior Frontend Engineer" in text
+
+
+def test_deleting_the_summary_drops_the_section():
+    from app.services.export_pdf import render_preview
+
+    fixes = [_deleted("Senior engineer with 5+ years at consumer scale.")]
+    text = _text(render_pdf(_cv(), fixes))
+    assert "consumer scale" not in text
+    assert "SUMMARY" not in text
+    # and the move controls stop offering a section that isn't there
+    assert "summary" not in render_preview(_cv(), fixes).sections
+
+
+def test_deleting_a_heading_removes_its_whole_section():
+    """A body with no heading extracts worse than no section at all, so
+    clearing the heading is how you drop a section."""
+    from app.services.export_pdf import render_preview
+
+    fixes = [_deleted("EDUCATION")]
+    text = _text(render_pdf(_cv(), fixes))
+    assert "EDUCATION" not in text
+    assert "Northeastern" not in text
+    assert "education" not in render_preview(_cv(), fixes).sections
+    # unrelated sections are untouched
+    assert "EXPERIENCE" in text
+
+
+def test_deleting_an_entry_head_and_its_bullets_drops_the_entry():
+    fixes = [
+        _deleted("Senior Frontend Engineer"),
+        _deleted("Chess.com"),
+        _deleted("Nov 2021 – Present"),
+        _deleted("Built a CI/CD pipeline deploying 8 QA environments"),
+    ]
+    text = _text(render_pdf(_cv(), fixes))
+    for gone in ("Senior Frontend Engineer", "Chess.com", "Nov 2021", "CI/CD"):
+        assert gone not in text
+    # nothing left under the heading, so the heading goes too
+    assert "EXPERIENCE" not in text
+    # no placeholder invented in place of what was deleted
+    assert "Role" not in text
+
+
+def test_deleting_one_side_of_an_entry_head_leaves_no_dangling_comma():
+    text = _text(render_pdf(_cv(), [_deleted("Chess.com")]))
+    assert "Senior Frontend Engineer" in text
+    assert "Chess.com" not in text
+    assert "Senior Frontend Engineer," not in text
+
+
+def test_deleting_a_contact_field_removes_it_from_the_line():
+    text = _text(render_pdf(_cv(), [_deleted("+44 1234")]))
+    assert "+44 1234" not in text
+    assert "b@example.com" in text  # the rest of the contact line survives
+
+
+def test_deleting_the_name_offers_the_add_slot_again():
+    from app.services.export_pdf import render_preview
+
+    fixes = [_deleted("Jordan Reyes")]
+    html = render_preview(_cv(), fixes).html
+    assert "Jordan Reyes" not in html
+    assert 'class="add-slot" data-source="__add-name__"' in html
+    assert "Jordan Reyes" not in _text(render_pdf(_cv(), fixes))
+
+
+def test_deleting_every_skills_line_drops_the_skills_section():
+    from app.services.export_pdf import render_preview
+
+    raw = {
+        "data": {
+            "rawText": "EXPERIENCE\nChess.com\nTECHNICAL SKILLS\n"
+            "Languages: Python, TypeScript\nFrontend: Tailwind"
+        }
+    }
+    fixes = [_deleted("Languages: Python, TypeScript"), _deleted("Frontend: Tailwind")]
+    text = _text(render_pdf(_cv(raw=raw), fixes))
+    assert "Python" not in text
+    assert "SKILLS" not in text
+    assert "skills" not in render_preview(_cv(raw=raw), fixes).sections
+
+
+def test_a_deletion_carries_no_edit_handles_into_the_preview():
+    """The wash and the data-source handles describe replacement text. An
+    empty revision has none, and must not tag unrelated lines."""
+    from app.services.export_pdf import render_preview
+
+    html = render_preview(_cv(), [_deleted("+44 1234")]).html
+    assert 'data-source=""' not in html
+
+
+def test_project_link_is_editable_and_lands_in_the_pdf():
+    """A project's link edits like any other field: plain text in the preview
+    so the editor gets the click, a real anchor in the download."""
+    from app.services.export_pdf import render_preview
+
+    html = render_preview(_cv(), []).html
+    assert 'data-source="github.com/jordan/visprobe"' in html
+    assert 'data-where="VisProbe"' in html
+
+    fixes = [
+        ApprovedFix(
+            original="github.com/jordan/visprobe", revised="github.com/jordan/visprobe2"
+        )
+    ]
+    pdf_html, _ = _document_for(_cv(), fixes)
+    assert 'href="https://github.com/jordan/visprobe2"' in pdf_html
+    assert "visprobe2" in _text(render_pdf(_cv(), fixes))
+
+
+def test_project_without_a_link_offers_an_add_slot():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv()
+    cv.projects[0].url = None
+    html = render_preview(cv, []).html
+    assert 'class="add-slot" data-source="__add-project-url-0__"' in html
+    assert "+ link" in html
+    # the prompt is preview-only and unparenthesised
+    assert "(+ link)" not in html
+    assert "+ link" not in _text(render_pdf(cv, []))
+
+    fixes = [
+        ApprovedFix(original="__add-project-url-0__", revised="github.com/jordan/new")
+    ]
+    pdf_html, _ = _document_for(cv, fixes)
+    assert 'href="https://github.com/jordan/new"' in pdf_html
+    assert "(" in render_preview(cv, fixes).html  # a real URL gets parentheses
+    assert "github.com/jordan/new" in _text(render_pdf(cv, fixes))
+
+
+def test_each_project_gets_its_own_link_slot():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv()
+    cv.projects[0].url = None
+    cv.projects.append(Project(name="Second", description="Another project"))
+    html = render_preview(cv, []).html
+    assert "__add-project-url-0__" in html
+    assert "__add-project-url-1__" in html
+
+
+def test_deleting_a_project_link_removes_it():
+    text = _text(render_pdf(_cv(), [_deleted("github.com/jordan/visprobe")]))
+    assert "github.com/jordan/visprobe" not in text
+    assert "VisProbe" in text  # the project itself survives
+    assert "github.com/jordan" in text  # an unrelated contact link is untouched
+
+
+def test_bold_markers_become_real_bold_in_both_renderings():
+    """Bold travels as **markers** in the fix text, so it survives a plain
+    string pipeline and lands as <strong> in the preview AND the PDF."""
+    from app.services.export_pdf import render_preview
+
+    fixes = [
+        ApprovedFix(
+            original="Built a CI/CD pipeline deploying 8 QA environments",
+            revised="Built a **CI/CD pipeline** deploying 8 QA environments",
+        )
+    ]
+    html = render_preview(_cv(), fixes).html
+    assert '<strong class="bold">CI/CD pipeline</strong>' in html
+    assert "**" not in html  # markers never reach the reader
+
+    pdf_html, _ = _document_for(_cv(), fixes)
+    assert '<strong class="bold">CI/CD pipeline</strong>' in pdf_html
+    text = _text(render_pdf(_cv(), fixes))
+    assert "Built a CI/CD pipeline deploying 8 QA environments" in text
+    assert "**" not in text
+
+
+def test_a_bolded_line_still_keys_on_its_pre_fix_original():
+    """Bolding is an edit like any other, so the line keeps keying on the
+    text the CV started with. Editing it again replaces that fix instead of
+    stacking a second one."""
+    from app.services.export_pdf import render_preview
+
+    fixes = [
+        ApprovedFix(original="Senior Frontend Engineer", revised="**Staff** Engineer")
+    ]
+    html = render_preview(_cv(), fixes).html
+    assert 'data-source="Senior Frontend Engineer"' in html
+    assert '<strong class="bold">Staff</strong> Engineer' in html
+
+
+def test_bold_markers_cannot_smuggle_markup():
+    """The whole security argument: escaping runs before the markers are
+    converted, so the only tag that can appear is the one we write."""
+    from app.services.export_pdf import render_preview
+
+    fixes = [
+        ApprovedFix(
+            original="Senior engineer with 5+ years at consumer scale.",
+            revised="**<script>alert(1)</script>** and <b>plain</b>",
+        )
+    ]
+    html = render_preview(_cv(), fixes).html
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+    assert "<b>" not in html
+    assert '<strong class="bold">&lt;script&gt;alert(1)&lt;/script&gt;</strong>' in html
+
+
+def test_pdf_metadata_carries_no_markers():
+    fixes = [ApprovedFix(original="Jordan Reyes", revised="**Jordan** Reyes")]
+    pdf_html, _ = _document_for(_cv(), fixes)
+    assert "<title>Jordan Reyes CV</title>" in pdf_html
+    assert "content='Jordan Reyes'" in pdf_html
+
+
+_SKILLS_RAW = {
+    "data": {
+        "rawText": "EXPERIENCE\nChess.com\nTECHNICAL SKILLS\n"
+        "Languages: Python, TypeScript\nFrontend: Tailwind"
+    }
+}
+
+
+def test_skills_section_offers_an_empty_row_to_add_one():
+    from app.services.export_pdf import render_preview
+
+    html = render_preview(_cv(raw=_SKILLS_RAW), []).html
+    assert 'class="add-slot" data-source="__add-skills-0__"' in html
+    assert "+ add a line" in html
+    # the prompt is preview-only
+    assert "add a line" not in _text(render_pdf(_cv(raw=_SKILLS_RAW), []))
+
+
+def test_an_added_skills_row_renders_and_exports():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv(raw=_SKILLS_RAW)
+    fixes = [
+        ApprovedFix(original="__add-skills-0__", revised="Testing: pytest, Vitest")
+    ]
+    html = render_preview(cv, fixes).html
+    # the label bolds like the CV's own rows do, so the text is split by the tag
+    assert "<strong>Testing:</strong> pytest, Vitest" in html
+    # and a fresh empty row appears after it
+    assert 'data-source="__add-skills-1__"' in html
+
+    text = _text(render_pdf(cv, fixes))
+    assert "Testing: pytest, Vitest" in text
+    assert "__add-skills" not in text
+
+
+def test_added_skills_rows_keep_their_order_and_can_be_deleted():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv(raw=_SKILLS_RAW)
+    fixes = [
+        ApprovedFix(original="__add-skills-0__", revised="Testing: pytest"),
+        ApprovedFix(original="__add-skills-1__", revised="Cloud: Fly.io"),
+    ]
+    html = render_preview(cv, fixes).html
+    assert html.index("<strong>Testing:</strong>") < html.index(
+        "<strong>Cloud:</strong>"
+    )
+    assert 'data-source="__add-skills-2__"' in html
+
+    # clearing one drops it, and its key stays spent
+    dropped = render_preview(cv, [*fixes[:1], _deleted("__add-skills-1__")]).html
+    assert "Fly.io" not in dropped
+    assert "<strong>Testing:</strong> pytest" in dropped
+    assert 'data-source="__add-skills-2__"' in dropped
+
+
+def test_explicit_bold_wins_over_the_inferred_category_label():
+    from app.services.export_pdf import render_preview
+
+    cv = _cv(raw=_SKILLS_RAW)
+    fixes = [
+        ApprovedFix(
+            original="Languages: Python, TypeScript",
+            revised="Languages: **Python**, TypeScript",
+        )
+    ]
+    html = render_preview(cv, fixes).html
+    assert '<strong class="bold">Python</strong>' in html
+    # the inferred label is not marked as the user's own bold
+    assert "<strong>Languages:</strong>" not in html
+
+
+def test_deleting_every_skills_row_removes_the_section_from_the_preview_too():
+    """The preview and the download must agree on whether a section exists,
+    so the empty add row cannot keep an emptied section alive."""
+    from app.services.export_pdf import render_preview
+
+    cv = _cv(raw=_SKILLS_RAW)
+    fixes = [_deleted("Languages: Python, TypeScript"), _deleted("Frontend: Tailwind")]
+    preview = render_preview(cv, fixes)
+    assert "skills" not in preview.sections
+    assert "add a line" not in preview.html
+
+
+def test_the_skills_label_bold_is_not_marked_as_the_users_own():
+    """The editor turns <strong class="bold"> back into markers when a line
+    is reopened. The inferred category label must not carry that class, or
+    editing a skills line would silently make the label an explicit fix."""
+    from app.services.export_pdf import render_preview
+
+    html = render_preview(_cv(raw=_SKILLS_RAW), []).html
+    assert "<strong>Languages:</strong>" in html
+    assert '<strong class="bold">Languages:</strong>' not in html
+
+
+def test_a_title_the_user_ends_with_a_comma_does_not_get_a_second():
+    """The mapper strips extraction's separators; this is the other half, for
+    a comma the user types themselves. Asserted on the document, not the
+    extracted text: pypdf reads the space after a comma as positioning and
+    drops it."""
+    fixes = [
+        ApprovedFix(original="Senior Frontend Engineer", revised="Staff Engineer,")
+    ]
+    pdf_html, _ = _document_for(_cv(), fixes)
+    assert "Staff Engineer," in pdf_html
+    assert ",," not in pdf_html
+    assert ",," not in _text(render_pdf(_cv(), fixes))
