@@ -154,6 +154,55 @@ def _is_only_a_link(text: str) -> bool:
     return not rest
 
 
+# A link as CVs write it next to a project name, including the bare domains
+# URL_PATTERN deliberately refuses: "cv-linter.vercel.app" is indistinguishable
+# from "Node.js" by shape alone, so this pattern is only ever applied inside
+# the gap between a project's name and its first bullet, where a domain can't
+# be anything else.
+_PROJECT_LINK = re.compile(r"(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:/\S*)?", re.I)
+# how far past the name a link can sit before it stops being this project's
+_PROJECT_LINK_WINDOW = 90
+
+
+def _projects_slice(data: dict[str, Any]) -> str:
+    """The projects section as extracted, up to the next section's heading."""
+    raw = data.get("rawText")
+    if not isinstance(raw, str):
+        return ""
+    starts = heading_spans(raw, SECTION_HEADING_MARKERS["projects"])
+    if not starts:
+        return ""
+    _, body = starts[0]
+    ends = [
+        start
+        for section, headings in SECTION_HEADING_MARKERS.items()
+        if section != "projects"
+        for start, _ in heading_spans(raw, headings, allow_colon=False)
+        if start >= body
+    ]
+    return raw[body : min(ends)] if ends else raw[body:]
+
+
+def _project_link_from_raw(projects_text: str, name: str | None) -> str | None:
+    """The link a CV puts right after a project name.
+
+    Affinda returns it in neither projectTitle nor projectDescription: 51 of
+    53 project entries in the corpus came back with no link at all, while the
+    text sat in the extraction between the name and the first bullet. Losing
+    it means the exported CV drops the reader's only way to see the work.
+    Confirmed live 2026-09-02.
+    """
+    if not (name and projects_text):
+        return None
+    at = projects_text.find(name)
+    if at < 0:
+        return None
+    gap = projects_text[at + len(name) : at + len(name) + _PROJECT_LINK_WINDOW]
+    gap = gap.split("\u2022")[0]  # the first bullet ends this project's header
+    match = _PROJECT_LINK.search(gap)
+    return match.group().rstrip(URL_TRAILING) if match else None
+
+
 def _map_contact(data: dict[str, Any]) -> ContactInfo:
     return ContactInfo(
         name=_text(_first(data, "candidateName", "name")),
@@ -209,6 +258,7 @@ def _map_education(data: dict[str, Any]) -> list[Education]:
 
 def _map_projects(data: dict[str, Any]) -> list[Project]:
     result = []
+    projects_text = _projects_slice(data)
     for entry in _entries(data, "project"):
         start, end = _date_range(entry, "projectDates", "projectDateRange")
         description = _text(_first(entry, "projectDescription", "description"))
@@ -217,12 +267,13 @@ def _map_projects(data: dict[str, Any]) -> list[Project]:
         bullets = [b for b in _bullets(description) if not _is_only_a_link(b)]
         # A single bullet reads as a one-liner (use the cleaned line, without
         # the "• " prefix); multiple bullets render as a list.
+        name = _label(_first(entry, "projectTitle", "title", "name"))
         result.append(
             Project(
-                name=_label(_first(entry, "projectTitle", "title", "name")),
+                name=name,
                 description=bullets[0] if len(bullets) == 1 else None,
                 bullets=bullets if len(bullets) > 1 else [],
-                url=_url_in(description),
+                url=_url_in(description) or _project_link_from_raw(projects_text, name),
                 start_date=start,
                 end_date=end,
             )

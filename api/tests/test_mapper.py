@@ -158,3 +158,80 @@ def test_a_link_inside_a_real_bullet_is_left_alone():
     assert not _is_only_a_link("Shipped it at github.com/jordan/visprobe last year")
     assert not _is_only_a_link("Built with Node.js and Next.js")
     assert not _is_only_a_link("Open-source Python package (pip install visprobe)")
+
+
+_PROJECTS_RAW = (
+    "Projects VisProbe github.com/jordanreyes/meshpad "
+    "• Open-source Python package with two evaluation modes. "
+    "CVLinter cv-linter.vercel.app "
+    "• Built a CV linter for software engineers. "
+    "Education Northeastern University London"
+)
+
+
+def _projects_doc():
+    return {
+        "data": {
+            "rawText": _PROJECTS_RAW,
+            "project": [
+                {
+                    "parsed": {
+                        "projectTitle": {"raw": "VisProbe"},
+                        "projectDescription": {
+                            "raw": "• Open-source Python package with two "
+                            "evaluation modes."
+                        },
+                    }
+                },
+                {
+                    "parsed": {
+                        "projectTitle": {"raw": "CVLinter"},
+                        "projectDescription": {
+                            "raw": "• Built a CV linter for software engineers."
+                        },
+                    }
+                },
+            ],
+        }
+    }
+
+
+def test_project_links_are_recovered_from_the_raw_text():
+    """Affinda returns a project's link in neither projectTitle nor
+    projectDescription: 51 of 53 corpus entries came back with no link while
+    the text sat in the extraction next to the name. Dropping it means the
+    exported CV loses the reader's only way to see the work. Live 2026-09-02."""
+    from app.services.mapper import map_resume
+
+    projects = map_resume(_projects_doc()).projects
+    assert [p.url for p in projects] == [
+        "github.com/jordanreyes/meshpad",
+        # a bare domain, which URL_PATTERN refuses outside this context
+        "cv-linter.vercel.app",
+    ]
+
+
+def test_no_link_is_invented_for_a_project_that_has_none():
+    from app.services.mapper import map_resume
+
+    doc = _projects_doc()
+    doc["data"]["rawText"] = (
+        "Projects VisProbe • Open-source Python package. "
+        "CVLinter • Built a CV linter. Education Northeastern"
+    )
+    assert [p.url for p in map_resume(doc).projects] == [None, None]
+
+
+def test_a_link_is_not_borrowed_from_a_neighbouring_project():
+    """The window stops at the first bullet, so the second project cannot
+    inherit the first one's link."""
+    from app.services.mapper import map_resume
+
+    doc = _projects_doc()
+    doc["data"]["rawText"] = (
+        "Projects VisProbe github.com/jordan/visprobe "
+        "• Open-source Python package. CVLinter • Built a CV linter. "
+        "Education Northeastern"
+    )
+    urls = [p.url for p in map_resume(doc).projects]
+    assert urls == ["github.com/jordan/visprobe", None]
