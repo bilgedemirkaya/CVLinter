@@ -117,3 +117,44 @@ def test_work_and_education_labels_are_cleaned(sample_doc):
     for edu in parsed.education:
         for field in (edu.institution, edu.degree):
             assert field is None or field == field.strip(" ,;:·|–—-")
+
+
+def test_a_project_bullet_that_is_only_the_link_is_dropped():
+    """The template shows the project's link beside its name, so a bullet
+    carrying the same link renders it twice. Extraction puts the URL on its
+    own line, which is how that happened live on 2026-08-11."""
+    from app.services.mapper import _map_projects
+
+    doc = {
+        "project": [
+            {
+                "parsed": {
+                    "projectTitle": {"raw": "VisProbe"},
+                    "projectDescription": {
+                        "raw": "(github.com/jordanreyes/meshpad)\n"
+                        "Open-source Python package with two evaluation modes.\n"
+                        "Ranked against the RobustBench leaderboard."
+                    },
+                }
+            }
+        ]
+    }
+    project = _map_projects(doc)[0]
+    assert project.url == "github.com/jordanreyes/meshpad"
+    assert project.bullets == [
+        "Open-source Python package with two evaluation modes.",
+        "Ranked against the RobustBench leaderboard.",
+    ]
+
+
+def test_a_link_inside_a_real_bullet_is_left_alone():
+    """Only a bullet that is NOTHING but a link goes. A sentence that happens
+    to cite a link is the user's own content."""
+    from app.services.mapper import _is_only_a_link
+
+    assert _is_only_a_link("(github.com/jordan/visprobe)")
+    assert _is_only_a_link("https://cvlinter.com")
+    assert _is_only_a_link("  github.com/x/y.  ")
+    assert not _is_only_a_link("Shipped it at github.com/jordan/visprobe last year")
+    assert not _is_only_a_link("Built with Node.js and Next.js")
+    assert not _is_only_a_link("Open-source Python package (pip install visprobe)")

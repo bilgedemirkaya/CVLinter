@@ -144,6 +144,22 @@ def _url_in(text: str | None) -> str | None:
     return match.group().rstrip(_URL_TRAILING) or None
 
 
+def _is_only_a_link(text: str) -> bool:
+    """Is this line nothing but a link?
+
+    Extraction often puts a project's URL on its own line, which then becomes
+    a bullet that makes no claim: the template already shows the link beside
+    the project name, so rendering it again reads as a duplicate. Confirmed
+    live 2026-08-11 ("VisProbe (github.com/...)" with the same URL repeated
+    as its first bullet).
+    """
+    match = _URL_PATTERN.search(text)
+    if not match:
+        return False
+    rest = (text[: match.start()] + text[match.end() :]).strip(" ()[]<>.,;:|-")
+    return not rest
+
+
 def _map_contact(data: dict[str, Any]) -> ContactInfo:
     return ContactInfo(
         name=_text(_first(data, "candidateName", "name")),
@@ -202,7 +218,9 @@ def _map_projects(data: dict[str, Any]) -> list[Project]:
     for entry in _entries(data, "project"):
         start, end = _date_range(entry, "projectDates", "projectDateRange")
         description = _text(_first(entry, "projectDescription", "description"))
-        bullets = _bullets(description)
+        # the link is lifted into the entry head, so a bullet that is only
+        # that link would render it twice
+        bullets = [b for b in _bullets(description) if not _is_only_a_link(b)]
         # A single bullet reads as a one-liner (use the cleaned line, without
         # the "• " prefix); multiple bullets render as a list.
         result.append(

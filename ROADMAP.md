@@ -13,7 +13,7 @@ explained. FastAPI + Affinda (typed, cached, EU region), Next.js side-by-side
 preview, three-level signals (parsed wrong / double-check / quiet note),
 styled per STYLING_GUIDE.md in both themes.
 
-## Phase 0.5 — Make it shareable (next)
+## Phase 0.5 — Make it shareable ✅ (shipped)
 
 Goal: a URL you can send to engineers and the co-founder can demo from a phone.
 
@@ -216,7 +216,7 @@ own bullet + answers; nothing applies without explicit approval.
   requirement-extraction if corpus/telemetry shows misfires — costs
   per-JD credits, so only if precision demands it.
 
-## Phase 5 — A real website ✅ (domain hookup pending; 4c remains)
+## Phase 5 — A real website ✅ (domain hookup BROKEN; 4c remains)
 
 Goal: the product face stops looking like a side project. The tool is the
 brand — the site should demonstrate it, not just describe it.
@@ -254,6 +254,14 @@ brand — the site should demonstrate it, not just describe it.
   metadata assumes it). Remaining is ops, not code: point cvlinter.com at
   Vercel, `fly certs add api.cvlinter.com`, set `NEXT_PUBLIC_API_URL` on
   Vercel and `ALLOWED_ORIGINS` on Fly.
+  **Broken in production as of 2026-08-11**: the frontend is built with
+  `NEXT_PUBLIC_API_URL=https://api.cvlinter.com`, but that hostname resolves
+  to Vercel (404 DEPLOYMENT_NOT_FOUND) instead of Fly, and `fly certs list`
+  reports it "Not verified". Every API call from prod fails, which the
+  browser reports as a CORS error because a Vercel 404 carries no
+  Access-Control-Allow-Origin header. The API itself is healthy at
+  cvlinter-api.fly.dev. Fix is DNS (A 66.241.125.113 + AAAA
+  2a09:8280:1::149:3886:0) or repointing the env var.
 - Sample report (2026-08-01): "no CV handy? see a sample report" on the
   landing page loads a fictional engineer's CV analyzed by the real
   pipeline at build time (api/scripts/build_sample_report.py writes
@@ -373,6 +381,23 @@ ATS-safe export in 4b is deliberately not this), Affinda recruitment
 features (Resume Summary, ATS validation, redaction), gamification, general
 non-tech CVs, auto-rewriting (suggestions compose only from the user's own
 words and require approval).
+
+## Known gap — export fidelity in education (found 2026-08-11)
+
+The export renders from the parse, so a parse error becomes an error in the
+CV a user sends. Measured over the 28-CV cache: **21 of 74 education entries
+render text that is not in the CV verbatim** ("BSc in Computer Engineering,
+Science", "Physics, Physics"), and **8 of 74 have no institution** and render
+as a stray line. Experience, skills and contact are clean; the damage is
+concentrated in education, where Affinda splits degree/major into fragments
+and the template re-joins them with a comma.
+
+The fix to weigh: education should follow the rule skills already follows and
+render the CV's OWN text for the entry (`_raw_blocks(data, "education")` is
+already mapped for the extraction view) instead of reassembling fragments.
+Until then the report should at least flag it: no rule currently fires on an
+education entry with no institution, or on a degree line that doesn't appear
+in the raw text.
 
 ## Open questions
 
