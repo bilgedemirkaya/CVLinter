@@ -294,7 +294,7 @@
       }
     ],
     "advisories": [],
-    "method_version": "parse-score/v2"
+    "method_version": "parse-score/v3"
   },
   "raw": {
     "data": {

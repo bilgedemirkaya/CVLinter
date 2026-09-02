@@ -20,7 +20,7 @@ def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     assert "parse_metrics" in line
     assert "file_type=pdf" in line
     assert "score=85" in line
-    assert "method=parse-score/v2" in line
+    assert "method=parse-score/v3" in line
     # keyed by rule id (app/rules.py), which is what per-rule precision
     # tracking needs; still counts only, no indices or values
     assert "parse.skill-misread.error:6" in line

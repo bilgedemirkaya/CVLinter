@@ -21,6 +21,7 @@ from app.models import (
     WorkExperience,
     heading_spans,
 )
+from app.services.text_match import URL_PATTERN, URL_TRAILING
 
 
 def _unwrap(value: Any) -> Any:
@@ -130,18 +131,11 @@ def _entries(data: dict[str, Any], key: str) -> list[dict[str, Any]]:
     return [_unwrap(e) for e in entries if isinstance(_unwrap(e), dict)]
 
 
-_URL_PATTERN = re.compile(r"https?://\S+|(?:github\.com|gitlab\.com)/\S+")
-# CVs write links inside brackets or at the end of a sentence, and \S+ eats
-# the punctuation with them: "(github.com/x)" would export a link to
-# "github.com/x)" and render a stray bracket.
-_URL_TRAILING = ".,;:)]}>\"'"
-
-
 def _url_in(text: str | None) -> str | None:
-    match = _URL_PATTERN.search(text or "")
+    match = URL_PATTERN.search(text or "")
     if not match:
         return None
-    return match.group().rstrip(_URL_TRAILING) or None
+    return match.group().rstrip(URL_TRAILING) or None
 
 
 def _is_only_a_link(text: str) -> bool:
@@ -153,7 +147,7 @@ def _is_only_a_link(text: str) -> bool:
     live 2026-08-11 ("VisProbe (github.com/...)" with the same URL repeated
     as its first bullet).
     """
-    match = _URL_PATTERN.search(text)
+    match = URL_PATTERN.search(text)
     if not match:
         return False
     rest = (text[: match.start()] + text[match.end() :]).strip(" ()[]<>.,;:|-")

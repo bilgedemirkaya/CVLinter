@@ -365,6 +365,33 @@ co-founder's sign-off first.
 - A CV with no skills section at all still gets none: adding the section
   itself is a separate decision (it borders on the never-fabricate rule).
 
+### 6d — The score sees what it could not (2026-09-02, parse-score/v3)
+
+The score was a faithful roll-up of findings, and whole categories of real
+parse failure produced no finding at all, so it was confidently wrong.
+
+- **Skills existence is the candidate's own section**, not Affinda's list
+  inferred from prose (`has_own_skills_section` in `content_lint.py`, the
+  same ground truth the export renders from). Six corpus CVs carried a
+  full-weight 92-99 skills score for a section they never wrote; they now
+  get an advisory and drop out of the roll-up.
+- **Projects can fail.** It had weight 10 and no detectors: 23 corpus CVs
+  scored a projects section and exactly one ever came in under 100.
+  `SECTION_HEADING_MARKERS` gained a `projects` key (it had none, so
+  `raw_text_has_section("projects")` was always False), and a projects
+  heading with nothing under it is now a parse failure like any other
+  section. No heading and no projects stays silent: it is optional, and
+  `test_projects_absence_is_silent` pins that.
+- **Two detectors.** `project-missing-name` (content with no name) and
+  `projects-merged`, which fires when an entry links to something other
+  than itself. That is the 2026-08-11 misfire where Affinda read VisProbe
+  and CVLinter as one project and lost a name. Measured before shipping: 0
+  false positives across the 23 corpus CVs with projects. Note the heading
+  markers are plural-only on purpose: matching a singular "Project" would
+  fire on "Project Management" and "Project, supervised by".
+- Corpus effect: 6 of 28 CVs moved, all six the phantom-skills case, by 1
+  to 3 points. 22 identical. One CV also gained `project-missing-name`.
+
 ## Infrastructure (pulled in only when a phase demands it)
 
 | Trigger | Add |

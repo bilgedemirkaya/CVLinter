@@ -45,3 +45,12 @@ BOLD_PATTERN = re.compile(r"\*\*(.+?)\*\*", re.DOTALL)
 
 def without_bold(text: str) -> str:
     return BOLD_PATTERN.sub(r"\1", text)
+
+
+# A link in CV text. Bare domains are deliberately excluded except for the two
+# code hosts: "Node.js" and "cv-linter.vercel.app" are not distinguishable by
+# shape, and guessing wrong turns a skill into a hyperlink.
+URL_PATTERN = re.compile(r"https?://\S+|(?:github\.com|gitlab\.com)/\S+")
+# CVs write links inside brackets or at the end of a sentence, and \S+ eats the
+# punctuation with them: "(github.com/x)" would link to "github.com/x)".
+URL_TRAILING = ".,;:)]}>\"'"

@@ -207,3 +207,64 @@ def test_lovable_to_water_supply_is_cross_domain_error():
     assert len(misreads) == 1
     assert misreads[0].severity == "error"
     assert "Energy and Utilities skill" in misreads[0].message
+
+
+def _project_doc(title, description):
+    return {
+        "project": [
+            {
+                "parsed": {
+                    "projectTitle": {"raw": title} if title else None,
+                    "projectDescription": {"raw": description},
+                }
+            }
+        ]
+    }
+
+
+def test_a_project_linking_to_something_else_reads_as_two_merged():
+    """The live misfire on 2026-08-11: Affinda read VisProbe and CVLinter as
+    one project, so one name was lost and its bullet was filed under the
+    other. A project links to itself; a link to anything else inside its
+    text means it swallowed a neighbour."""
+    from app.services.findings import _project_signals
+    from app.services.mapper import map_resume
+
+    doc = _project_doc(
+        "VisProbe",
+        "(github.com/jordan/visprobe)\n"
+        "Open-source Python package with two evaluation modes. "
+        "(https://cvlinter.com)\n"
+        "Built and deployed a CV linter for software engineers.",
+    )
+    parsed = map_resume({"data": doc})
+    signals = _project_signals(parsed)
+
+    merged = [s for s in signals if s.rule == "projects-merged"]
+    assert len(merged) == 1
+    assert "cvlinter.com" in merged[0].message
+    assert merged[0].severity == "error"
+
+
+def test_a_project_that_only_links_to_itself_is_fine():
+    """Zero false positives across the 23 corpus CVs with projects; this is
+    the shape that must stay quiet."""
+    from app.services.findings import _project_signals
+    from app.services.mapper import map_resume
+
+    doc = _project_doc(
+        "Meshpad",
+        "Open source collaborative whiteboard with CRDT sync "
+        "(github.com/jordan/meshpad)",
+    )
+    parsed = map_resume({"data": doc})
+    assert [s.rule for s in _project_signals(parsed)] == []
+
+
+def test_a_project_with_content_but_no_name_is_flagged():
+    from app.services.findings import _project_signals
+    from app.services.mapper import map_resume
+
+    parsed = map_resume({"data": _project_doc(None, "Shipped a thing that worked")})
+    signals = _project_signals(parsed)
+    assert [s.rule for s in signals] == ["project-missing-name"]

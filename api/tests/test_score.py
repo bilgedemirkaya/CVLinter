@@ -13,7 +13,17 @@ def _scored(doc):
     return parsed
 
 
-def _cv(n_roles=1, undated_roles=0, raw_text=""):
+# The sections this fixture claims to have, as the candidate would have
+# written them. Skills existence is judged from the CV's own text (see
+# has_own_skills_section), so a fixture with no text has no skills section by
+# definition.
+_RAW_TEXT = (
+    "Jane Doe jane@example.com EXPERIENCE Software Engineer, Company 0 "
+    "EDUCATION MIT BS Computer Science SKILLS Languages: Python"
+)
+
+
+def _cv(n_roles=1, undated_roles=0, raw_text=_RAW_TEXT):
     """Synthetic parsed doc with n_roles, of which undated_roles lack dates."""
     roles = []
     for i in range(n_roles):
@@ -49,7 +59,7 @@ def test_real_fixture_score(sample_doc):
     parsed = _scored(sample_doc)
     score = parsed.score
 
-    assert score.method_version == "parse-score/v2"
+    assert score.method_version == "parse-score/v3"
     assert 75 <= score.overall <= 92  # good CV, real skill corruption
 
     by_name = {s.section: s for s in score.sections}
@@ -99,6 +109,7 @@ def test_diminishing_returns_never_hard_zero():
         work_experience=[{"employer": "A", "title": "B", "bullets": ["x" * 30]}],
         education=[{"institution": "MIT"}],
         skills_flat=["Python"],
+        raw={"data": {"rawText": "SKILLS Languages: Python"}},
     )
     scores = []
     for n in (2, 3, 4):
@@ -129,6 +140,7 @@ def test_confidence_modulates_damage():
         work_experience=[{"employer": "A", "title": "B", "bullets": ["x" * 30]}],
         education=[{"institution": "MIT"}],
         skills_flat=["Python"],
+        raw={"data": {"rawText": "SKILLS Languages: Python"}},
     )
 
     def education_score(conf):
@@ -199,3 +211,40 @@ def test_projects_absence_is_silent():
     score = _scored(_cv()).score
     assert all(s.section != "projects" for s in score.sections)
     assert not any("projects" in a for a in score.advisories)
+
+
+def test_a_skills_section_the_cv_does_not_have_is_not_scored():
+    """Affinda infers skills from prose, so skills_flat is populated even for
+    a CV with no skills section. Scoring that meant six corpus CVs carried a
+    full-weight score for a section they never wrote. Ground truth is the
+    candidate's own section, same as the export uses."""
+    doc = _cv(raw_text="Jane Doe EXPERIENCE Engineer, Acme EDUCATION MIT")
+    score = _scored(doc).score
+
+    assert "skills" not in {s.section for s in score.sections}
+    assert any("skills section" in a for a in score.advisories)
+    # and the remaining sections still carry the whole roll-up
+    assert abs(sum(s.weight for s in score.sections) - 1.0) < 0.001
+
+
+def test_a_skills_heading_with_nothing_under_it_is_a_parse_failure():
+    """Heading present, nothing extracted: the worst case we can detect, and
+    the opposite verdict from a CV that simply has no skills section."""
+    doc = _cv(raw_text="Jane Doe EXPERIENCE Engineer, Acme SKILLS")
+    doc["data"]["skills"] = []
+    score = _scored(doc).score
+
+    skills = next(s for s in score.sections if s.section == "skills")
+    assert skills.score <= 10
+    assert any("couldn't extract" in d.message for d in skills.deductions)
+
+
+def test_a_projects_heading_with_nothing_under_it_is_a_parse_failure():
+    """Projects used to be free marks: 23 corpus CVs scored a projects
+    section and only one ever came in under 100, because nothing could
+    deduct from it."""
+    doc = _cv(raw_text="Jane Doe EXPERIENCE Engineer, Acme PROJECTS SKILLS Go")
+    score = _scored(doc).score
+
+    projects = next(s for s in score.sections if s.section == "projects")
+    assert projects.score <= 10

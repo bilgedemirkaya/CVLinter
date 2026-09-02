@@ -12,9 +12,15 @@ Messages are user-facing: plain, precise, non-alarming.
 import re
 from typing import Any
 
-from app.models import Finding, ParseResponse, Severity
+from app.models import Finding, ParseResponse, Project, Severity
 from app.rules import fix_hint
-from app.services.text_match import is_acronym_of, tokens, tokens_overlap
+from app.services.text_match import (
+    URL_PATTERN,
+    URL_TRAILING,
+    is_acronym_of,
+    tokens,
+    tokens_overlap,
+)
 
 LOW_CONFIDENCE = 0.75
 
@@ -456,6 +462,57 @@ def _skill_signals(data: dict[str, Any]) -> list[Finding]:
 _SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 
 
+def _foreign_links(project: Project) -> list[str]:
+    """Links in the entry's own text that are not the entry's own link.
+
+    A project describes itself and links to itself. A link to something else
+    inside its text means the entry absorbed a neighbour: the parser missed
+    the next project's heading and appended it here. Measured over the
+    corpus: 0 of 23 CVs with projects trip this, and it catches the live
+    misfire from 2026-08-11 where two projects merged and one name was lost.
+    """
+    own = (project.url or "").rstrip(URL_TRAILING)
+    text = " ".join([project.description or "", *project.bullets])
+    found = {m.group().rstrip(URL_TRAILING) for m in URL_PATTERN.finditer(text)}
+    return sorted(found - {own})
+
+
+def _project_signals(parsed: ParseResponse) -> list[Finding]:
+    signals = []
+    for i, project in enumerate(parsed.projects):
+        path = f"projects[{i}]"
+        has_content = bool(project.description or project.bullets)
+        if has_content and not project.name:
+            signals.append(
+                parse_finding(
+                    "project-missing-name",
+                    f"{path}.name",
+                    "warning",
+                    None,
+                    f"Project {i + 1} has content but no name was extracted.",
+                    "Nothing ties these lines to a project, so a reader can't "
+                    "tell what they describe.",
+                    per_item=True,
+                )
+            )
+        if alien := _foreign_links(project):
+            label = project.name or f"project {i + 1}"
+            signals.append(
+                parse_finding(
+                    "projects-merged",
+                    path,
+                    "error",
+                    alien[0],
+                    f"The entry for {label} also links to {alien[0]}, which "
+                    "suggests two projects were read as one.",
+                    "The second project's heading is gone, so its work is "
+                    "filed under the wrong name or lost entirely.",
+                    per_item=True,
+                )
+            )
+    return signals
+
+
 def _document_signals(doc: dict[str, Any]) -> list[Finding]:
     """Document-level parse risks. A scanned CV is the biggest one: the text
     only exists because OCR recovered it, and many ATS won't even try."""
@@ -482,6 +539,7 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _contact_signals(parsed)
         + _work_signals(parsed)
         + _education_signals(parsed)
+        + _project_signals(parsed)
         + _duplicate_signals(parsed)
         + _confidence_signals(data)
         + _skill_signals(data)

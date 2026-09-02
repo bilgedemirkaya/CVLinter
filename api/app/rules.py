@@ -191,6 +191,27 @@ _PARSE_RULES = [
         priority=8,
     ),
     _rule(
+        "projects-merged",
+        "parse",
+        "Two projects read as one",
+        "The second project's heading is gone, so its work is filed under the "
+        "wrong name or lost from the CV entirely.",
+        "Put the project name on its own line, then its link, then the "
+        "bullets: Meshpad / github.com/you/meshpad",
+        bad="Meshpad github.com/you/meshpad Visprobe github.com/you/visprobe "
+        "(run together, so the second name is read as part of the first entry)",
+        priority=9,
+    ),
+    _rule(
+        "project-missing-name",
+        "parse",
+        "Project has no name",
+        "Nothing ties these lines to a project, so a reader can't tell what "
+        "they describe and a keyword search can't attribute them.",
+        "Name the project on its own line above its bullets.",
+        priority=12,
+    ),
+    _rule(
         "scanned-document",
         "parse",
         "CV is a scanned image",

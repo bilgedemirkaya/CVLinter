@@ -148,6 +148,7 @@ SECTION_HEADING_MARKERS = {
     "experience": ("EXPERIENCE", "EMPLOYMENT", "WORK HISTORY"),
     "education": ("EDUCATION", "ACADEMIC"),
     "skills": ("SKILLS", "TECHNOLOGIES", "TECH STACK"),
+    "projects": ("PROJECTS", "SIDE PROJECTS", "PERSONAL PROJECTS"),
 }
 
 # What disqualifies a capitalized word from being a heading. The extraction

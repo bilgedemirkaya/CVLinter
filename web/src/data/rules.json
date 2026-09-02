@@ -90,6 +90,16 @@
     "status": "stable"
   },
   {
+    "id": "projects-merged",
+    "lane": "parse",
+    "title": "Two projects read as one",
+    "why": "The second project's heading is gone, so its work is filed under the wrong name or lost from the CV entirely.",
+    "bad": "Meshpad github.com/you/meshpad Visprobe github.com/you/visprobe (run together, so the second name is read as part of the first entry)",
+    "good": "Put the project name on its own line, then its link, then the bullets: Meshpad / github.com/you/meshpad",
+    "priority": 9,
+    "status": "stable"
+  },
+  {
     "id": "duplicate-entry",
     "lane": "parse",
     "title": "Entry parsed twice",
@@ -107,6 +117,16 @@
     "bad": "Improved dashboard performance for our users.",
     "good": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users.",
     "priority": 11,
+    "status": "stable"
+  },
+  {
+    "id": "project-missing-name",
+    "lane": "parse",
+    "title": "Project has no name",
+    "why": "Nothing ties these lines to a project, so a reader can't tell what they describe and a keyword search can't attribute them.",
+    "bad": null,
+    "good": "Name the project on its own line above its bullets.",
+    "priority": 12,
     "status": "stable"
   },
   {

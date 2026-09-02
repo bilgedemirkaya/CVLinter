@@ -287,11 +287,24 @@ export default function GuidePage() {
           number discriminating between bad and worse.
         </li>
         <li>
-          <span className="font-mono text-ink">empty sections</span>: if a core
+          <span className="font-mono text-ink">empty sections</span>: if a
           section&apos;s heading is in your raw text but nothing parsed out of
           it, that&apos;s the worst failure we can detect and the section loses
           95%. If your CV genuinely doesn&apos;t have the section, it&apos;s
-          excluded from the roll-up and noted instead.
+          excluded from the roll-up and noted instead. Projects counts here too:
+          a projects heading with nothing under it is a parse failure, and no
+          projects heading at all is simply not scored.
+        </li>
+        <li>
+          <span className="font-mono text-ink">
+            your skills, not inferred ones
+          </span>
+          : whether you have a skills section is judged by the section{" "}
+          <em>you wrote</em>, not by the keywords the parser infers from your
+          prose. A CV with no skills section gets no skills score, because the
+          alternative is scoring you on a list you never wrote. It&apos;s the
+          same rule the export follows when it refuses to invent a skills
+          section.
         </li>
         <li>
           <span className="font-mono text-ink">no letter grades</span>: plain

@@ -362,6 +362,24 @@ def skills_section_text(doc: dict[str, Any]) -> str | None:
     return raw_text[start : min(ends)] if ends else raw_text[start:]
 
 
+def has_own_skills_section(doc: dict[str, Any]) -> bool:
+    """Did the candidate write a skills section, as opposed to Affinda
+    inferring skills from their prose?
+
+    The ground truth for anything that treats the skills section as real:
+    the export renders from it, the coherence rules compare against it, and
+    the parse score decides whether the section exists at all. A slice that
+    is only the heading counts as nothing: the heading is there, the content
+    isn't, which is a parse failure rather than a missing section.
+    """
+    slice_ = skills_section_text(doc)
+    if not slice_:
+        return False
+    spans = heading_spans(slice_, SECTION_HEADING_MARKERS["skills"])
+    body = slice_[spans[0][1] :] if spans else slice_
+    return bool(body.strip(" :\n\t"))
+
+
 def _term_in_text(term: str, text: str) -> bool:
     # whole-term match ("Java" must not match inside "JavaScript"), tolerant
     # of line breaks inside multi-word terms

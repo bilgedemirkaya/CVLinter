@@ -12,15 +12,20 @@ signal-counting:
 
 Empty sections are split into two cases: the parser failing to read a
 section the CV clearly has (a heavy parse failure) vs. the CV genuinely not
-having one (an advisory, never a penalty).
+having one (an advisory, never a penalty). "Has a skills section" means the
+candidate WROTE one, not that Affinda inferred skills from their prose — the
+same ground truth the export renders from. Scoring the inferred list meant
+six CVs in the corpus carried a full-weight score for a section they did not
+have.
 
 Every constant is published verbatim on the public /guide page. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
 
 from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
+from app.services.content_lint import has_own_skills_section
 
-METHOD_VERSION = "parse-score/v2"
+METHOD_VERSION = "parse-score/v3"
 
 # Base damage per signal, in section-fraction units: an "error" affecting the
 # whole section removes 55% of what remains of its score. Chosen, not yet
@@ -117,7 +122,9 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
     section_is_empty = {
         "experience": not parsed.work_experience,
         "education": not parsed.education,
-        "skills": not parsed.skills_flat,
+        # the candidate's own section, not Affinda's inferred keyword list
+        "skills": not has_own_skills_section(parsed.raw),
+        "projects": not parsed.projects,
     }
 
     damages: dict[str, list[float]] = {s: [] for s in SECTION_WEIGHTS}
@@ -146,7 +153,7 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
     # nothing extracted) vs genuinely absent (no heading either).
     advisories: list[str] = []
     genuinely_absent: set[str] = set()
-    for section in CORE_CONTENT_SECTIONS:
+    for section in (*CORE_CONTENT_SECTIONS, *OPTIONAL_SECTIONS):
         if not section_is_empty[section]:
             continue
         if parsed.raw_text_has_section(section):
@@ -165,17 +172,17 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
             ]
         else:
             genuinely_absent.add(section)
-            advisories.append(
-                f"No {section} section detected. Not counted against your "
-                "parse score, but most engineering CVs include one."
-            )
+            # an optional section nobody claimed to have is not news
+            if section not in OPTIONAL_SECTIONS:
+                advisories.append(
+                    f"No {section} section detected. Not counted against your "
+                    "parse score, but most engineering CVs include one."
+                )
 
-    present = [
-        s
-        for s in SECTION_WEIGHTS
-        if not (s in OPTIONAL_SECTIONS and not parsed.projects)
-        and s not in genuinely_absent
-    ]
+    # genuinely_absent now covers the optional case too: projects with no
+    # heading and nothing parsed drops out, projects with a heading and
+    # nothing parsed stays in carrying the parse-failure damage
+    present = [s for s in SECTION_WEIGHTS if s not in genuinely_absent]
     total_weight = sum(SECTION_WEIGHTS[s] for s in present)
 
     sections: list[SectionScore] = []
