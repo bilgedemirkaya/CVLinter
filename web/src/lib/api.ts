@@ -33,6 +33,7 @@ export interface Education {
   field_of_study: string | null;
   start_date: string | null;
   end_date: string | null;
+  line: string | null; // the entry as the candidate wrote it, dates removed
 }
 
 export interface Project {

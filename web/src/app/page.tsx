@@ -139,7 +139,10 @@ export default function Home() {
       const message =
         err instanceof ApiError
           ? err.message
-          : "The parser isn't reachable. If you're running locally, check that the API is up on port 8001.";
+          : // the port hint helps only on a developer's machine
+            process.env.NODE_ENV === "development"
+            ? "The parser isn't reachable. Check that the API is up on port 8001."
+            : "The parser is unavailable right now. Try again in a few minutes.";
       setState({ status: "error", message });
     }
   }

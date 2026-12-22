@@ -30,6 +30,7 @@ from weasyprint.text.fonts import FontConfiguration
 from app.models import (
     SECTION_HEADING_MARKERS,
     ApprovedFix,
+    Education,
     ParseResponse,
     heading_spans,
 )
@@ -629,6 +630,28 @@ def _experience_html(
     return "".join(entries)
 
 
+_LINE_SEPARATORS = " ,;:·|–—-"
+
+
+def _education_parts(edu: Education) -> tuple[str, str]:
+    """(bold lead, rest) for an education line, in the candidate's own words
+    whenever we have them. Reassembling Affinda's degree and major fragments
+    reworded 46 of 80 corpus entries ("Physics, Physics"); the entry's own
+    text, dates removed, keeps the words and their order.
+
+    The institution leads in bold only when the line starts with it. When it
+    doesn't (the degree comes first, say), the whole line prints as written
+    rather than being split at a guess.
+    """
+    institution = _clean(edu.institution)
+    line = _clean(edu.line)
+    if not line:
+        return institution, _degree_line(_clean(edu.degree), _clean(edu.field_of_study))
+    if institution and line.startswith(institution):
+        return institution, line[len(institution) :].strip(_LINE_SEPARATORS)
+    return "", line
+
+
 def _education_html(
     cv: ParseResponse,
     sources: Mapping[str, str] | None = None,
@@ -637,10 +660,14 @@ def _education_html(
     overrides = overrides or {}
     entries = []
     for edu in cv.education:
+        if edu.is_fragment():
+            # text lifted from elsewhere in the CV, not an entry; the report
+            # flags it (education-fragment) rather than printing it here
+            continue
         institution = _clean(edu.institution)
-        degree = _degree_line(_clean(edu.degree), _clean(edu.field_of_study))
+        lead, degree = _education_parts(edu)
         where = institution or "education"
-        left = _lead_rest(institution, degree, where, sources, overrides)
+        left = _lead_rest(lead, degree, where, sources, overrides)
         if not left and not (institution or degree):
             left = "Education"
         head = _entry_head(

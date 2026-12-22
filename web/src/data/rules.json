@@ -180,6 +180,16 @@
     "status": "stable"
   },
   {
+    "id": "education-fragment",
+    "lane": "parse",
+    "title": "Stray text read as education",
+    "why": "An ATS lists it under your education as if it were a degree, next to the schools you actually attended.",
+    "bad": "Master of Science (a phrase from the summary, listed as an entry with no school)",
+    "good": "Keep degree names inside the education section, each on the same line as its school and dates.",
+    "priority": 21,
+    "status": "stable"
+  },
+  {
     "id": "unparsed-degree",
     "lane": "parse",
     "title": "Degree didn't parse cleanly",

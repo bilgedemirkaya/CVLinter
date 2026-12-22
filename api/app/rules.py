@@ -154,6 +154,18 @@ _PARSE_RULES = [
         priority=25,
     ),
     _rule(
+        "education-fragment",
+        "parse",
+        "Stray text read as education",
+        "An ATS lists it under your education as if it were a degree, next to "
+        "the schools you actually attended.",
+        "Keep degree names inside the education section, each on the same "
+        "line as its school and dates.",
+        bad="Master of Science (a phrase from the summary, listed as an entry "
+        "with no school)",
+        priority=21,
+    ),
+    _rule(
         "unparsed-degree",
         "parse",
         "Degree didn't parse cleanly",

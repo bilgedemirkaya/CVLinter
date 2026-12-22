@@ -315,3 +315,60 @@ def test_a_correctly_parsed_projects_section_is_left_alone():
     assert [p.name for p in projects] == ["VisProbe", "CVLinter"]
     # the second entry keeps the parser's own description, not a raw-text slice
     assert projects[1].description == "Built and deployed a CV linter."
+
+
+def _edu_doc(raw_line, parsed, dates_raw=None):
+    entry = dict(parsed)
+    if dates_raw:
+        entry["educationDates"] = {"raw": dates_raw, "parsed": None}
+    return {"data": {"education": [{"raw": raw_line, "parsed": entry}]}}
+
+
+def test_education_keeps_the_candidates_own_words():
+    """Gluing Affinda's degree and major fragments back together reworded 46
+    of 80 corpus entries. One CV's "MS in AI and Computer Science | Distinction"
+    exported as "MS in Computer Science, AI" with the distinction gone."""
+    from app.services.mapper import map_resume
+
+    doc = _edu_doc(
+        "Northeastern University London – MS in AI and Computer Science | "
+        "Distinction September 2025",
+        {
+            "educationOrganization": {"raw": "Northeastern University London"},
+            "educationAccreditation": {"raw": "MS in"},
+            "educationMajor": [{"raw": "Computer Science"}, {"raw": "AI"}],
+        },
+        dates_raw="September 2025",
+    )
+    edu = map_resume(doc).education[0]
+    assert edu.line == (
+        "Northeastern University London – MS in AI and Computer Science | Distinction"
+    )
+
+
+def test_education_line_stops_at_detail_bullets_and_skips_coursework_runs():
+    from app.services.mapper import map_resume
+
+    doc = _edu_doc(
+        "Bilkent University B.S. in Physics Ankara, Turkey ◦ GPA: 3.76/4.00",
+        {"educationOrganization": {"raw": "Bilkent University"}},
+    )
+    assert map_resume(doc).education[0].line == (
+        "Bilkent University B.S. in Physics Ankara, Turkey"
+    )
+
+    courses = ", ".join(f"Course {i} on a long topic name" for i in range(12))
+    doc = _edu_doc(
+        f"UC Berkeley Applied Math {courses}",
+        {"educationOrganization": {"raw": "UC Berkeley"}},
+    )
+    # longer than any real entry: a coursework list came along, so fall back
+    assert map_resume(doc).education[0].line is None
+
+
+def test_an_education_entry_with_no_school_or_dates_is_a_fragment():
+    from app.models import Education
+
+    assert Education(degree="Master of Science").is_fragment()
+    assert not Education(institution="MIT").is_fragment()
+    assert not Education(degree="BSc", end_date="2019-06").is_fragment()

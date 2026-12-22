@@ -216,7 +216,7 @@ own bullet + answers; nothing applies without explicit approval.
   requirement-extraction if corpus/telemetry shows misfires — costs
   per-JD credits, so only if precision demands it.
 
-## Phase 5 — A real website ✅ (domain hookup BROKEN; 4c remains)
+## Phase 5 — A real website ✅ (api.cvlinter.com DNS pending; 4c remains)
 
 Goal: the product face stops looking like a side project. The tool is the
 brand — the site should demonstrate it, not just describe it.
@@ -409,22 +409,31 @@ features (Resume Summary, ATS validation, redaction), gamification, general
 non-tech CVs, auto-rewriting (suggestions compose only from the user's own
 words and require approval).
 
-## Known gap — export fidelity in education (found 2026-08-11)
+## Export fidelity in education ✅ (fixed 2026-12-22)
 
-The export renders from the parse, so a parse error becomes an error in the
-CV a user sends. Measured over the 28-CV cache: **21 of 74 education entries
-render text that is not in the CV verbatim** ("BSc in Computer Engineering,
-Science", "Physics, Physics"), and **8 of 74 have no institution** and render
-as a stray line. Experience, skills and contact are clean; the damage is
-concentrated in education, where Affinda splits degree/major into fragments
-and the template re-joins them with a comma.
+The export now prints each education entry in the candidate's own words:
+the entry's raw text from the parse, dates removed (`Education.line`),
+instead of gluing Affinda's degree and major fragments back together. Over
+the 29-CV corpus that took entries printed verbatim from 26 of 72 to 61 of
+72; the other 11 differ only where dates sat mid-line and the two halves
+join. Details after a bullet (GPA) stop the line, and a line longer than
+140 characters (a coursework list with no bullet to cut at) falls back to
+the old fields. Entries with no school and no dates (8 of 80: "Camps",
+"Pathology", a degree named in the summary) are left out of the export and
+reported as `education-fragment`, instead of drawing "add dates" advice.
 
-The fix to weigh: education should follow the rule skills already follows and
-render the CV's OWN text for the entry (`_raw_blocks(data, "education")` is
-already mapped for the extraction view) instead of reassembling fragments.
-Until then the report should at least flag it: no rule currently fires on an
-education entry with no institution, or on a degree line that doesn't appear
-in the raw text.
+Still dropped, as before: details after a bullet, such as GPA. Rendering
+them as bullets under the entry needs apply_fixes to cover education.
+
+## Affinda outage (2026-12-22)
+
+Every new parse failed with 403, locally and in prod. Key, workspace and
+document type were verified to belong together; the account was a trial
+that could no longer create documents, and the error shown to visitors
+blamed "IDs from a different organization". Now visitors see one plain
+sentence, the server log names the ids sent and both possible causes, and
+`api/scripts/check_affinda.py` separates the cases in one run. Resolved
+once the account came off the trial.
 
 ## Open questions
 
