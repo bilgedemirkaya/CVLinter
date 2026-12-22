@@ -1,5 +1,7 @@
 """Mis-parse detection: the rules that make the preview worth showing."""
 
+import pytest
+
 from app.services.findings import detect_signals
 from app.services.mapper import map_resume
 
@@ -99,7 +101,11 @@ def test_corpus_invariants():
 
     order = {"error": 0, "warning": 1, "info": 2}
     fixtures = sorted(FIXTURES.glob("*_parse.json"))
-    assert fixtures, "no fixtures found"
+    if not fixtures:
+        # Real CVs are PII and stay out of git, so CI never has them. This
+        # used to assert instead, which failed every CI run from August and
+        # with it skipped the deploy-api job.
+        pytest.skip("no local fixtures (real CVs are kept out of git)")
     for path in fixtures:
         doc = json.loads(path.read_text())
         parsed = map_resume(doc)
@@ -238,7 +244,7 @@ def test_a_project_linking_to_something_else_reads_as_two_merged():
         "Built and deployed a CV linter for software engineers.",
     )
     parsed = map_resume({"data": doc})
-    signals = _project_signals(parsed)
+    signals = _project_signals(doc, parsed)
 
     merged = [s for s in signals if s.rule == "projects-merged"]
     assert len(merged) == 1
@@ -258,13 +264,14 @@ def test_a_project_that_only_links_to_itself_is_fine():
         "(github.com/jordan/meshpad)",
     )
     parsed = map_resume({"data": doc})
-    assert [s.rule for s in _project_signals(parsed)] == []
+    assert [s.rule for s in _project_signals(doc, parsed)] == []
 
 
 def test_a_project_with_content_but_no_name_is_flagged():
     from app.services.findings import _project_signals
     from app.services.mapper import map_resume
 
-    parsed = map_resume({"data": _project_doc(None, "Shipped a thing that worked")})
-    signals = _project_signals(parsed)
+    doc = _project_doc(None, "Shipped a thing that worked")
+    parsed = map_resume({"data": doc})
+    signals = _project_signals(doc, parsed)
     assert [s.rule for s in signals] == ["project-missing-name"]

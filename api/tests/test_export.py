@@ -56,10 +56,9 @@ def _text(pdf_bytes: bytes) -> str:
 
 def _document_for(cv, fixes):
     """The PDF's own HTML (no editing handles), for asserting on real links."""
-    from app.services.export_pdf import _document, apply_fixes
+    from app.services.export_pdf import _document, _fix_map, apply_fixes
 
-    overrides = {f.original: f.revised for f in fixes}
-    return _document(apply_fixes(cv, fixes), frozenset(), overrides=overrides)
+    return _document(apply_fixes(cv, fixes), frozenset(), overrides=_fix_map(fixes))
 
 
 def test_export_renders_selectable_text():
@@ -681,3 +680,73 @@ def test_a_title_the_user_ends_with_a_comma_does_not_get_a_second():
     assert "Staff Engineer," in pdf_html
     assert ",," not in pdf_html
     assert ",," not in _text(render_pdf(_cv(), fixes))
+
+
+def _two_roles(title_a, title_b, bullets_a, bullets_b):
+    """A CV whose two roles deliberately share text."""
+    return ParseResponse(
+        contact={"name": "Jordan Reyes", "email": "b@example.com"},
+        work_experience=[
+            {"employer": "Akkio", "title": title_a, "bullets": bullets_a},
+            {"employer": "Yesil Science Lab", "title": title_b, "bullets": bullets_b},
+        ],
+        raw={"data": {"rawText": "EXPERIENCE Software Engineer, Akkio"}},
+    )
+
+
+def test_editing_one_role_does_not_rewrite_another_with_the_same_title():
+    """Two roles can carry the same title text. Fixes used to be keyed on the
+    text alone, so editing "Software Engineer" at one employer silently
+    changed it at the other. Live misfire 2026-09-02: Akkio and Yesil
+    Science Lab both read "Software Engineer"."""
+    cv = _two_roles(
+        "Software Engineer", "Software Engineer", ["Led the team"], ["Built a tool"]
+    )
+    fixes = [
+        ApprovedFix(
+            where="Akkio", original="Software Engineer", revised="Staff Engineer"
+        )
+    ]
+
+    text = _text(render_pdf(cv, fixes))
+    assert "Staff Engineer" in text
+    # the other role keeps its own title
+    assert text.count("Software Engineer") == 1, text
+
+
+def test_an_identical_bullet_under_two_roles_is_edited_independently():
+    """Same collision, on bullets rather than titles."""
+    shared = "Mentored engineers and ran the on-call rotation"
+    cv = _two_roles("Engineer", "Engineer", [shared], [shared])
+    fixes = [
+        ApprovedFix(where="Akkio", original=shared, revised="Mentored 5 engineers")
+    ]
+
+    text = _text(render_pdf(cv, fixes))
+    assert "Mentored 5 engineers" in text
+    assert shared.replace(" ", "") in text.replace(" ", "").replace("\n", "")
+
+
+def test_the_ladder_spends_spacing_before_type_size():
+    """A reader notices smaller body text long before a smaller margin, so
+    every spacing option at a size is tried before the size drops. A real
+    CV was rendering at 9.5pt when 10pt fit; fixing the order kept 11 corpus
+    CVs at a point size they were losing and pushed none onto an extra page.
+    Asserted on the ladder itself: a content fixture would sit on a knife
+    edge and rot the moment the template's density changed."""
+    from itertools import pairwise
+
+    from app.services.export_pdf import _FIT_LADDER, BASE_FONT_PT
+
+    sizes = [pt for pt, _, _, _ in _FIT_LADDER]
+    assert sizes[0] == BASE_FONT_PT, "the first attempt must be full size"
+    assert sizes == sorted(sizes, reverse=True), "type size only ever shrinks"
+    assert sizes.count(BASE_FONT_PT) > 1, (
+        "full size must get more than one spacing attempt before shrinking"
+    )
+    # Every step is denser than the last. Measured on the absolute line box
+    # (pt x leading), not the ratio: dropping to 9.5pt can carry slightly
+    # more relative leading and still take less room on the page.
+    for (pt_a, lh_a, vm_a, hm_a), (pt_b, lh_b, vm_b, hm_b) in pairwise(_FIT_LADDER):
+        assert pt_b * lh_b < pt_a * lh_a, f"line box grew at {pt_b}pt"
+        assert vm_b <= vm_a and hm_b <= hm_a, f"margins grew at {pt_b}pt"

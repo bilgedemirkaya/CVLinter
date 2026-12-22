@@ -203,6 +203,61 @@ def _project_link_from_raw(projects_text: str, name: str | None) -> str | None:
     return match.group().rstrip(URL_TRAILING) if match else None
 
 
+# How CVs write a project header: one to four capitalised words, then the
+# link in brackets. Narrow on purpose, and only ever applied inside the
+# projects slice, because this is the pattern the extraction runs together
+# when it collapses the line breaks.
+_PROJECT_HEADER = re.compile(
+    r"(?:(?<=\s)|^)"
+    r"(?P<name>[A-Z][\w+.\-]*(?:\s[A-Z][\w+.\-]*){0,3})\s*"
+    r"\(\s*(?P<url>(?:https?://)?(?:[\w-]+\.)+[a-z]{2,}(?:/\S*?)?)\s*\)"
+)
+
+
+def _project_headers(projects_text: str) -> list[re.Match[str]]:
+    """Every "Name (link)" header in the projects section, in order."""
+    return list(_PROJECT_HEADER.finditer(projects_text))
+
+
+def projects_listed_vs_returned(data: dict[str, Any]) -> tuple[int, int]:
+    """How many projects the CV lists, and how many the parser returned.
+
+    The detectors need this because the mapper repairs a merged section from
+    the CV's own text: afterwards the parse looks right, while the FILE still
+    runs two projects together and any other ATS will merge them again.
+    """
+    return (
+        len(_project_headers(_projects_slice(data))),
+        len(_entries(data, "project")),
+    )
+
+
+def _split_projects_from_raw(projects_text: str) -> list[Project]:
+    """Re-segment the projects section from the CV's own text.
+
+    Affinda hands back one entry per project until it loses a heading, and
+    then it appends the next project to the previous one's description: the
+    second name disappears and its work is filed under the first. Live
+    2026-09-02, where "PROJECTS VisProbe (link) ... CVLinter (link) ..."
+    came back as a single VisProbe entry. Same principle as the skills
+    section: when the parser's structure is wrong, fall back to the
+    candidate's own words.
+    """
+    headers = _project_headers(projects_text)
+    projects = []
+    for i, header in enumerate(headers):
+        end = headers[i + 1].start() if i + 1 < len(headers) else len(projects_text)
+        body = " ".join(projects_text[header.end() : end].split()).strip(" .-|")
+        projects.append(
+            Project(
+                name=header.group("name"),
+                url=header.group("url").rstrip(URL_TRAILING),
+                description=body or None,
+            )
+        )
+    return projects
+
+
 def _map_contact(data: dict[str, Any]) -> ContactInfo:
     return ContactInfo(
         name=_text(_first(data, "candidateName", "name")),
@@ -259,7 +314,12 @@ def _map_education(data: dict[str, Any]) -> list[Education]:
 def _map_projects(data: dict[str, Any]) -> list[Project]:
     result = []
     projects_text = _projects_slice(data)
-    for entry in _entries(data, "project"):
+    entries = _entries(data, "project")
+    # More headers in the CV's own text than entries the parser returned means
+    # it ran two projects together, so re-segment from the text instead.
+    if len(_project_headers(projects_text)) > len(entries):
+        return _split_projects_from_raw(projects_text)
+    for entry in entries:
         start, end = _date_range(entry, "projectDates", "projectDateRange")
         description = _text(_first(entry, "projectDescription", "description"))
         # the link is lifted into the entry head, so a bullet that is only
