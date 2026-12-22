@@ -1,5 +1,7 @@
 """Mis-parse detection: the rules that make the preview worth showing."""
 
+import pytest
+
 from app.services.findings import detect_signals
 from app.services.mapper import map_resume
 
@@ -99,7 +101,11 @@ def test_corpus_invariants():
 
     order = {"error": 0, "warning": 1, "info": 2}
     fixtures = sorted(FIXTURES.glob("*_parse.json"))
-    assert fixtures, "no fixtures found"
+    if not fixtures:
+        # Real CVs are PII and stay out of git, so CI never has them. This
+        # used to assert instead, which failed every CI run from August and
+        # with it skipped the deploy-api job.
+        pytest.skip("no local fixtures (real CVs are kept out of git)")
     for path in fixtures:
         doc = json.loads(path.read_text())
         parsed = map_resume(doc)
