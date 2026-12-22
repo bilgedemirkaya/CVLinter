@@ -290,15 +290,48 @@ def _map_work_experience(data: dict[str, Any]) -> list[WorkExperience]:
     return result
 
 
+_EDUCATION_DETAIL_MARKERS = ("\u2022", "\u25e6", "\u25aa", "\u2023", "\u2043")
+# the longest genuine entry in the corpus is 120 characters; coursework runs
+# into the hundreds
+_MAX_EDUCATION_LINE = 140
+
+
+def _education_line(annotation: Any, entry: dict[str, Any]) -> str | None:
+    """The candidate's own text for one education entry, dates removed.
+
+    Affinda returns the whole entry as `raw` and the dates as their own
+    annotation; taking the dates out leaves the words in the order the
+    candidate wrote them. Where the dates sat mid-line, the two halves join.
+    """
+    text = _raw_of(annotation)  # the wrapper carries the raw text, not the entry
+    if not text:
+        return None
+    dates = _raw_of(_first(entry, "educationDates", "educationDateRange", "dates"))
+    if dates:
+        text = text.replace(dates, " ")
+    # Details after a bullet (GPA, honours) aren't part of the entry's line.
+    for marker in _EDUCATION_DETAIL_MARKERS:
+        text = text.split(marker)[0]
+    line = " ".join(text.split()).strip(_FIELD_SEPARATORS)
+    # Longer than any school-plus-degree means a coursework list came along
+    # with no bullet to cut at; the reassembled fields are safer there.
+    return line if line and len(line) <= _MAX_EDUCATION_LINE else None
+
+
 def _map_education(data: dict[str, Any]) -> list[Education]:
     result = []
-    for entry in _entries(data, "education"):
+    annotations = _unwrap(data.get("education"))
+    for annotation in annotations if isinstance(annotations, list) else []:
+        entry = _unwrap(annotation)
+        if not isinstance(entry, dict):
+            continue
         start, end = _date_range(entry, "educationDates", "educationDateRange")
         # Majors arrive as fragments with stray punctuation from the raw text
         # (e.g. "Engineering,", "Computer") — clean each before joining.
         majors = [m.strip(" ,;.") for m in _text_list(entry.get("educationMajor"))]
         result.append(
             Education(
+                line=_education_line(annotation, entry),
                 institution=_label(
                     _first(entry, "educationOrganization", "organization")
                 ),

@@ -205,10 +205,9 @@ async def revise_flagged_bullet(
             detail="Answers are limited to 3, up to 500 characters each.",
         )
     if not revision_enabled():
+        logger.error("revision requested but ANTHROPIC_API_KEY is not set")
         raise HTTPException(
-            status_code=503,
-            detail="Suggestions aren't configured on this server "
-            "(no ANTHROPIC_API_KEY).",
+            status_code=503, detail="Suggestions aren't available right now."
         )
 
     started = time.perf_counter()

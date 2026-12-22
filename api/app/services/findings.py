@@ -233,6 +233,23 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
     signals = []
     for i, edu in enumerate(parsed.education):
         path = f"education[{i}]"
+        if edu.is_fragment():
+            # one finding that says what happened, instead of "add dates" and
+            # "add a degree" advice about an entry the candidate never wrote
+            signals.append(
+                parse_finding(
+                    "education-fragment",
+                    path,
+                    "warning",
+                    edu.line or edu.degree,
+                    f'"{edu.line or edu.degree}" was read as an education entry. '
+                    "It has no school or dates, so it was likely pulled from "
+                    "another part of your CV.",
+                    "An ATS lists it under your education as if it were a degree.",
+                    per_item=True,
+                )
+            )
+            continue
         label = edu.institution or f"entry {i + 1}"
         if not edu.start_date and not edu.end_date:
             signals.append(

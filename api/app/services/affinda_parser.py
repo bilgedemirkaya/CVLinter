@@ -10,6 +10,7 @@ import asyncio
 import hashlib
 import io
 import json
+import logging
 import os
 from pathlib import Path
 from typing import Any
@@ -26,6 +27,16 @@ from app.services.disk_cache import disk_cache_enabled
 
 PARSE_TIMEOUT_SECONDS = 180.0
 
+logger = logging.getLogger("cvlinter.parser")
+
+# What a visitor sees when the parser fails for a reason on OUR side (config,
+# account, network). They can't act on Affinda's status code or our setting
+# names, and the guess we used to show was wrong: on 2026-12-22 every 403 was
+# blamed on "IDs from a different organization" while the real cause was the
+# Affinda trial. The detail goes to the server log, the operator runs
+# scripts/check_affinda.py.
+PARSER_UNAVAILABLE = "The parser is unavailable right now. Try again in a few minutes."
+
 
 class AffindaParser:
     def __init__(self) -> None:
@@ -35,11 +46,12 @@ class AffindaParser:
             if not os.environ.get(name)
         ]
         if missing:
-            raise HTTPException(
-                status_code=503,
-                detail=f"Server is missing {', '.join(missing)}. Add them to the "
-                "repo-root .env and restart the API.",
+            logger.error(
+                "parser not configured: missing %s (repo-root .env locally, "
+                "fly secrets in prod)",
+                ", ".join(missing),
             )
+            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
         self.workspace = os.environ["AFFINDA_WORKSPACE_ID"]
         self.document_type = os.environ.get("AFFINDA_DOC_TYPE_ID") or None
         # In production we don't keep CVs in the Affinda workspace. Off by
@@ -102,39 +114,39 @@ class AffindaParser:
                 timeout=PARSE_TIMEOUT_SECONDS,
             )
         except TimeoutError as exc:
+            logger.error("affinda timed out after %ss", PARSE_TIMEOUT_SECONDS)
             raise HTTPException(
-                status_code=504, detail="Affinda took too long to parse the CV."
+                status_code=504,
+                detail="Reading your CV took too long. Try again in a minute.",
             ) from exc
         except HttpResponseError as exc:
             status = exc.status_code or 502
-            body = _error_body(exc)
-            if status == 401:
-                detail = "Affinda rejected our API key. Check AFFINDA_API_KEY in .env."
-            elif status in (403, 404):
-                # A valid key with the wrong ids gets 403/404, not 401 — say
-                # so, and pass Affinda's own explanation through. (This
-                # message once claimed "bad API key" and cost a debugging
-                # session; the ids were from a different organization.)
-                detail = (
-                    f"Affinda refused the request ({status}): {body}. The key "
-                    "is likely valid but AFFINDA_WORKSPACE_ID or "
-                    "AFFINDA_DOC_TYPE_ID belong to a different organization."
-                )
-            else:
-                detail = f"Affinda error ({status}): {body}"
-            raise HTTPException(status_code=502, detail=detail) from exc
+            # Never the key. The workspace and document type are identifiers,
+            # and which ones were sent is exactly what the next person
+            # debugging this needs to see.
+            logger.error(
+                "affinda refused create_document: status=%s workspace=%s "
+                "document_type=%s body=%s. %s",
+                status,
+                self.workspace,
+                self.document_type,
+                _error_body(exc),
+                _likely_cause(status),
+            )
+            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE) from exc
         except (ServiceRequestError, ServiceResponseError) as exc:
-            raise HTTPException(
-                status_code=502, detail=f"Could not reach Affinda: {exc}"
-            ) from exc
+            logger.error("could not reach affinda: %s", exc)
+            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE) from exc
 
         raw = _document_to_dict(doc)
         error_detail = (raw.get("error") or {}).get("errorDetail")
         if error_detail or (raw.get("meta") or {}).get("failed"):
+            logger.warning("affinda could not parse a file: %s", error_detail)
+            # this one is about the visitor's file, so it says so
             raise HTTPException(
                 status_code=422,
-                detail="Affinda could not parse this file: "
-                f"{error_detail or 'unknown error'}",
+                detail="We couldn't read this file. Export it again as a PDF "
+                "or DOCX and try once more.",
             )
 
         self._cache_put(file_hash, raw)
@@ -157,6 +169,20 @@ class AffindaParser:
             compact=False,
             delete_after_parse=self.delete_after_parse,
         )
+
+
+def _likely_cause(status: int) -> str:
+    """Where to look first, for the log line. Not shown to visitors."""
+    if status == 401:
+        return "The key itself was rejected: check AFFINDA_API_KEY."
+    if status in (403, 404):
+        return (
+            "The key works but creating the document was refused. Either the "
+            "account can't create documents (trial ended, out of credits) or "
+            "the workspace or document type belong to another organization. "
+            "Run scripts/check_affinda.py to tell which."
+        )
+    return "Unexpected Affinda status."
 
 
 def _error_body(exc: HttpResponseError) -> str:

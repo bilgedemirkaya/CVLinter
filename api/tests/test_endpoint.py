@@ -1,11 +1,12 @@
 """/parse endpoint validation, rate limiting, and the parse-service cache."""
 
 import asyncio
+import logging
 
 import pytest
 
 import main
-from app.services.affinda_parser import AffindaParser
+from app.services.affinda_parser import PARSER_UNAVAILABLE, AffindaParser
 
 
 def test_health(client):
@@ -30,12 +31,20 @@ def test_rejects_oversized_file(client):
     assert r.status_code == 413
 
 
-def test_missing_credentials_is_clear_503(client):
-    r = client.post(
-        "/parse", files={"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
-    )
+def test_missing_credentials_is_a_plain_503_with_the_detail_in_the_log(client, caplog):
+    """Visitors used to see our setting names ("AFFINDA_API_KEY", "workspace
+    belongs to a different organization") and could do nothing with them; on
+    2026-12-22 that text also guessed the cause wrong. The visitor gets one
+    plain sentence; the operator gets the specifics in the server log."""
+    with caplog.at_level(logging.ERROR, logger="cvlinter.parser"):
+        r = client.post(
+            "/parse", files={"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
+        )
     assert r.status_code == 503
-    assert "AFFINDA_API_KEY" in r.json()["detail"]
+    detail = r.json()["detail"]
+    assert detail == PARSER_UNAVAILABLE
+    assert "AFFINDA" not in detail
+    assert "AFFINDA_API_KEY" in caplog.text
 
 
 def test_rate_limit(client, monkeypatch):
@@ -115,3 +124,39 @@ def test_cache_prevents_repeat_parses(monkeypatch, tmp_path):
 
     assert calls["n"] == 2  # same bytes hit the cache, new bytes don't
     assert first == second
+
+
+def test_a_refused_parse_says_so_plainly_and_logs_where_to_look(
+    monkeypatch, tmp_path, caplog
+):
+    """2026-12-22: Affinda returned 403 because the trial had ended, and the
+    visitor-facing message confidently blamed "IDs from a different
+    organization". Now the visitor gets one plain sentence and the log names
+    the ids that were sent, both possible causes, and the check to run. The
+    key never appears in either."""
+    from azure.core.exceptions import HttpResponseError
+
+    monkeypatch.setenv("AFFINDA_API_KEY", "secret-key-value")
+    monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
+    monkeypatch.setenv("AFFINDA_DOC_TYPE_ID", "test-doctype")
+    monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
+    monkeypatch.setenv("DISK_CACHE", "false")
+    parser = AffindaParser()
+
+    def refuse(_bytes, _name):
+        error = HttpResponseError(message="Operation returned 'Forbidden'")
+        error.status_code = 403
+        raise error
+
+    parser._create_document = refuse
+    with (
+        caplog.at_level(logging.ERROR, logger="cvlinter.parser"),
+        pytest.raises(main.HTTPException) as raised,
+    ):
+        asyncio.run(parser.parse_cv(b"%PDF-1.4 refused", "cv.pdf"))
+
+    assert raised.value.status_code == 503
+    assert raised.value.detail == PARSER_UNAVAILABLE
+    assert "test-ws" in caplog.text and "test-doctype" in caplog.text
+    assert "trial" in caplog.text and "check_affinda.py" in caplog.text
+    assert "secret-key-value" not in caplog.text

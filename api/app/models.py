@@ -30,6 +30,17 @@ class Education(BaseModel):
     field_of_study: str | None = None
     start_date: str | None = None
     end_date: str | None = None
+    # The entry exactly as the candidate wrote it, minus the dates (which the
+    # template sets on the right). Affinda splits degree and major into
+    # fragments, and gluing those back together reworded 46 of 80 corpus
+    # entries ("Physics, Physics", "Engineering, Computer").
+    line: str | None = None
+
+    def is_fragment(self) -> bool:
+        """No institution and no dates: text the parser lifted from somewhere
+        else in the CV ("Camps", "Pathology", a degree named in the summary),
+        not an education entry the candidate wrote. 8 of 80 corpus entries."""
+        return not self.institution and not self.start_date and not self.end_date
 
 
 class Project(BaseModel):

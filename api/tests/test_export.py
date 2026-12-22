@@ -750,3 +750,38 @@ def test_the_ladder_spends_spacing_before_type_size():
     for (pt_a, lh_a, vm_a, hm_a), (pt_b, lh_b, vm_b, hm_b) in pairwise(_FIT_LADDER):
         assert pt_b * lh_b < pt_a * lh_a, f"line box grew at {pt_b}pt"
         assert vm_b <= vm_a and hm_b <= hm_a, f"margins grew at {pt_b}pt"
+
+
+def test_education_prints_as_written_and_leaves_out_fragments():
+    """The export prints the candidate's own education line, and leaves out
+    text the parser lifted from elsewhere (8 of 80 corpus entries, including
+    a "Master of Science" taken from a real CV's summary)."""
+    cv = ParseResponse(
+        contact={"name": "Jordan Reyes", "email": "b@example.com"},
+        education=[
+            {
+                "institution": "Northeastern University London",
+                "degree": "MS in",
+                "field_of_study": "Computer Science, AI",
+                "end_date": "2025-09",
+                "line": "Northeastern University London – MS in AI and "
+                "Computer Science | Distinction",
+            },
+            {"degree": "Master of Science", "line": "Master of Science"},
+        ],
+    )
+    pdf_html, _ = _document_for(cv, [])
+    assert "MS in AI and Computer Science | Distinction" in pdf_html
+    assert "Computer Science, AI" not in pdf_html
+    assert pdf_html.count("Master of Science") == 0
+
+
+def test_an_education_fragment_gets_one_honest_finding():
+    from app.services.findings import _education_signals
+
+    cv = ParseResponse(
+        contact={"name": "B"}, education=[{"degree": "Master of Science"}]
+    )
+    rules = [f.rule for f in _education_signals(cv)]
+    # not "add dates" and "add a degree" advice about an entry nobody wrote
+    assert rules == ["education-fragment"]
