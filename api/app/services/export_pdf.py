@@ -133,18 +133,26 @@ BASE_FONT_PT = 10.0
 BASE_LINE_HEIGHT = 1.36
 
 # The export matches the source CV's page count (a 1-page CV must export as
-# 1 page; a 2-page source is allowed 2): if the content overflows the
-# target, the whole sheet steps down together — type via the em scale,
-# leading, then page margins. The floor (8pt, dense-but-print conventional)
-# fits a packed single-page source CV; one that still overflows there stays
-# over target, because dropping content is never an option.
+# 1 page; a 2-page source is allowed 2). When content overflows the target,
+# spacing goes first and type size last: a reader notices 9.5pt body text
+# long before they notice a 12mm margin, so shrinking the words to protect
+# the whitespace is the wrong trade. Measured over the 29-CV corpus when the
+# order was fixed: 11 CVs kept a full point size they had been losing, 18
+# were unchanged, and none gained a page.
+#
+# The floor (8pt, dense-but-print conventional) fits a packed single-page
+# source CV; one that still overflows there stays over target, because
+# dropping content is never an option.
 _FIT_LADDER: list[tuple[float, float, int, int]] = [
     # (body pt, line height, vertical margin mm, horizontal mm)
     (BASE_FONT_PT, BASE_LINE_HEIGHT, 16, 18),
-    (9.5, 1.32, 14, 16),
-    (9.0, 1.28, 12, 14),
-    (8.5, 1.24, 10, 12),
-    (8.0, 1.2, 9, 11),
+    (BASE_FONT_PT, 1.32, 14, 16),
+    (BASE_FONT_PT, 1.28, 12, 14),
+    (9.5, 1.30, 12, 14),
+    (9.5, 1.26, 10, 12),
+    (9.0, 1.24, 10, 12),
+    (8.5, 1.22, 9, 11),
+    (8.0, 1.20, 9, 11),
 ]
 
 
@@ -278,24 +286,33 @@ def _preview_css(
 
 def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseResponse:
     """A copy of the parse with approved revisions swapped in, matched on the
-    exact original text. Unmatched fixes are ignored — they can only come
-    from a stale client."""
+    exact original text WITHIN the entry it belongs to. Unmatched fixes are
+    ignored: they can only come from a stale client.
+
+    Scoped by entry for the same reason the renderer is: two roles can carry
+    identical text, and a global swap would rewrite both."""
     if not fixes:
         return parsed
-    replacement = {f.original: f.revised for f in fixes}
+    overrides = _fix_map(fixes)
 
     updated = parsed.model_copy(deep=True)
     for job in updated.work_experience:
-        job.bullets = [replacement.get(b, b) for b in job.bullets]
+        where = _role_label(job.employer, job.title)
+        job.bullets = [_shown(b, where, overrides) for b in job.bullets]
     for project in updated.projects:
-        project.bullets = [replacement.get(b, b) for b in project.bullets]
+        where = _clean(project.name) or "project"
+        project.bullets = [_shown(b, where, overrides) for b in project.bullets]
         if project.description:
-            project.description = replacement.get(
-                project.description, project.description
-            )
+            project.description = _shown(project.description, where, overrides)
     if updated.summary:
-        updated.summary = replacement.get(updated.summary, updated.summary)
+        updated.summary = _shown(updated.summary, "summary", overrides)
     return updated
+
+
+def _role_label(employer: str | None, title: str | None) -> str:
+    """The `where` a role's editable pieces are scoped by. One definition, so
+    apply_fixes and the renderer can never disagree about a fix's owner."""
+    return _clean(employer) or _clean(title) or "role"
 
 
 def _display_url(url: str) -> str:
@@ -374,18 +391,42 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
-def _shown(source: str, overrides: Mapping[str, str]) -> str:
+# A fix is identified by WHERE it sits plus the text it replaces. Text alone
+# collides: two roles can both be titled "Software Engineer", and keying on
+# the title rewrote both when the user edited one. Live 2026-09-02.
+FixKey = tuple[str, str]  # (where, original)
+
+
+def _fix_map(fixes: list[ApprovedFix]) -> dict[FixKey, str]:
+    return {(fix.where, fix.original): fix.revised for fix in fixes}
+
+
+def _revision(source: str, where: str, overrides: Mapping[FixKey, str]) -> str | None:
+    """The user's revision for this piece, or None if they made none.
+
+    Distinct from _shown because "is there a fix for this?" and "what do I
+    render?" are different questions: the add-slot sentinels probe the first,
+    and answering with the source text would render the sentinel itself.
+
+    Falls back to an unscoped key, which is what a fix carries when the
+    client sent no location."""
+    revised = overrides.get((where, source))
+    return overrides.get(("", source)) if revised is None else revised
+
+
+def _shown(source: str, where: str, overrides: Mapping[FixKey, str]) -> str:
     """What to render for an editable piece: the user's revision if they made
     one, the original otherwise. An empty revision means they deleted the
     piece, so this returns "" and the caller renders nothing at all."""
-    return _clean(overrides.get(source, source))
+    revised = _revision(source, where, overrides)
+    return _clean(source if revised is None else revised)
 
 
 def _rendered_span(
     source: str,
     where: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
     cls: str = "",
 ) -> str:
     """A rendered string (a title, an employer, a date range) that inline
@@ -393,7 +434,7 @@ def _rendered_span(
     data-source, and an edit overrides it at render time in both the
     preview and the PDF. Overridden text gets the wash, deleted text
     disappears."""
-    shown = _shown(source, overrides)
+    shown = _shown(source, where, overrides)
     if not shown:
         return ""
     classes = " ".join(c for c in (cls, "fixed-mark" if shown != source else "") if c)
@@ -411,7 +452,7 @@ def _entry_head(
     dates: str | None,
     where: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
 ) -> str:
     date_html = (
         _rendered_span(dates, where, sources, overrides, cls="dates") if dates else ""
@@ -426,7 +467,7 @@ def _lead_rest(
     rest: str,
     where: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
 ) -> str:
     """Classic entry line: the lead (title, institution, project name) bold,
     the rest regular. Both are the user's own extracted words, and both are
@@ -441,7 +482,7 @@ def _lead_rest(
     )
     rest_html = _rendered_span(rest, where, sources, overrides) if rest else ""
     if lead_html and rest_html:
-        joiner = "" if _shown(lead, overrides).endswith(",") else ","
+        joiner = "" if _shown(lead, where, overrides).endswith(",") else ","
         return f"{lead_html}{joiner} {rest_html}"
     return lead_html or rest_html
 
@@ -489,7 +530,7 @@ def _editable_field(
     label: str,
     where: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
     href_prefix: str | None = None,
 ) -> str:
     """A single short field (a phone number, a project link). Present:
@@ -502,7 +543,7 @@ def _editable_field(
     sentinel = _add_key(key)
     if src:
         source_key = src
-    elif overrides.get(sentinel):
+    elif _revision(sentinel, where, overrides):
         source_key = sentinel
     elif sources is not None and label:
         return (
@@ -511,7 +552,7 @@ def _editable_field(
         )
     else:
         return ""
-    shown = _clean(overrides.get(source_key, src))
+    shown = _shown(source_key, where, overrides)
     if not shown:  # deleted
         return ""
     if sources is None:
@@ -529,7 +570,7 @@ def _editable_field(
 def _contact_html(
     cv: ParseResponse,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
 ) -> str:
     contact = cv.contact
     bits = [
@@ -566,13 +607,13 @@ def _experience_html(
     cv: ParseResponse,
     marks: frozenset[str],
     sources: Mapping[str, str] | None = None,
-    overrides: Mapping[str, str] | None = None,
+    overrides: Mapping[FixKey, str] | None = None,
 ) -> str:
     overrides = overrides or {}
     entries = []
     for job in cv.work_experience:
         title, employer = _clean(job.title), _clean(job.employer)
-        where = employer or title or "role"
+        where = _role_label(job.employer, job.title)
         left = _lead_rest(title, employer, where, sources, overrides)
         # the placeholder is for a parse that found no title or employer, not
         # for a user who deleted both
@@ -591,7 +632,7 @@ def _experience_html(
 def _education_html(
     cv: ParseResponse,
     sources: Mapping[str, str] | None = None,
-    overrides: Mapping[str, str] | None = None,
+    overrides: Mapping[FixKey, str] | None = None,
 ) -> str:
     overrides = overrides or {}
     entries = []
@@ -615,7 +656,7 @@ def _projects_html(
     cv: ParseResponse,
     marks: frozenset[str],
     sources: Mapping[str, str] | None = None,
-    overrides: Mapping[str, str] | None = None,
+    overrides: Mapping[FixKey, str] | None = None,
 ) -> str:
     overrides = overrides or {}
     entries = []
@@ -640,7 +681,7 @@ def _projects_html(
         )
         if link:
             # parentheses belong around a URL, not around the "+ link" prompt
-            has_url = bool(url_src or _clean(overrides.get(_add_key(url_key))))
+            has_url = bool(url_src or _revision(_add_key(url_key), where, overrides))
             left += f'  <span class="url">({link})</span>' if has_url else f"  {link}"
         head = _entry_head(
             left,
@@ -668,7 +709,7 @@ def _projects_html(
 def _skills_html(
     cv: ParseResponse,
     sources: Mapping[str, str] | None = None,
-    overrides: Mapping[str, str] | None = None,
+    overrides: Mapping[FixKey, str] | None = None,
 ) -> str:
     """Each category line is an editable unit, overridden at render time
     like the other rendered strings; the label re-bolds from whatever the
@@ -702,20 +743,22 @@ def _skills_html(
 _ADDED_SKILL_KEY = re.compile("^" + _add_key(r"skills-(\d+)") + "$")
 
 
-def _added_skill_keys(overrides: Mapping[str, str]) -> list[str]:
+def _added_skill_keys(overrides: Mapping[FixKey, str]) -> list[str]:
     """The sentinels for skills rows the user added, lowest index first."""
     keyed = sorted(
         (int(m.group(1)), key)
-        for key in overrides
-        if (m := _ADDED_SKILL_KEY.match(key)) and _clean(overrides[key])
+        for (_, key), revised in overrides.items()
+        if (m := _ADDED_SKILL_KEY.match(key)) and _clean(revised)
     )
     return [key for _, key in keyed]
 
 
-def _next_skill_index(overrides: Mapping[str, str]) -> int:
+def _next_skill_index(overrides: Mapping[FixKey, str]) -> int:
     """One past the highest index ever used, so filling the empty row never
     reuses a key (a deleted row's key stays spent)."""
-    used = [int(m.group(1)) for key in overrides if (m := _ADDED_SKILL_KEY.match(key))]
+    used = [
+        int(m.group(1)) for _, key in overrides if (m := _ADDED_SKILL_KEY.match(key))
+    ]
     return max(used) + 1 if used else 0
 
 
@@ -723,11 +766,11 @@ def _skills_line(
     source: str,
     original: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
 ) -> str:
     """One skills row. `original` is the CV's own text for it, empty for a
     row the user added, so only a real revision gets the wash."""
-    shown = _shown(source, overrides)
+    shown = _shown(source, "skills", overrides)
     if not shown:  # deleted, or an added row with nothing in it
         return ""
     class_attr = ' class="fixed-mark"' if shown != original else ""
@@ -765,7 +808,7 @@ def _section(
     title: str,
     body: str,
     sources: Mapping[str, str] | None,
-    overrides: Mapping[str, str],
+    overrides: Mapping[FixKey, str],
 ) -> str:
     # Headings are uppercased in the markup, not via CSS text-transform:
     # the glyphs an ATS extracts must be the ones it can see. An edited
@@ -774,7 +817,7 @@ def _section(
     if not body:
         return ""
     source = title.upper()
-    shown = _shown(source, overrides)
+    shown = _shown(source, f"{key} heading", overrides)
     # a heading cleared to nothing removes the section it heads: a body with
     # no heading is worse for extraction than no section at all
     if not shown:
@@ -806,7 +849,7 @@ def _document(
     marks: frozenset[str],
     css: str | None = None,
     sources: Mapping[str, str] | None = None,
-    overrides: Mapping[str, str] | None = None,
+    overrides: Mapping[FixKey, str] | None = None,
     order: Sequence[str] = (),
 ) -> tuple[str, list[str]]:
     """The one document both renderers consume, plus which sections it
@@ -816,7 +859,11 @@ def _document(
     name_src = _clean(cv.contact.name)
     name_key = name_src or _add_key("name")
     # deleting the name puts the add slot back, same as a parse that missed it
-    name = _shown(name_key, overrides) if name_src else _clean(overrides.get(name_key))
+    name = (
+        _shown(name_key, "name", overrides)
+        if name_src
+        else _clean(_revision(name_key, "name", overrides) or "")
+    )
     parts = [
         "<!doctype html><html><head><meta charset='utf-8'>",
         f"<title>{_e(f'{without_bold(name)} CV' if name else 'CV')}</title>",
@@ -896,7 +943,7 @@ def render_pdf(
     """The ATS-safe copy: user's content, one classical layout, real text,
     matching the source CV's page count whenever the ladder can."""
     cv = apply_fixes(parsed, fixes)
-    overrides = {f.original: f.revised for f in fixes}
+    overrides = _fix_map(fixes)
     doc_html, _ = _document(cv, frozenset(), overrides=overrides, order=section_order)
     html = HTML(string=doc_html)
     font_config = FontConfiguration()
@@ -933,7 +980,7 @@ def render_preview(
     # none, so it only travels in overrides (where "" means "render nothing")
     marks = frozenset(f.revised for f in fixes if f.revised)
     sources = {f.revised: f.original for f in fixes if f.revised}
-    overrides = {f.original: f.revised for f in fixes}
+    overrides = _fix_map(fixes)
     target = _source_pages(cv)
     fit_html, _ = _document(cv, marks, overrides=overrides, order=section_order)
     font_config = FontConfiguration()

@@ -121,10 +121,18 @@ class RevisionRequest(BaseModel):
 
 
 class ApprovedFix(BaseModel):
-    """One user-approved change from the fix flow (original -> revised)."""
+    """One user-approved change from the fix flow (original -> revised).
+
+    `where` is part of the key, not decoration. Two roles can carry the same
+    title text ("Software Engineer" at two employers), so matching on the
+    text alone rewrote both: editing one role's title silently changed the
+    other's. Confirmed live 2026-09-02. Empty means unscoped, which is what
+    a fix made before this existed looks like.
+    """
 
     original: str
     revised: str
+    where: str = ""
 
 
 class ExportRequest(BaseModel):

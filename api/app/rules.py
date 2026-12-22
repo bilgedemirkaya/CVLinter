@@ -194,12 +194,14 @@ _PARSE_RULES = [
         "projects-merged",
         "parse",
         "Two projects read as one",
-        "The second project's heading is gone, so its work is filed under the "
-        "wrong name or lost from the CV entirely.",
-        "Put the project name on its own line, then its link, then the "
-        "bullets: Meshpad / github.com/you/meshpad",
-        bad="Meshpad github.com/you/meshpad Visprobe github.com/you/visprobe "
-        "(run together, so the second name is read as part of the first entry)",
+        "One project's work gets filed under another's name. We re-separate "
+        "them here when your own text makes the split clear, but the file is "
+        "what other systems read, and they will merge it again.",
+        "One project per line, name first, then the link, then the bullets "
+        "underneath it.",
+        bad="Meshpad (github.com/you/meshpad) Open source whiteboard. "
+        "Visprobe (github.com/you/visprobe) Robustness evaluation. "
+        "(all on one line, so the second name reads as part of the first)",
         priority=9,
     ),
     _rule(

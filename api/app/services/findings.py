@@ -14,6 +14,7 @@ from typing import Any
 
 from app.models import Finding, ParseResponse, Project, Severity
 from app.rules import fix_hint
+from app.services.mapper import projects_listed_vs_returned
 from app.services.text_match import (
     URL_PATTERN,
     URL_TRAILING,
@@ -477,8 +478,27 @@ def _foreign_links(project: Project) -> list[str]:
     return sorted(found - {own})
 
 
-def _project_signals(parsed: ParseResponse) -> list[Finding]:
+def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     signals = []
+    # The mapper re-segments a merged projects section from the CV's own text,
+    # so parsed.projects can look right while the CV still runs two projects
+    # together. Compare against what the PARSER returned: any other ATS reads
+    # the file, not our repair, so the user still needs to know.
+    headers, returned = projects_listed_vs_returned(data)
+    if headers > returned:
+        signals.append(
+            parse_finding(
+                "projects-merged",
+                "projects",
+                "error",
+                f"{headers} projects read as {returned}",
+                f"Your projects section lists {headers} projects, and the "
+                f"parser returned {returned}. They're separated in the "
+                "preview, but the CV itself runs them together.",
+                "Another ATS reading this file will merge them the same way, "
+                "filing one project's work under the other's name.",
+            )
+        )
     for i, project in enumerate(parsed.projects):
         path = f"projects[{i}]"
         has_content = bool(project.description or project.bullets)
@@ -495,7 +515,7 @@ def _project_signals(parsed: ParseResponse) -> list[Finding]:
                     per_item=True,
                 )
             )
-        if alien := _foreign_links(project):
+        if headers <= returned and (alien := _foreign_links(project)):
             label = project.name or f"project {i + 1}"
             signals.append(
                 parse_finding(
@@ -539,7 +559,7 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _contact_signals(parsed)
         + _work_signals(parsed)
         + _education_signals(parsed)
-        + _project_signals(parsed)
+        + _project_signals(data, parsed)
         + _duplicate_signals(parsed)
         + _confidence_signals(data)
         + _skill_signals(data)

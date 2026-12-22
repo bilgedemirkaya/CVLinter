@@ -238,7 +238,7 @@ def test_a_project_linking_to_something_else_reads_as_two_merged():
         "Built and deployed a CV linter for software engineers.",
     )
     parsed = map_resume({"data": doc})
-    signals = _project_signals(parsed)
+    signals = _project_signals(doc, parsed)
 
     merged = [s for s in signals if s.rule == "projects-merged"]
     assert len(merged) == 1
@@ -258,13 +258,14 @@ def test_a_project_that_only_links_to_itself_is_fine():
         "(github.com/jordan/meshpad)",
     )
     parsed = map_resume({"data": doc})
-    assert [s.rule for s in _project_signals(parsed)] == []
+    assert [s.rule for s in _project_signals(doc, parsed)] == []
 
 
 def test_a_project_with_content_but_no_name_is_flagged():
     from app.services.findings import _project_signals
     from app.services.mapper import map_resume
 
-    parsed = map_resume({"data": _project_doc(None, "Shipped a thing that worked")})
-    signals = _project_signals(parsed)
+    doc = _project_doc(None, "Shipped a thing that worked")
+    parsed = map_resume({"data": doc})
+    signals = _project_signals(doc, parsed)
     assert [s.rule for s in signals] == ["project-missing-name"]

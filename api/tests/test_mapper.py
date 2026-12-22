@@ -235,3 +235,83 @@ def test_a_link_is_not_borrowed_from_a_neighbouring_project():
     )
     urls = [p.url for p in map_resume(doc).projects]
     assert urls == ["github.com/jordan/visprobe", None]
+
+
+_MERGED_RAW = (
+    "PROJECTS VisProbe (github.com/jordanreyes/meshpad) "
+    "Open-source Python package with two evaluation modes. "
+    "CVLinter (https://cvlinter.com) Built and deployed a CV linter for "
+    "software engineers. EDUCATION Northeastern University London"
+)
+
+
+def _merged_doc():
+    """What the parser returned live on 2026-09-02: one entry, both projects."""
+    return {
+        "data": {
+            "rawText": _MERGED_RAW,
+            "project": [
+                {
+                    "parsed": {
+                        "projectTitle": {"raw": "VisProbe"},
+                        "projectDescription": {
+                            "raw": "(github.com/jordanreyes/meshpad)\n"
+                            "Open-source Python package with two evaluation "
+                            "modes.\n"
+                            "Built and deployed a CV linter for software "
+                            "engineers."
+                        },
+                    }
+                }
+            ],
+        }
+    }
+
+
+def test_a_merged_projects_section_is_resegmented_from_the_cv_text():
+    """The parser lost the second project's heading and filed its work under
+    the first. When the CV's own text lists more projects than the parser
+    returned, re-segment from the text."""
+    from app.services.mapper import map_resume
+
+    projects = map_resume(_merged_doc()).projects
+    assert [p.name for p in projects] == ["VisProbe", "CVLinter"]
+    assert [p.url for p in projects] == [
+        "github.com/jordanreyes/meshpad",
+        "https://cvlinter.com",
+    ]
+    assert projects[0].description.startswith("Open-source Python package")
+    assert projects[1].description.startswith("Built and deployed")
+
+
+def test_the_repair_still_reports_that_the_cv_runs_them_together():
+    """Repairing the parse must not hide the problem: any other ATS reads the
+    file, not our repair, and will merge them the same way."""
+    from app.services.findings import detect_signals
+    from app.services.mapper import map_resume
+
+    doc = _merged_doc()
+    parsed = map_resume(doc)
+    merged = [f for f in detect_signals(doc, parsed) if f.rule == "projects-merged"]
+    assert len(merged) == 1
+    assert merged[0].severity == "error"
+
+
+def test_a_correctly_parsed_projects_section_is_left_alone():
+    """Zero of the 24 corpus CVs with projects trip the re-split. The parser's
+    own structure wins whenever it is not demonstrably short."""
+    from app.services.mapper import map_resume
+
+    doc = _merged_doc()
+    doc["data"]["project"].append(
+        {
+            "parsed": {
+                "projectTitle": {"raw": "CVLinter"},
+                "projectDescription": {"raw": "Built and deployed a CV linter."},
+            }
+        }
+    )
+    projects = map_resume(doc).projects
+    assert [p.name for p in projects] == ["VisProbe", "CVLinter"]
+    # the second entry keeps the parser's own description, not a raw-text slice
+    assert projects[1].description == "Built and deployed a CV linter."

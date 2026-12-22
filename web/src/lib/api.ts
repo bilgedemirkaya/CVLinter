@@ -180,7 +180,7 @@ async function throwApiError(res: Response): Promise<never> {
 
 export async function exportCV(
   cv: ParseResponse,
-  fixes: { original: string; revised: string }[],
+  fixes: ApprovedFix[],
   sectionOrder: string[],
 ): Promise<Blob> {
   const res = await fetchWithRetry(`${API_URL}/export`, {
@@ -211,7 +211,7 @@ export interface PreviewResponse {
 
 export function previewCV(
   cv: ParseResponse,
-  fixes: { original: string; revised: string }[],
+  fixes: ApprovedFix[],
   sectionOrder: string[],
 ): Promise<PreviewResponse> {
   return request("/export/preview", {
