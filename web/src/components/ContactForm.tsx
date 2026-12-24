@@ -103,7 +103,7 @@ export function ContactForm() {
           minLength={10}
           maxLength={4000}
           rows={6}
-          placeholder="A check that misfired, a field the parser mangled, a number that reads wrong."
+          placeholder="A check that got it wrong, a part of your CV the software misread, a score that looks wrong."
           className={`${field} leading-relaxed`}
         />
       </div>

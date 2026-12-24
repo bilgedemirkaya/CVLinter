@@ -17,15 +17,15 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL("https://cvlinter.com"),
   title: {
-    default: "Cvlinter: see your CV the way an ATS sees it",
+    default: "Cvlinter: see your CV the way hiring software sees it",
     template: "%s · Cvlinter",
   },
   description:
-    "See what an ATS extracts from your CV: every field, every mis-read, a transparent score. No AI rewriting, no black-box numbers.",
+    "See what hiring software reads from your CV, what it gets wrong, and why. A score you can check line by line. No AI rewriting.",
   openGraph: {
-    title: "Cvlinter: see your CV the way an ATS sees it",
+    title: "Cvlinter: see your CV the way hiring software sees it",
     description:
-      "Every field, every mis-read, a score you can trace to the line. Built for software engineers.",
+      "What hiring software reads from your CV, what it gets wrong, and why. Built for software engineers.",
     siteName: "Cvlinter",
     type: "website",
   },

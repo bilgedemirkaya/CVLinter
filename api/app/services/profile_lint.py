@@ -77,7 +77,7 @@ def _page_findings(doc: dict[str, Any], profile: Profile) -> list[Finding]:
             "info",
             pages,
             message,
-            "Reviewers skim page 1; extra pages dilute the strongest material.",
+            "Readers skim page one. Extra pages water down your best work.",
             per_item=False,
         )
     ]
@@ -97,9 +97,9 @@ def _metric_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
                 f"work_experience[{i}].bullets",
                 severity,
                 label,
-                f"No bullet under {label} shows a measurable outcome.",
-                "Numbers are what make claims credible: scale, speed, "
-                "money, users, anything countable.",
+                f"No bullet under {label} has a number in it.",
+                "Numbers make a claim believable: users, speed, money, "
+                "time saved, anything you can count.",
             )
         )
     return findings

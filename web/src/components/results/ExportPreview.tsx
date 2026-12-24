@@ -470,7 +470,7 @@ const MODES = [
   },
   {
     id: "diff" as const,
-    label: "diff",
+    label: "changes",
     dot: "bg-good",
     on: "bg-good/10 text-good border-good",
   },
@@ -1045,7 +1045,7 @@ export function ExportPreview({
               disabled={exporting}
               className="shrink-0 rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
             >
-              {exporting ? "rendering…" : "download"}
+              {exporting ? "making PDF…" : "download"}
             </button>
           </div>
         </div>

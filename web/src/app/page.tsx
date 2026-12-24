@@ -33,7 +33,7 @@ type State =
 const STEPS: [string, string][] = [
   [
     "Upload",
-    "We run your CV through a commercial CV parser, the kind ATSs use.",
+    "We run your CV through the same kind of software companies use to read applications.",
   ],
   [
     "Read the report",
@@ -41,7 +41,7 @@ const STEPS: [string, string][] = [
   ],
   [
     "Fix and download",
-    "Edit lines in place, then download a PDF that parses cleanly.",
+    "Edit lines in place, then download a clean PDF that software reads correctly.",
   ],
 ];
 
@@ -232,8 +232,8 @@ export default function Home() {
           ? err.message
           : // the port hint helps only on a developer's machine
             process.env.NODE_ENV === "development"
-            ? "The parser isn't reachable. Check that the API is up on port 8001."
-            : "The parser is unavailable right now. Try again in a few minutes.";
+            ? "The server isn't reachable. Check that the API is up on port 8001."
+            : "We can't read CVs right now. Try again in a few minutes.";
       setState({ status: "error", message });
     }
   }
@@ -301,7 +301,7 @@ export default function Home() {
             disabled={state.status === "parsing" || done}
           />
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
-            Nothing is stored. Your CV is parsed in memory and discarded.
+            Nothing is stored. Your CV is read in memory, then deleted.
           </p>
           <p className="mt-2 text-center">
             <button
@@ -320,7 +320,7 @@ export default function Home() {
                 <p className="text-sm text-ink-soft">
                   Reading{" "}
                   <span className="font-mono text-ink">{state.filename}</span>{" "}
-                  the way an ATS would. Usually under 30 seconds.
+                  the way hiring software would. Usually under 30 seconds.
                 </p>
               </div>
               <div className="mt-6 rounded-lg border border-line bg-surface p-5">
@@ -349,7 +349,7 @@ export default function Home() {
           <header className="mb-10">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
-                parsed <span className="text-ink-soft">{state.filename}</span>
+                read <span className="text-ink-soft">{state.filename}</span>
                 {" · "}
                 {describeProfile(profile) ? (
                   <>
@@ -410,7 +410,8 @@ export default function Home() {
                 <span className="tabular-nums">
                   {state.result.findings.length}
                 </span>{" "}
-                findings
+                {state.result.findings.length === 1 ? "thing" : "things"} to
+                look at
                 {fixes.length > 0 && (
                   <span className="text-good">
                     {" "}

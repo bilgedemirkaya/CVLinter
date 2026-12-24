@@ -44,7 +44,7 @@ export function ScoreCard({ score }: { score: ParseScore }) {
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="shrink-0 sm:w-44">
           <h3 className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-            Parse score
+            Read score
           </h3>
           <p className="font-mono text-5xl font-semibold tabular-nums text-ink">
             {score.overall}
@@ -53,7 +53,8 @@ export function ScoreCard({ score }: { score: ParseScore }) {
             </span>
           </p>
           <p className="mt-2 text-xs leading-relaxed text-ink-faint">
-            How well this CV survives ATS extraction. Not how good the CV is.
+            How much of your CV hiring software reads correctly. Not how good
+            your CV is.
           </p>
           <Link
             href="/guide#score"

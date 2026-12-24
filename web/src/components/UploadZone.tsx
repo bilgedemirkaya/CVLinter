@@ -20,7 +20,7 @@ export function UploadZone({ onFile, onReject, disabled }: UploadZoneProps) {
     const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
     if (!ACCEPTED_EXTENSIONS.includes(extension)) {
       onReject(
-        `That's a ${extension || "file without an extension"}. The parser reads PDF and DOCX.`,
+        `That's a ${extension || "file without an extension"}. We can read PDF and DOCX files.`,
       );
       return;
     }

@@ -288,7 +288,7 @@ def test_scanned_cv_is_a_parse_lane_warning():
     assert len(scanned) == 1
     assert scanned[0].lane == "parse"
     assert scanned[0].severity == "warning"
-    assert "OCR" in scanned[0].message
+    assert "scanned image" in scanned[0].message
 
 
 def test_lint_line_reevaluates_a_rewrite():

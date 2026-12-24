@@ -38,7 +38,7 @@ logger = logging.getLogger("cvlinter.llm_lint")
 MODEL = "claude-haiku-4-5-20251001"
 LLM_TIMEOUT_SECONDS = 60.0  # a 35+-bullet CV can exceed 30s in one batched call
 MAX_NOTE_CHARS = 140
-PROMPT_VERSION = "llm-lint/v6"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "llm-lint/v7"  # cache key: bump when prompt OR post-processing changes
 
 
 class BulletClassification(BaseModel):
@@ -70,8 +70,9 @@ Only flag clear cases. A bullet may match multiple rules or none; most
 bullets should match none. Never flag tense-inconsistent for completed work
 described in past tense within a current role — that is correct usage. If a
 bullet is truncated or cannot be assessed, do not flag it at all. The note
-field states what you observed in at most 15 words, plain punctuation,
-never an em dash. You classify only.
+field states what you observed in at most 15 words, in everyday words a
+job seeker would use (no jargon like "metric", "impact" or "quantify"),
+plain punctuation, never an em dash. You classify only.
 Never suggest rewrites, improved phrasings, or replacement text anywhere,
 including the note."""
 
@@ -86,23 +87,23 @@ RULE_SEVERITY: dict[str, Severity] = {
 }
 
 _RULE_MESSAGE = {
-    "responsibility-phrasing": "describes responsibility, not impact",
-    "vague-claim": "makes a claim without evidence",
-    "tense-inconsistent": "has inconsistent tense",
+    "responsibility-phrasing": "describes a duty, not a result",
+    "vague-claim": "makes a claim with no proof",
+    "tense-inconsistent": "mixes past and present tense",
 }
 
 _RULE_WHY = {
     "responsibility-phrasing": (
-        "Recruiters skim for outcomes; responsibility phrasing reads as a "
-        "job description, not an achievement."
+        "Recruiters skim for results. A duty reads like a job ad, not "
+        "something you did."
     ),
     "vague-claim": (
-        "Unevidenced claims read as filler. A number, scale, or specific "
-        "makes the same claim credible."
+        "A claim with no proof reads as filler. A number or a specific "
+        "detail makes it believable."
     ),
     "tense-inconsistent": (
-        "Convention is present tense for current work, past tense for "
-        "finished work; mixing them reads as unedited."
+        "Use present tense for your current job and past tense for "
+        "finished work. Mixing them reads as unedited."
     ),
 }
 

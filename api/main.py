@@ -242,7 +242,7 @@ def _require_exportable(cv: ParseResponse) -> None:
     if not has_content:
         raise HTTPException(
             status_code=422,
-            detail="The parsed CV is too empty to export. Fix the parse first.",
+            detail="There's too little in this CV to make a PDF from.",
         )
 
 

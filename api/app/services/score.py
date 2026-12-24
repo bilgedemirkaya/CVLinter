@@ -78,6 +78,10 @@ _PREFIX_TO_SECTION = {
 }
 
 
+def _article(word: str) -> str:
+    return "an" if word[0] in "aeiou" else "a"
+
+
 def _grade(score: int) -> str:
     return next(grade for threshold, grade in GRADE_BANDS if score >= threshold)
 
@@ -170,9 +174,10 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
                     severity="error",
                     points=round(PARSE_FAILURE_DAMAGE * 100),
                     message=(
-                        f"Your CV appears to have a {section} section, but the "
-                        "parser couldn't extract it. This is the most serious "
-                        "parse failure — an ATS likely can't read it either."
+                        f"Your CV seems to have {_article(section)} {section} section, but the "
+                        "software couldn't read anything under it. This is the most "
+                        "serious problem we find: hiring software likely can't "
+                        "read it either."
                     ),
                 )
             ]
@@ -181,8 +186,8 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
             # an optional section nobody claimed to have is not news
             if section not in OPTIONAL_SECTIONS:
                 advisories.append(
-                    f"No {section} section detected. Not counted against your "
-                    "parse score, but most engineering CVs include one."
+                    f"No {section} section found. Not counted against your "
+                    "read score, but most engineering CVs include one."
                 )
 
     # genuinely_absent now covers the optional case too: projects with no

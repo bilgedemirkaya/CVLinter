@@ -167,7 +167,7 @@ def test_parse_failure_vs_genuine_absence():
     ).score
     experience = next(s for s in failed.sections if s.section == "experience")
     assert experience.score <= 10
-    assert "couldn't extract it" in experience.deductions[0].message
+    assert "couldn't read anything under it" in experience.deductions[0].message
 
     # No heading either -> genuinely absent: excluded + advisory, not penalized
     absent = _scored(
@@ -182,7 +182,7 @@ def test_parse_failure_vs_genuine_absence():
         }
     ).score
     assert all(s.section != "experience" for s in absent.sections)
-    assert any("No experience section detected" in a for a in absent.advisories)
+    assert any("No experience section found" in a for a in absent.advisories)
     assert abs(sum(s.weight for s in absent.sections) - 1.0) < 0.001
 
 
@@ -236,7 +236,7 @@ def test_a_skills_heading_with_nothing_under_it_is_a_parse_failure():
 
     skills = next(s for s in score.sections if s.section == "skills")
     assert skills.score <= 10
-    assert any("couldn't extract" in d.message for d in skills.deductions)
+    assert any("couldn't read anything" in d.message for d in skills.deductions)
 
 
 def test_a_projects_heading_with_nothing_under_it_is_a_parse_failure():

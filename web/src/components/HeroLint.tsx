@@ -116,7 +116,7 @@ export function HeroLint() {
         <span className="relative inline-block">
           <span
             onClick={stage === "done" ? play : undefined}
-            title={stage === "done" ? "run the lint again" : undefined}
+            title={stage === "done" ? "run the check again" : undefined}
             className={`${stage === "done" ? "cursor-pointer" : ""} ${
               showSquiggle
                 ? "underline decoration-error decoration-wavy decoration-2 underline-offset-8"

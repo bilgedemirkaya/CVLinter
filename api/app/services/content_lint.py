@@ -139,8 +139,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="weak-opener",
                 severity="warning",
-                message=f'Opens with "{opener}". That describes responsibility, '
-                "not impact.",
+                message=f'Opens with "{opener}". That describes a duty, not a result.',
             )
         )
     words = len(line.split())
@@ -149,7 +148,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="long-bullet",
                 severity="info",
-                message=f"Runs {words} words. Consider splitting it.",
+                message=f"Runs {words} words. Think about splitting it.",
             )
         )
     elif words <= FRAGMENT_MAX_WORDS and len(line) >= 20:
@@ -157,7 +156,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="fragment-bullet",
                 severity="info",
-                message="Reads as a fragment. It spends a line without making a claim.",
+                message="Not a full sentence. It uses up a line without saying what you did.",
             )
         )
     if _FIRST_PERSON.search(line):
@@ -165,7 +164,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="first-person",
                 severity="info",
-                message="Uses first person. CV convention is implied first person.",
+                message='Uses "I". CVs leave it out by convention.',
             )
         )
     hits.extend(
@@ -195,8 +194,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "warning",
                         bullet[:60],
                         f'A bullet under {label} opens with "{opener}". That '
-                        "describes responsibility, not impact.",
-                        "Recruiters skim for outcomes; a weak opener buries "
+                        "describes a duty, not a result.",
+                        "Recruiters skim for results. Opening with a duty hides "
                         "yours behind filler.",
                     )
                 )
@@ -210,9 +209,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "info",
                         bullet[:60],
                         f"A bullet under {label} runs {words} words. "
-                        "Consider splitting it.",
-                        "Bullets over a couple of lines stop being skimmable "
-                        "and stop being read.",
+                        "Think about splitting it.",
+                        "Past a couple of lines, people stop reading a bullet.",
                     )
                 )
             # short-but-not-mangled: the parse lane owns <20-char fragments
@@ -223,8 +221,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet,
-                        f'"{bullet}" under {label} reads as a fragment.',
-                        "A fragment spends a line without making a claim.",
+                        f'"{bullet}" under {label} isn\'t a full sentence.',
+                        "It uses up a line without saying what you did.",
                     )
                 )
 
@@ -235,8 +233,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet[:60],
-                        f"A bullet under {label} uses first person.",
-                        'CV convention is implied first person; "I" reads as unedited.',
+                        f'A bullet under {label} uses "I".',
+                        'CVs leave out "I" by convention. Writing it reads as unedited.',
                     )
                 )
 
@@ -309,10 +307,9 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "warning",
                 summary[:60],
-                f"Your summary leans on {shown}, self-description a recruiter "
-                "can't verify.",
-                "The summary is prime real estate; generic adjectives spend it "
-                "saying nothing your bullets don't have to prove anyway.",
+                f"Your summary leans on {shown}, words a recruiter can't check.",
+                "Your summary is the most-read part of your CV. Generic "
+                "adjectives use it up without saying anything.",
             )
         )
 
@@ -324,10 +321,10 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                f"Your summary runs {words} words. Convention is two or "
-                "three tight sentences.",
-                "Recruiters give the summary seconds; past a short paragraph "
-                "it stops being read.",
+                f"Your summary runs {words} words. Two or three short "
+                "sentences is the norm.",
+                "Recruiters give the summary a few seconds. Past a short "
+                "paragraph, they stop reading.",
             )
         )
 
@@ -338,8 +335,8 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                "Your summary uses first person.",
-                'CV convention is implied first person; "I" reads as unedited.',
+                'Your summary uses "I".',
+                'CVs leave out "I" by convention. Writing it reads as unedited.',
             )
         )
     return findings
@@ -501,8 +498,8 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 f"Listed in skills but not shown in any bullet: {shown}"
                 + (f" (+{more} more)" if more > 0 else "")
                 + ".",
-                "A recruiter can't verify a skill no experience demonstrates; "
-                "the strongest skills sections are receipts for the bullets.",
+                "A recruiter can't trust a skill no job or project shows. The "
+                "best skills sections are backed up by your bullets.",
                 per_item=False,
             )
         )
@@ -562,8 +559,8 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 "info",
                 shown,
                 f"In your bullets but not your skills section: {shown}.",
-                "Keyword filters usually run on the skills section; tech "
-                "that only lives in prose can be missed.",
+                "Recruiters usually search the skills section, so a tool "
+                "that only appears in a sentence can be missed.",
                 per_item=False,
             )
         )
@@ -583,8 +580,8 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
                 "info",
                 "two-column layout",
                 "Your CV appears to use a two-column layout.",
-                "Two-column layouts parse fine in some ATSs and badly in "
-                "others. Single-column is the safe choice.",
+                "Some hiring software reads two columns fine and some mixes "
+                "them up. One column is the safe choice.",
                 per_item=False,
             )
         )
