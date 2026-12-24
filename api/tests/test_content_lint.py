@@ -1,13 +1,16 @@
 """Content lint: findings tally, never a grade; content lane, never scored."""
 
+from app.models import Profile
 from app.services.content_lint import detect_content
 from app.services.findings import detect_signals
 from app.services.mapper import map_resume
+from app.services.profile_lint import detect_profile
 
 
 def _lint(doc):
+    """Content findings as /parse reports them before any answers."""
     parsed = map_resume(doc)
-    return detect_content(doc, parsed), parsed
+    return detect_content(doc, parsed) + detect_profile(doc, parsed, Profile()), parsed
 
 
 def _doc(bullets, skills=None, raw_skill_annotations=None, meta=None, raw_text=None):
@@ -181,7 +184,7 @@ def test_unlisted_never_suggests_parser_inventions():
                 "source": {"section": "project"},
             },
         },
-        # cross-domain misread the parse lane already flags red
+        # cross-domain rename: the parser's taxonomy, not the candidate's skill
         {
             "raw": "V3",
             "parsed": {

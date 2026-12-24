@@ -59,13 +59,13 @@ def test_real_fixture_score(sample_doc):
     parsed = _scored(sample_doc)
     score = parsed.score
 
-    assert score.method_version == "parse-score/v3"
-    assert 75 <= score.overall <= 92  # good CV, real skill corruption
+    assert score.method_version == "parse-score/v4"
+    assert 75 <= score.overall <= 97  # good CV, a few real parse problems
 
     by_name = {s.section: s for s in score.sections}
     assert by_name["experience"].score == 100
-    # six misread skills leave a visible dent but not a hard zero
-    assert 50 <= by_name["skills"].score <= 80
+    # the parser renamed six skills; renames are its taxonomy, not damage
+    assert by_name["skills"].score == 100
     # every deducted point is itemized, one deduction per signal
     itemized = sum(len(s.deductions) for s in score.sections)
     assert itemized == len(parsed.findings)
@@ -96,8 +96,8 @@ def test_diminishing_returns_never_hard_zero():
     """More problems keep lowering the score, but it stays discriminating."""
     signals = [
         Finding(
-            rule="skill-misread",
-            field_path="skills[0]",
+            rule="low-confidence-field",
+            field_path="work_experience[0].title",
             severity="error",
             detected_value="x",
             message="m",
@@ -114,10 +114,10 @@ def test_diminishing_returns_never_hard_zero():
     scores = []
     for n in (2, 3, 4):
         parsed.findings = signals * n
-        skills = next(
-            s for s in compute_score(parsed).sections if s.section == "skills"
+        experience = next(
+            s for s in compute_score(parsed).sections if s.section == "experience"
         )
-        scores.append(skills.score)
+        scores.append(experience.score)
     # v1 clipped all of these to an identical 0; v2 stays discriminating
     assert scores[0] > scores[1] > scores[2] > 0
 

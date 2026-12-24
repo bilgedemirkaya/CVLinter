@@ -11,6 +11,7 @@ import logging
 from collections import Counter
 
 from app.models import ParseResponse
+from app.services.jd_match import JDMatchResult
 
 logger = logging.getLogger("cvlinter.telemetry")
 
@@ -65,4 +66,23 @@ def log_export_metrics(fix_count: int, pdf_bytes: int, duration_s: float) -> Non
         )
     except Exception:
         # metrics must never break an export
+        logger.exception("telemetry failed")
+
+
+def log_match_metrics(result: JDMatchResult, duration_s: float) -> None:
+    """Counts only: never the job post, never a line of the CV."""
+    try:
+        logger.info(
+            "match_metrics asks=%d have=%d listed=%d close=%d missing=%d "
+            "method=%s duration=%.1fs",
+            len(result.asks),
+            result.have,
+            result.listed,
+            result.close,
+            result.missing,
+            result.method_version,
+            duration_s,
+        )
+    except Exception:
+        # metrics must never break a match
         logger.exception("telemetry failed")

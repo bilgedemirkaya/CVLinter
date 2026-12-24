@@ -322,6 +322,22 @@ function attachVerdict(doc: Document, target: HTMLElement, text: string) {
 /* Annotates the document in place and returns the notes that had no line to
    sit under (a missing phone number, an advisory about the whole CV). Those
    are the tool talking, not the CV, so they never get drawn into the page. */
+// A typo finding names the word, not the line (the word can sit in any
+// section). Matched against a line's original text, so a line the user has
+// since corrected still carries its finding and its verdict.
+function hasWord(text: string, word: string): boolean {
+  return new RegExp(`(^|[^A-Za-z])${word}([^A-Za-z]|$)`).test(text);
+}
+
+// A typo is gone once every line the user changed that had the word no
+// longer has it, whether they corrected the word or deleted the line. Any
+// line type counts: a typo can sit in a title or an education line, which
+// the inline recheck doesn't cover.
+function typoResolved(word: string, fixes: ApprovedFix[]): boolean {
+  const touched = fixes.filter((f) => hasWord(f.original, word));
+  return touched.length > 0 && touched.every((f) => !hasWord(f.revised, word));
+}
+
 function transformToProblems(
   doc: Document,
   findings: Finding[],
@@ -338,6 +354,13 @@ function transformToProblems(
           (el.dataset.source ?? "").slice(0, 60) === finding.detected_value,
       );
       if (bySlice) return bySlice;
+    }
+    if (finding.rule === "typo") {
+      return (
+        lines.find((el) =>
+          hasWord(el.dataset.source ?? "", finding.detected_value),
+        ) ?? null
+      );
     }
     if (finding.field_path === "summary") {
       return doc.querySelector<HTMLElement>('[data-where="summary"]');
@@ -567,7 +590,9 @@ export function ExportPreview({
   const deletions = fixes.filter((f) => !f.revised);
   const deletedText = new Set(deletions.map((f) => f.original.slice(0, 60)));
   const liveFindings = result.findings.filter(
-    (f) => !deletedText.has(f.detected_value),
+    (f) =>
+      !deletedText.has(f.detected_value) &&
+      !(f.rule === "typo" && typoResolved(f.detected_value, fixes)),
   );
   const visibleProblems = liveFindings.filter(
     (f) => !ignored.has(findingKey(f)),
@@ -846,7 +871,8 @@ export function ExportPreview({
                 (original.slice(0, 60) === f.detected_value ||
                   // no-metric is role-level: it belongs to every bullet
                   // in that role
-                  (f.rule === "no-metric" && f.detected_value === where)),
+                  (f.rule === "no-metric" && f.detected_value === where) ||
+                  (f.rule === "typo" && hasWord(original, f.detected_value))),
             )
             .map((f) => f.rule);
           lintLine(revised)

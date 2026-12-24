@@ -20,7 +20,8 @@ The demo phase is over. This is a standalone product that will have real users s
 - Parse score v2 with per-section scores, explained on the public /guide page
 - Content lint: deterministic rules + LLM-assisted classification (Haiku, behind `CONTENT_LLM`), findings tally — never a content score
 - Anonymous telemetry (rule counts only, never CV content)
-- JD matching was built and then **removed from the codebase on 2026-08-02** to keep the product simple; the report header shows a disabled "coming soon" button. The design decisions are preserved in ROADMAP Phase 3 for when it returns.
+- Job match (rebuilt 2026-12-24): paste a job post, get a table of what it asks for in four groups (you have it / close match / listed, not shown / not in your CV), each backed by the candidate's own lines and checked in code. ROADMAP Phase 3.
+- Level and target-role questions, asked while the CV parses; only the rules in `profile_lint.py` read them
 - Deployed: web on Vercel, api on Fly.io
 
 See ROADMAP.md for the phase plan and locked decisions. The bar now is production quality: code someone else could maintain, changes that keep the gate green, no regressions for real users.

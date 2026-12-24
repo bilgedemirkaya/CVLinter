@@ -18,6 +18,13 @@ same ground truth the export renders from. Scoring the inferred list meant
 six CVs in the corpus carried a full-weight score for a section they did not
 have.
 
+v4 stopped scoring the parser's skill taxonomy. Affinda files skills under
+its own names ("LLMs" as "LMMS", "Vercel" as "Linux Kernel"); that was
+reported as the candidate's error 255 times across 31 CVs, cost 22 of them
+up to 10 points, and penalized our own ATS-safe exports. Most ATSs search
+the words the candidate wrote, which were right. The skills section now
+loses points only when the parser fails to read it at all.
+
 Every constant is published verbatim on the public /guide page. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
@@ -25,7 +32,7 @@ METHOD_VERSION, update that page in the same commit.
 from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
 from app.services.content_lint import has_own_skills_section
 
-METHOD_VERSION = "parse-score/v3"
+METHOD_VERSION = "parse-score/v4"
 
 # Base damage per signal, in section-fraction units: an "error" affecting the
 # whole section removes 55% of what remains of its score. Chosen, not yet
@@ -40,9 +47,8 @@ CONFIDENCE_FLAG_THRESHOLD = 0.75
 PARSE_FAILURE_DAMAGE = 0.95
 
 # Coverage scaling divides a per-item signal's damage by the section's item
-# count, capped here: keyword-search damage is absolute (a recruiter searching
-# the one skill that was misread gets zero hits), so a 68-item skills list
-# must not dilute a misread to nothing. Provisional, like SEVERITY_BASE.
+# count, capped here so a long section can't dilute a real problem to
+# nothing. Provisional, like SEVERITY_BASE.
 COVERAGE_CAP = 10
 
 # Relative section weights, renormalized over the sections a CV has.

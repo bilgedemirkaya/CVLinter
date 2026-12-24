@@ -192,17 +192,6 @@ _PARSE_RULES = [
         priority=35,
     ),
     _rule(
-        "skill-misread",
-        "parse",
-        "Skill renamed by the parser",
-        "Keyword matching runs on the normalized skill, not your words. A "
-        "recruiter searching what you actually wrote gets no hit.",
-        "Write the tool's full canonical name so normalization has nothing "
-        "to guess: Google Cloud Platform (GCP), not GCP alone.",
-        bad="GCP (read as Good Clinical Practices)",
-        priority=8,
-    ),
-    _rule(
         "projects-merged",
         "parse",
         "Two projects read as one",
@@ -241,6 +230,16 @@ _PARSE_RULES = [
 
 _CONTENT_RULES = [
     _rule(
+        "typo",
+        "content",
+        "Word looks misspelled",
+        "A typo is the first thing a careful reader notices, and it reads as "
+        "a CV nobody proofread. It takes seconds to fix.",
+        "Software engineer building developer tools.",
+        bad="Sofware engineer building developer tools.",
+        priority=10,
+    ),
+    _rule(
         "weak-opener",
         "content",
         "Bullet opens with duty phrasing",
@@ -259,6 +258,29 @@ _CONTENT_RULES = [
         "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users.",
         bad="Improved dashboard performance for our users.",
         priority=11,
+    ),
+    _rule(
+        "no-projects",
+        "content",
+        "Junior CV with no projects",
+        "Only checked when you say you're junior. Early in a career, projects "
+        "are the main proof of what you can build.",
+        "PROJECTS: Expense splitter (github.com/you/split). Next.js app with "
+        "Stripe payments, 40 active users.",
+        priority=13,
+    ),
+    _rule(
+        "off-target-title",
+        "content",
+        "Title points at a different role",
+        "Only checked when you name the role you're applying for. A recruiter "
+        "decides in seconds whether a CV fits; a title pointing elsewhere "
+        "decides for them. Keep the job titles you held. Your summary is "
+        "where you say what you're aiming for.",
+        "Summary: Engineer building backend services, most recently the "
+        "real-time API behind a 10M-user product.",
+        bad="Summary: Frontend engineer with 5 years in React.",
+        priority=16,
     ),
     _rule(
         "long-bullet",

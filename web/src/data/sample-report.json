@@ -133,18 +133,6 @@
   "findings": [
     {
       "lane": "parse",
-      "rule": "skill-misread",
-      "field_path": "skills[9]",
-      "severity": "error",
-      "detected_value": "Water Supply",
-      "message": "\"Lovable\" was read as \"Water Supply\", an Energy and Utilities skill, which doesn't belong on a software CV.",
-      "why_it_matters": "Keyword matching runs on the normalized skill, not your words. Recruiters searching for what you actually wrote won't find this.",
-      "affects_single_item": true,
-      "confidence": null,
-      "fix_hint": "Write the tool's full canonical name so normalization has nothing to guess: Google Cloud Platform (GCP), not GCP alone."
-    },
-    {
-      "lane": "parse",
       "rule": "missing-phone",
       "field_path": "contact.phone",
       "severity": "warning",
@@ -166,18 +154,6 @@
       "affects_single_item": true,
       "confidence": null,
       "fix_hint": "Cut the ingestion pipeline's failure rate 40% by adding retries and dead-letter queues."
-    },
-    {
-      "lane": "content",
-      "rule": "no-metric",
-      "field_path": "work_experience[1].bullets",
-      "severity": "warning",
-      "detected_value": "Brightcart",
-      "message": "No bullet under Brightcart shows a measurable outcome.",
-      "why_it_matters": "Numbers are what make claims credible: scale, speed, money, users, anything countable.",
-      "affects_single_item": true,
-      "confidence": null,
-      "fix_hint": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users."
     },
     {
       "lane": "content",
@@ -238,10 +214,22 @@
       "affects_single_item": false,
       "confidence": null,
       "fix_hint": "Add it to the skills section under the right category."
+    },
+    {
+      "lane": "content",
+      "rule": "no-metric",
+      "field_path": "work_experience[1].bullets",
+      "severity": "warning",
+      "detected_value": "Brightcart",
+      "message": "No bullet under Brightcart shows a measurable outcome.",
+      "why_it_matters": "Numbers are what make claims credible: scale, speed, money, users, anything countable.",
+      "affects_single_item": true,
+      "confidence": null,
+      "fix_hint": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users."
     }
   ],
   "score": {
-    "overall": 95,
+    "overall": 96,
     "grade": "A",
     "sections": [
       {
@@ -274,17 +262,10 @@
       },
       {
         "section": "skills",
-        "score": 94,
+        "score": 100,
         "grade": "A",
         "weight": 0.2273,
-        "deductions": [
-          {
-            "field_path": "skills[9]",
-            "severity": "error",
-            "points": 6,
-            "message": "\"Lovable\" was read as \"Water Supply\", an Energy and Utilities skill, which doesn't belong on a software CV."
-          }
-        ]
+        "deductions": []
       },
       {
         "section": "projects",
@@ -295,7 +276,7 @@
       }
     ],
     "advisories": [],
-    "method_version": "parse-score/v3"
+    "method_version": "parse-score/v4"
   },
   "raw": {
     "data": {

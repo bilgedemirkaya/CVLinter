@@ -19,7 +19,7 @@ const SEVERITY_BASE = [
   [
     "error",
     "55%",
-    "the parser got this factually wrong (a misread skill, a swapped field)",
+    "the parser got this factually wrong (a swapped field, a lost section)",
   ],
   [
     "warning",
@@ -227,12 +227,13 @@ export default function GuidePage() {
         </li>
         <li>
           <span className="text-ink">
-            Know that parsers rewrite your skills.
+            Don&apos;t rewrite skills to please one parser.
           </span>{" "}
-          Normalization can replace what you wrote with something else entirely.
-          We&apos;ve watched &quot;Vercel&quot; become &quot;Linux Kernel&quot;.
-          The preview shows every replacement in red, because a recruiter
-          searching your actual term gets zero hits on the replaced one.
+          Every parser files skills under its own names. Ours has filed
+          &quot;LLMs&quot; as &quot;LMMS&quot; and &quot;Vercel&quot; as
+          &quot;Linux Kernel&quot;. Most ATSs search the words you wrote, so a
+          correct name is the right name, and we never count a rename against
+          you.
         </li>
       </ul>
 
@@ -275,9 +276,8 @@ export default function GuidePage() {
           <span className="font-mono text-ink">coverage scaling</span>: a
           problem on one item out of many hurts less than one across a whole
           section, so fixing four of five undated roles visibly moves the score.
-          The divisor caps at 10, because keyword-search damage is absolute: a
-          recruiter searching the one skill that was misread gets zero hits
-          either way.
+          The divisor caps at 10, so a long section can&apos;t dilute a real
+          problem to nothing.
         </li>
         <li>
           <span className="font-mono text-ink">diminishing returns</span>: each
@@ -304,7 +304,9 @@ export default function GuidePage() {
           prose. A CV with no skills section gets no skills score, because the
           alternative is scoring you on a list you never wrote. It&apos;s the
           same rule the export follows when it refuses to invent a skills
-          section.
+          section. Once you have one, it loses points only if the parser fails
+          to read it: how a parser renames individual skills is its quirk, not
+          your mistake.
         </li>
         <li>
           <span className="font-mono text-ink">no letter grades</span>: plain
@@ -367,6 +369,41 @@ export default function GuidePage() {
           lists every service that touches your file.
         </li>
       </ul>
+
+      <h2
+        id="job-match"
+        className="mb-3 mt-12 scroll-mt-6 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+      >
+        How job match works
+      </h2>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        Paste a job post and we list what it asks for, then put each item in one
+        of four groups:
+      </p>
+      <ul className="mt-4 space-y-2 text-sm leading-relaxed text-ink-soft">
+        <li>
+          <span className="text-ink">You have it</span>: a line from your work
+          or projects shows you doing it. We show that line.
+        </li>
+        <li>
+          <span className="text-ink">Close match</span>: you&apos;ve used
+          something similar, like Google Cloud when they ask for AWS. We show
+          the line from your work that says so.
+        </li>
+        <li>
+          <span className="text-ink">Listed, not shown</span>: it&apos;s in your
+          skills list or summary, but no line from your work shows you using it.
+        </li>
+        <li>
+          <span className="text-ink">Not in your CV</span>: nothing mentions it.
+        </li>
+      </ul>
+      <p className="mt-4 text-sm leading-relaxed text-ink-soft">
+        An AI model reads the post and sorts the items, and our code then checks
+        every answer against your CV. A match needs a real line behind it, or it
+        moves down a group. It never suggests words to add: if something is
+        missing, the honest fix is experience, not a keyword.
+      </p>
 
       <h2
         id="rules"

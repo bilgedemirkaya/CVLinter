@@ -15,13 +15,7 @@ from typing import Any
 from app.models import Finding, ParseResponse, Project, Severity
 from app.rules import fix_hint
 from app.services.mapper import projects_listed_vs_returned
-from app.services.text_match import (
-    URL_PATTERN,
-    URL_TRAILING,
-    is_acronym_of,
-    tokens,
-    tokens_overlap,
-)
+from app.services.text_match import URL_PATTERN, URL_TRAILING
 
 LOW_CONFIDENCE = 0.75
 
@@ -46,32 +40,6 @@ _TITLE_WORDS = re.compile(
 _COMPANY_SUFFIX = re.compile(
     r"\b(inc|ltd|llc|gmbh|corp)\.?$|\.(com|io|ai|dev)\b", re.IGNORECASE
 )
-
-# Skill categories that don't belong on a software CV. A tech term normalized
-# into one of these (GCP -> "Good Clinical Practices", Health Care;
-# Lovable -> "Water Supply", Energy and Utilities) is a strong mis-read
-# signal. Grown from live misfires only — never speculatively.
-SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration", "Energy and Utilities"}
-
-# "Excel" -> "Microsoft Excel" is a correct read even though the category is
-# Administration: the extra word is just the vendor. Suppress when the only
-# words the normalization added are these.
-_VENDOR_WORDS = {
-    "microsoft",
-    "adobe",
-    "google",
-    "amazon",
-    "apache",
-    "oracle",
-    "ibm",
-    "meta",
-}
-
-# Correct normalizations our token heuristics can't see (curated from the
-# corpus as we find them).
-_KNOWN_GOOD_READS = {
-    ("es6", "ecmascript 2015"),
-}
 
 
 def parse_finding(
@@ -394,89 +362,6 @@ def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
     return signals
 
 
-def _skill_signals(data: dict[str, Any]) -> list[Finding]:
-    signals = []
-    seen: set[str] = set()
-    skills = data.get("skill")
-    if not isinstance(skills, list):
-        return []
-    for i, ann in enumerate(skills):
-        if not isinstance(ann, dict):
-            continue
-        raw = ann.get("raw")
-        parsed = ann.get("parsed")
-        if not isinstance(raw, str) or not isinstance(parsed, dict):
-            continue
-        name = parsed.get("name")
-        if not isinstance(name, str) or name.lower() in seen:
-            continue
-
-        category = parsed.get("category")
-        source_section = (parsed.get("source") or {}).get("section")
-        # Skills without a source come from the CV's dedicated skills section
-        # — the ones the candidate explicitly listed.
-        explicitly_listed = source_section is None
-
-        # Generic lowercase prose fragments ("data", "user", "large") aren't
-        # skills the candidate claimed — Affinda inventing a skill from them
-        # is noise, not a mis-parse worth showing. Real tech terms carry a
-        # capital, digit, or symbol (PyTorch, LLMs, C++, k8s).
-        if not explicitly_listed and not re.search(r"[A-Z0-9+#]", raw):
-            continue
-
-        raw_tokens, name_tokens = tokens(raw), tokens(name)
-        cross_domain = category in SUSPECT_SKILL_CATEGORIES
-        renamed = not tokens_overlap(raw_tokens, name_tokens)
-        # A clean acronym expansion (AWS -> Amazon Web Services) is a correct
-        # read — unless it landed in the wrong domain (GCP -> Good Clinical
-        # Practices), which the cross_domain check still catches.
-        if renamed and is_acronym_of(raw, name) and not cross_domain:
-            continue
-        # Corpus-curated correct reads (e.g. ES6 -> ECMAScript 2015).
-        if any(t in raw_tokens for t, n in _KNOWN_GOOD_READS if n == name.lower()):
-            continue
-        # Not renamed and the normalization only added vendor words
-        # (Excel -> Microsoft Excel): a correct read, whatever the category.
-        if not renamed and cross_domain:
-            added = {t for t in name_tokens if not tokens_overlap({t}, raw_tokens)}
-            if added <= _VENDOR_WORDS:
-                continue
-
-        if cross_domain or renamed:
-            seen.add(name.lower())
-            # A skill the candidate explicitly listed being misread is a
-            # factual error, as is a replaced term landing in the wrong
-            # domain. Oddities inferred from prose stay quiet notes.
-            severity: Severity = (
-                "error" if explicitly_listed or (renamed and cross_domain) else "info"
-            )
-            why = (
-                "Keyword matching runs on the normalized skill, not your "
-                "words. Recruiters searching for what you actually wrote "
-                "won't find this."
-            )
-            if isinstance(category, str) and cross_domain:
-                article = "an" if category[0].lower() in "aeiou" else "a"
-                message = (
-                    f'"{raw.strip()}" was read as "{name}", {article} '
-                    f"{category} skill, which doesn't belong on a software CV."
-                )
-            else:
-                message = f'"{raw.strip()}" was read as "{name}".'
-            signals.append(
-                parse_finding(
-                    "skill-misread",
-                    f"skills[{i}]",
-                    severity,
-                    name,
-                    message,
-                    why,
-                    per_item=True,
-                )
-            )
-    return signals
-
-
 _SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 
 
@@ -579,6 +464,5 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _project_signals(data, parsed)
         + _duplicate_signals(parsed)
         + _confidence_signals(data)
-        + _skill_signals(data)
     )
     return sorted(signals, key=lambda s: _SEVERITY_ORDER[s.severity])

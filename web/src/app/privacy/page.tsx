@@ -78,11 +78,12 @@ export default function PrivacyPage() {
 
         <Service name="Anthropic" role="classifies wording">
           <p>
-            Two features send text to the Claude API: content lint sends your
-            bullets and summary for classification, and the fix flow sends one
-            flagged sentence with the answers you typed. Anthropic does not
-            train models on API data. The output schemas carry classifications
-            or one revised sentence, nothing else.
+            Three features send text to the Claude API: content lint sends your
+            bullets and summary for classification, the fix flow sends one
+            flagged sentence with the answers you typed, and job match sends the
+            job post you paste with your CV&apos;s lines. Anthropic does not
+            train models on API data. The output schemas carry classifications,
+            line numbers, or one revised sentence, nothing else.
           </p>
         </Service>
 

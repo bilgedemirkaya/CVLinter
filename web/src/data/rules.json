@@ -80,16 +80,6 @@
     "status": "stable"
   },
   {
-    "id": "skill-misread",
-    "lane": "parse",
-    "title": "Skill renamed by the parser",
-    "why": "Keyword matching runs on the normalized skill, not your words. A recruiter searching what you actually wrote gets no hit.",
-    "bad": "GCP (read as Good Clinical Practices)",
-    "good": "Write the tool's full canonical name so normalization has nothing to guess: Google Cloud Platform (GCP), not GCP alone.",
-    "priority": 8,
-    "status": "stable"
-  },
-  {
     "id": "projects-merged",
     "lane": "parse",
     "title": "Two projects read as one",
@@ -106,6 +96,16 @@
     "why": "Duplicated entries make the CV look corrupted to a human reader.",
     "bad": null,
     "good": "Usually caused by a layout the parser reads twice. Keep one column and no text boxes.",
+    "priority": 10,
+    "status": "stable"
+  },
+  {
+    "id": "typo",
+    "lane": "content",
+    "title": "Word looks misspelled",
+    "why": "A typo is the first thing a careful reader notices, and it reads as a CV nobody proofread. It takes seconds to fix.",
+    "bad": "Sofware engineer building developer tools.",
+    "good": "Software engineer building developer tools.",
     "priority": 10,
     "status": "stable"
   },
@@ -140,6 +140,16 @@
     "status": "stable"
   },
   {
+    "id": "no-projects",
+    "lane": "content",
+    "title": "Junior CV with no projects",
+    "why": "Only checked when you say you're junior. Early in a career, projects are the main proof of what you can build.",
+    "bad": null,
+    "good": "PROJECTS: Expense splitter (github.com/you/split). Next.js app with Stripe payments, 40 active users.",
+    "priority": 13,
+    "status": "stable"
+  },
+  {
     "id": "responsibility-phrasing",
     "lane": "content",
     "title": "Describes responsibility, not impact",
@@ -167,6 +177,16 @@
     "bad": "Passionate, results-driven engineer with a proven track record.",
     "good": "Senior full-stack engineer, 6 years on consumer products, TypeScript and Go, real-time systems at 250M-user scale.",
     "priority": 15,
+    "status": "stable"
+  },
+  {
+    "id": "off-target-title",
+    "lane": "content",
+    "title": "Title points at a different role",
+    "why": "Only checked when you name the role you're applying for. A recruiter decides in seconds whether a CV fits; a title pointing elsewhere decides for them. Keep the job titles you held. Your summary is where you say what you're aiming for.",
+    "bad": "Summary: Frontend engineer with 5 years in React.",
+    "good": "Summary: Engineer building backend services, most recently the real-time API behind a 10M-user product.",
+    "priority": 16,
     "status": "stable"
   },
   {
