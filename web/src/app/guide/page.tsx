@@ -32,6 +32,9 @@ const PROBLEM_SIZES = [
   ["small", "5%", "a minor note"],
 ] as const;
 
+// Mirrors MIN_ANSWERS in api/scripts/build_pay_table.py.
+const MIN_PAY_ANSWERS = 30;
+
 const SECTION_WEIGHTS = [
   ["experience", 40],
   ["skills", 25],
@@ -408,6 +411,46 @@ export default function GuidePage() {
         answer against your CV. A match needs a real line behind it, or it moves
         down a group. It never suggests words to add: if something is missing,
         the honest fix is experience, not a keyword.
+      </p>
+
+      <Eyebrow id="pay">How the pay range works</Eyebrow>
+      <p className="text-sm leading-relaxed text-ink-soft">
+        &quot;What you could ask for next&quot; is a rough guess for fun and
+        motivation, not an offer. It works in three steps:
+      </p>
+      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink-soft">
+        <li>
+          <span className="text-ink">A starting point.</span> If you type your
+          current pay, that&apos;s it. If not, we use what developers in your
+          country with your years of experience earn: the middle half of the
+          answers in the{" "}
+          <a
+            href="https://survey.stackoverflow.co/"
+            className="text-accent hover:text-accent-hover"
+          >
+            Stack Overflow Developer Survey
+          </a>{" "}
+          for 2025 and 2026, in your own currency. We only show a range when at
+          least {MIN_PAY_ANSWERS} people answered.
+        </li>
+        <li>
+          <span className="text-ink">Big cities.</span> Pay in places like
+          London, Berlin or New York runs higher, so a big city adds 10% to the
+          low end and 15% to the high end.
+        </li>
+        <li>
+          <span className="text-ink">Changing jobs.</span> A new job usually
+          comes with a raise, so we add 10% to the low end and 40% to the high
+          end. That&apos;s our rule of thumb, not survey data.
+        </li>
+      </ol>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        Your years and country come from your CV, and you can change both. It
+        knows nothing about your company, your skills or how well you negotiate,
+        and those matter more than any table. Editing your CV doesn&apos;t move
+        the number. Everything runs in your browser, so pay you type never
+        reaches us. The survey data is published under the Open Database
+        License.
       </p>
 
       <Eyebrow id="rules">Every check, in the order to fix them</Eyebrow>

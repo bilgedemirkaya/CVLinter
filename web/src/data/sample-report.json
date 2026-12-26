@@ -228,6 +228,11 @@
       "fix_hint": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users."
     }
   ],
+  "pay_inputs": {
+    "years_experience": 7.5,
+    "country_code": "DE",
+    "city": "Berlin"
+  },
   "score": {
     "overall": 96,
     "grade": "A",

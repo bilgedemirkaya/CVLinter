@@ -121,18 +121,8 @@ class ParseScore(BaseModel):
     method_version: str  # bump when weights/points change; /guide matches
 
 
-class RevisionRequest(BaseModel):
-    """POST /revise body: one flagged bullet plus the user's answers to the
-    rule's follow-up questions. Nothing is stored."""
-
-    rule: str
-    bullet: str
-    answers: list[str] = []
-    role_label: str = ""
-
-
 class ApprovedFix(BaseModel):
-    """One user-approved change from the fix flow (original -> revised).
+    """One edit the user made in the preview (original -> revised).
 
     `where` is part of the key, not decoration. Two roles can carry the same
     title text ("Software Engineer" at two employers), so matching on the
@@ -223,6 +213,16 @@ class Profile(BaseModel):
     role: TargetRole | None = None
 
 
+class PayInputs(BaseModel):
+    """What the report's pay check starts from, as read from the CV. The
+    estimate itself runs in the browser, so pay the user types never
+    reaches the server."""
+
+    years_experience: float | None = None
+    country_code: str | None = None  # ISO 3166 alpha-2, e.g. "GB"
+    city: str | None = None
+
+
 class ParseResponse(BaseModel):
     contact: ContactInfo
     summary: str | None = None
@@ -233,6 +233,7 @@ class ParseResponse(BaseModel):
     skills_flat: list[str] = []  # all skills flattened, for keyword matching
     original_sections: list[OriginalSection] = []  # left column of the preview
     findings: list[Finding] = []  # both lanes; see Finding.lane
+    pay_inputs: PayInputs = PayInputs()
     score: ParseScore | None = None  # computed from parse-lane findings
     raw: dict[str, Any] = {}
 

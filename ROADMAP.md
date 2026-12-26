@@ -168,7 +168,7 @@ advice.
 - Also in this release: disk caching became opt-in (`DISK_CACHE`, dev only) —
   production keeps CVs in memory only, matching the /privacy promise.
 
-## Phase 4 — Fix flow, in your voice (current)
+## Phase 4 — Fix flow, in your voice
 
 Goal: make findings actionable — from "here's what's weak" to "here's your
 own sentence, tightened" — without ever writing the user's CV for them.
@@ -179,7 +179,12 @@ model's output schema is a single revised sentence; a code-side fact guard
 rejects any suggestion containing numbers that don't appear in the user's
 own bullet + answers; nothing applies without explicit approval.
 
-### 4a — Per-finding fix flow
+### 4a — Per-finding fix flow (retired 2026-12-26)
+
+The `/revise` endpoint behind this was built but never wired into the UI,
+so it was removed. Users edit their own lines in the preview instead (6d).
+What follows is the original plan, kept for the reasoning.
+
 
 - Content-lane, bullet-level findings get a "fix this" action (weak-opener,
   responsibility-phrasing, vague-claim, long-bullet, first-person,
@@ -424,6 +429,27 @@ anyway.
 - Also new on 2026-12-24: `typo` (spelling, deterministic, precision
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
+
+### 6f — Pay check: what you could ask for next (2026-12-26)
+
+A rough yearly pay range in the report, for fun and motivation. Not an
+offer and not a judgment of the CV: editing the CV never moves it.
+
+- Starting point: the user's own pay if they type it, otherwise the middle
+  half (25th to 75th percentile) of what employed developers in their
+  country with the same years of experience earn, in local currency.
+  Source: Stack Overflow Developer Survey 2025 + 2026 (ODbL 1.0, attribution
+  shown). `api/scripts/build_pay_table.py` turns the survey CSVs (not
+  committed) into `web/src/data/pay-table.json`; a band needs 30 answers.
+- Big city: +10% low end, +15% high end. Changing jobs: +10% to +40%, a
+  stated rule of thumb, not data. Both on /guide#pay.
+- Inputs come from Affinda (`totalYearsExperience`, geocoded country and
+  city) into `ParseResponse.pay_inputs`; the user can change all of them.
+- Runs entirely in the browser (`web/src/lib/pay.ts`): pay the user types
+  never reaches the server, so there's nothing to log or store.
+- Known limits: country-wide data, no company or skill signal. Turkey,
+  Argentina and Ukraine are left out (inflation or split currencies make
+  the two survey years disagree).
 
 ## Infrastructure (pulled in only when a phase demands it)
 

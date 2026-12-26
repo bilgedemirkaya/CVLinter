@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ExportPreview } from "@/components/results/ExportPreview";
 import { VerdictLine } from "@/components/results/VerdictLine";
 import { JobMatchPanel } from "@/components/results/JobMatchPanel";
+import { PayCheck } from "@/components/results/PayCheck";
 import { HeroLint } from "@/components/HeroLint";
 import sampleReport from "@/data/sample-report.json";
 
@@ -435,6 +436,8 @@ export default function Home() {
               <ScoreCard score={state.result.score} />
             </div>
           )}
+          {/* keyed by file: a new CV starts from its own years and place */}
+          <PayCheck key={state.filename} inputs={state.result.pay_inputs} />
           <ExportPreview
             result={state.result}
             fixes={fixes}

@@ -46,16 +46,6 @@ def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -
         logger.exception("telemetry failed")
 
 
-def log_revision_metrics(rule: str, ok: bool, duration_s: float) -> None:
-    try:
-        logger.info(
-            "revision_metrics rule=%s ok=%s duration=%.1fs", rule, ok, duration_s
-        )
-    except Exception:
-        # metrics must never break a revision
-        logger.exception("telemetry failed")
-
-
 def log_export_metrics(fix_count: int, pdf_bytes: int, duration_s: float) -> None:
     try:
         logger.info(

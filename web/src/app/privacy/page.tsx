@@ -120,7 +120,9 @@ export default function PrivacyPage() {
       <p className="text-sm leading-relaxed text-ink-soft">
         Your theme choice (light or dark), saved in your browser. That&apos;s
         the complete list. Your report exists only on your screen: reload the
-        page and it&apos;s gone, along with any fixes you approved.
+        page and it&apos;s gone, along with any fixes you approved. The pay
+        range is worked out in your browser too, so pay you type into it is
+        never sent anywhere.
       </p>
 
       <Eyebrow>What we never do</Eyebrow>
