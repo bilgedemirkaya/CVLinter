@@ -58,6 +58,48 @@ function Proof({ row }: { row: MatchedAsk }) {
         </p>
       ))}
       {row.lines.length === 0 && <p className="text-ink-soft">{row.note}</p>}
+      {row.next_step && (
+        <p className="text-ink-soft">
+          <span className="mr-1.5 font-mono text-xs text-accent">
+            next step
+          </span>
+          {row.next_step}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// The biggest gaps first: a must-have they lack beats one they're close to.
+const FOCUS_ORDER: MatchStatus[] = ["missing", "close", "listed"];
+const FOCUS_COUNT = 3;
+
+function WhereToFocus({ match }: { match: JobMatch }) {
+  const focus = match.asks
+    .filter((row) => row.required && row.next_step)
+    .sort(
+      (a, b) => FOCUS_ORDER.indexOf(a.status) - FOCUS_ORDER.indexOf(b.status),
+    )
+    .slice(0, FOCUS_COUNT);
+  if (focus.length === 0) {
+    return (
+      <p className="mt-4 text-sm text-ink-soft">
+        Your CV covers everything this job requires. Go apply.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-5 rounded-md border border-line bg-base px-4 py-3">
+      <p className="text-sm font-medium text-ink">
+        To become a stronger candidate for this role
+      </p>
+      <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
+        {focus.map((row) => (
+          <li key={row.ask}>
+            <span className="text-ink">{row.ask}:</span> {row.next_step}
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
@@ -155,6 +197,7 @@ export function JobMatchPanel({
       {match && (
         <>
           <Summary match={match} />
+          <WhereToFocus match={match} />
 
           <ul className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
             {ORDER.map((status) => (
