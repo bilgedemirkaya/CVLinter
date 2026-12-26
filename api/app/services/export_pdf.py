@@ -35,7 +35,13 @@ from app.models import (
     heading_spans,
 )
 from app.services.content_lint import skills_section_text
-from app.services.text_match import BOLD_MARKER, BOLD_PATTERN, without_bold
+from app.services.text_match import (
+    BOLD_MARKER,
+    BOLD_PATTERN,
+    project_label,
+    role_label,
+    without_bold,
+)
 
 FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 
@@ -298,10 +304,10 @@ def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseRespons
 
     updated = parsed.model_copy(deep=True)
     for job in updated.work_experience:
-        where = _role_label(job.employer, job.title)
+        where = role_label(job.employer, job.title)
         job.bullets = [_shown(b, where, overrides) for b in job.bullets]
     for project in updated.projects:
-        where = _clean(project.name) or "project"
+        where = project_label(project.name)
         project.bullets = [_shown(b, where, overrides) for b in project.bullets]
         if project.description:
             project.description = _shown(project.description, where, overrides)
@@ -310,10 +316,32 @@ def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseRespons
     return updated
 
 
-def _role_label(employer: str | None, title: str | None) -> str:
-    """The `where` a role's editable pieces are scoped by. One definition, so
-    apply_fixes and the renderer can never disagree about a fix's owner."""
-    return _clean(employer) or _clean(title) or "role"
+def _ordered(bullets: list[str], order: list[str]) -> list[str]:
+    """Bullets in the wanted order: the ones `order` names first, as it
+    lists them, then the rest as they were. Text the entry doesn't have
+    (a stale client) is ignored."""
+    first = [b for b in dict.fromkeys(order) if b in bullets]
+    return first + [b for b in bullets if b not in first]
+
+
+def apply_bullet_order(
+    parsed: ParseResponse, bullet_order: Mapping[str, list[str]]
+) -> ParseResponse:
+    """A copy with each entry's bullets moved as the user asked ("move the
+    ones this job cares about to the top"). Keyed by original text, so it
+    runs before apply_fixes and an edited bullet keeps its place."""
+    if not bullet_order:
+        return parsed
+    updated = parsed.model_copy(deep=True)
+    for job in updated.work_experience:
+        order = bullet_order.get(role_label(job.employer, job.title))
+        if order:
+            job.bullets = _ordered(job.bullets, order)
+    for project in updated.projects:
+        order = bullet_order.get(project_label(project.name))
+        if order:
+            project.bullets = _ordered(project.bullets, order)
+    return updated
 
 
 def _display_url(url: str) -> str:
@@ -614,7 +642,7 @@ def _experience_html(
     entries = []
     for job in cv.work_experience:
         title, employer = _clean(job.title), _clean(job.employer)
-        where = _role_label(job.employer, job.title)
+        where = role_label(job.employer, job.title)
         left = _lead_rest(title, employer, where, sources, overrides)
         # the placeholder is for a parse that found no title or employer, not
         # for a user who deleted both
@@ -688,7 +716,7 @@ def _projects_html(
     overrides = overrides or {}
     entries = []
     for i, project in enumerate(cv.projects):
-        where = _clean(project.name) or "project"
+        where = project_label(project.name)
         left = _lead_rest(
             _clean(project.name) or "Project", "", where, sources, overrides
         )
@@ -966,10 +994,11 @@ def render_pdf(
     parsed: ParseResponse,
     fixes: list[ApprovedFix],
     section_order: Sequence[str] = (),
+    bullet_order: Mapping[str, list[str]] | None = None,
 ) -> bytes:
     """The ATS-safe copy: user's content, one classical layout, real text,
     matching the source CV's page count whenever the ladder can."""
-    cv = apply_fixes(parsed, fixes)
+    cv = apply_fixes(apply_bullet_order(parsed, bullet_order or {}), fixes)
     overrides = _fix_map(fixes)
     doc_html, _ = _document(cv, frozenset(), overrides=overrides, order=section_order)
     html = HTML(string=doc_html)
@@ -996,13 +1025,14 @@ def render_preview(
     parsed: ParseResponse,
     fixes: list[ApprovedFix],
     section_order: Sequence[str] = (),
+    bullet_order: Mapping[str, list[str]] | None = None,
 ) -> PreviewRender:
     """The same document the PDF is built from, laid out with the same fit
     step the download would get, so the preview's page edges are honest.
     Editable lines carry their pre-fix original (what apply_fixes keys on),
     so an inline edit of an already-revised line replaces its fix instead
     of stacking a second one."""
-    cv = apply_fixes(parsed, fixes)
+    cv = apply_fixes(apply_bullet_order(parsed, bullet_order or {}), fixes)
     # the wash and the edit handles describe replacement text; a deletion has
     # none, so it only travels in overrides (where "" means "render nothing")
     marks = frozenset(f.revised for f in fixes if f.revised)

@@ -419,6 +419,27 @@ export default function GuidePage() {
         The top three gaps the job requires are listed first. It&apos;s advice
         on what to do, never on what to write.
       </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="text-ink">Ready to apply, 0 to 10.</span> A rough
+        estimate worked out from the table, not by the AI. Each thing the job
+        requires counts twice as much as a nice to have. You get full credit for
+        &quot;You have it&quot;, 60% for a close match, 40% for listed, not
+        shown, and nothing for not in your CV. 7 or more reads as apply, 4 to 6
+        as a stretch, and 3 or less as a mismatch. It can&apos;t see the
+        company, the team or the person reading your CV, so treat it as a hint.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="text-ink">Pay in the post.</span> If the post states a
+        pay range, we show it next to your own range. We only show numbers that
+        appear in the post itself.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="text-ink">Tailoring your CV for the job.</span> Three
+        kinds of change, none of which adds a word: move the line the job cares
+        about most to the top of its job, cut a bullet nothing in the post
+        points at from a long job, or open a line where you may have used
+        something the job asks for, so you can say so yourself.
+      </p>
 
       <Eyebrow id="pay">How the pay range works</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">

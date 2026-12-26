@@ -340,7 +340,7 @@ async def export_preview(request: Request, body: ExportRequest) -> PreviewRender
         _client_ip(request), _preview_times, PREVIEW_RATE_LIMIT_PER_HOUR, "previews"
     )
     _require_exportable(body.cv)
-    return render_preview(body.cv, body.fixes, body.section_order)
+    return render_preview(body.cv, body.fixes, body.section_order, body.bullet_order)
 
 
 @app.post("/export")
@@ -352,7 +352,7 @@ async def export_ats_safe_pdf(request: Request, body: ExportRequest) -> Response
     _require_exportable(cv)
 
     started = time.perf_counter()
-    pdf = render_pdf(cv, body.fixes, body.section_order)
+    pdf = render_pdf(cv, body.fixes, body.section_order, body.bullet_order)
     log_export_metrics(len(body.fixes), len(pdf), time.perf_counter() - started)
     return Response(
         content=pdf,

@@ -196,10 +196,15 @@ async function throwApiError(res: Response): Promise<never> {
   throw new ApiError(detail, res.status);
 }
 
+// Bullet order per entry (role or project label): the original bullet
+// texts in the wanted order. Entries not named keep the CV's order.
+export type BulletOrder = Record<string, string[]>;
+
 export async function exportCV(
   cv: ParseResponse,
   fixes: ApprovedFix[],
   sectionOrder: string[],
+  bulletOrder: BulletOrder,
 ): Promise<Blob> {
   const res = await fetchWithRetry(`${API_URL}/export`, {
     method: "POST",
@@ -208,6 +213,7 @@ export async function exportCV(
       cv: slimForExport(cv),
       fixes,
       section_order: sectionOrder,
+      bullet_order: bulletOrder,
     }),
   });
   if (!res.ok) await throwApiError(res);
@@ -231,6 +237,7 @@ export function previewCV(
   cv: ParseResponse,
   fixes: ApprovedFix[],
   sectionOrder: string[],
+  bulletOrder: BulletOrder,
 ): Promise<PreviewResponse> {
   return request("/export/preview", {
     method: "POST",
@@ -239,6 +246,7 @@ export function previewCV(
       cv: slimForExport(cv),
       fixes,
       section_order: sectionOrder,
+      bullet_order: bulletOrder,
     }),
   });
 }
@@ -279,12 +287,40 @@ export interface MatchedAsk {
   next_step: string | null; // null when they already have it
 }
 
+// How ready the CV looks for this job, 0 to 10, worked out from the table.
+export interface Readiness {
+  score: number;
+  label: "mismatch" | "stretch" | "apply";
+}
+
+// Pay the job post states. Only present when the post names numbers.
+export interface PostedPay {
+  stated: boolean;
+  low: number;
+  high: number;
+  currency: string;
+  period: "year" | "month" | "day" | "hour";
+}
+
+// One change to aim the CV at this job. None of them adds words.
+export interface TailorStep {
+  kind: "move-up" | "cut" | "ask";
+  where: string; // entry label, as fixes and bullet order key it
+  title: string;
+  reason: string;
+  order: string[]; // move-up: original bullet texts, new order
+  source: string | null; // the line it is about (move: the new first line)
+}
+
 export interface JobMatch {
   asks: MatchedAsk[];
   have: number;
   listed: number;
   close: number;
   missing: number;
+  readiness: Readiness;
+  posted_pay: PostedPay | null;
+  tailoring: TailorStep[];
   method_version: string;
 }
 

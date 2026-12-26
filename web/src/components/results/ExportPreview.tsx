@@ -7,12 +7,20 @@ import {
   lintLine,
   previewCV,
   type ApprovedFix,
+  type BulletOrder,
   type Finding,
   type QuickFix,
   type LineLintResponse,
   type ParseResponse,
   type PreviewResponse,
 } from "@/lib/api";
+
+// A line of the document, as fixes key it: the entry it sits under and its
+// original text.
+export interface LineRef {
+  where: string;
+  source: string;
+}
 
 /* The preview is the product's main surface: the same document the
    download is built from, at the same fit step, rendered at true A4 width
@@ -605,6 +613,8 @@ export function ExportPreview({
   result,
   fixes,
   sectionOrder,
+  bulletOrder,
+  focusLine,
   ignored,
   exporting,
   onDownload,
@@ -616,6 +626,10 @@ export function ExportPreview({
   result: ParseResponse;
   fixes: ApprovedFix[];
   sectionOrder: string[];
+  bulletOrder: BulletOrder;
+  // a line to open for editing, from step 4's "ask" steps. A new object
+  // each time, so asking about the same line twice still opens it.
+  focusLine: LineRef | null;
   ignored: Set<string>;
   exporting: boolean;
   onDownload: () => void;
@@ -655,6 +669,10 @@ export function ExportPreview({
     (f) => !ignored.has(findingKey(f)),
   ).length;
   const hostRef = useRef<HTMLDivElement>(null);
+  // "open this line": waits for the next projection if the pane isn't
+  // showing an editable document yet
+  const pendingFocusRef = useRef<LineRef | null>(null);
+  const focusPendingRef = useRef<(() => void) | null>(null);
   // Stable handles for the shadow root's one-time event wiring: the click
   // handler lives as long as the root, the callbacks can change per render.
   const onEditRef = useRef(onEdit);
@@ -702,7 +720,7 @@ export function ExportPreview({
   useEffect(() => {
     let stale = false;
     setUpdating(true);
-    previewCV(result, fixes, sectionOrder)
+    previewCV(result, fixes, sectionOrder, bulletOrder)
       .then((response) => {
         if (stale) return;
         setPreview(response);
@@ -723,7 +741,7 @@ export function ExportPreview({
     return () => {
       stale = true;
     };
-  }, [result, fixes, sectionOrder]);
+  }, [result, fixes, sectionOrder, bulletOrder]);
 
   // Project the server document into the shadow root (transformed for the
   // active mode), draw the page edges in unscaled A4 coordinates, then
@@ -1033,6 +1051,22 @@ export function ExportPreview({
       document.addEventListener("selectionchange", onSelectionChange);
     }
 
+    focusPendingRef.current = () => {
+      const want = pendingFocusRef.current;
+      if (!want || mode === "diff") return;
+      pendingFocusRef.current = null;
+      const line = Array.from(
+        root.querySelectorAll<HTMLElement>("[data-source]"),
+      ).find(
+        (el) =>
+          el.dataset.source === want.source &&
+          (el.dataset.where || "document") === want.where,
+      );
+      if (!line) return;
+      beginEdit(line);
+      line.scrollIntoView({ block: "center" });
+    };
+
     const doc = new DOMParser().parseFromString(preview.html, "text/html");
     const style = doc.querySelector("style")?.textContent ?? "";
     let extraCss = "";
@@ -1120,11 +1154,20 @@ export function ExportPreview({
       if (host.style.height !== height) host.style.height = height;
     };
     applyZoom();
+    focusPendingRef.current();
     const observer = new ResizeObserver(applyZoom);
     observer.observe(host);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview, mode, lintTick, ignored]);
+
+  useEffect(() => {
+    if (!focusLine) return;
+    pendingFocusRef.current = focusLine;
+    // the changes view can't be edited; the preview can
+    setViewMode((v) => (v === "diff" ? "preview" : v));
+    focusPendingRef.current?.();
+  }, [focusLine]);
 
   return (
     <aside className="mt-8 lg:mt-0 lg:flex lg:flex-col">

@@ -430,6 +430,22 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6i — One story, tailoring, readiness (2026-12-26, jd-match/v9)
+
+The report is four numbered steps on one page: 1 what software reads,
+2 what you could earn, 3 fix your CV, 4 aim it at a job. The header's job
+match button is gone; step 4 is always there.
+
+- Tailoring, computed in code from the match, never adds words: move the
+  line the job cares about most to the top of its entry (one click, sent
+  as `bullet_order` to preview and export), cut an uncited bullet from an
+  entry with 4+ bullets (a normal deletion fix), or open a line the model
+  says may hide a missing ask (`could_show_in`) for the user to edit.
+- Readiness 0-10 from the table: required asks weigh 2, nice-to-haves 1;
+  have 1, close 0.6, listed 0.4, missing 0. 7+ apply, 4-6 stretch, else
+  mismatch. Shown as a bar, labelled an estimate.
+- Pay in the post: kept only when its numbers appear in the post text.
+
 ### 6h — Quick fixes (2026-12-26)
 
 Problems with exactly one right answer carry a `quick_fix` (find, replace)
