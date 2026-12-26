@@ -168,7 +168,7 @@ advice.
 - Also in this release: disk caching became opt-in (`DISK_CACHE`, dev only) —
   production keeps CVs in memory only, matching the /privacy promise.
 
-## Phase 4 — Fix flow, in your voice (current)
+## Phase 4 — Fix flow, in your voice
 
 Goal: make findings actionable — from "here's what's weak" to "here's your
 own sentence, tightened" — without ever writing the user's CV for them.
@@ -179,7 +179,12 @@ model's output schema is a single revised sentence; a code-side fact guard
 rejects any suggestion containing numbers that don't appear in the user's
 own bullet + answers; nothing applies without explicit approval.
 
-### 4a — Per-finding fix flow
+### 4a — Per-finding fix flow (retired 2026-12-26)
+
+The `/revise` endpoint behind this was built but never wired into the UI,
+so it was removed. Users edit their own lines in the preview instead (6d).
+What follows is the original plan, kept for the reasoning.
+
 
 - Content-lane, bullet-level findings get a "fix this" action (weak-opener,
   responsibility-phrasing, vague-claim, long-bullet, first-person,

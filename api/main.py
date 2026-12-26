@@ -17,7 +17,6 @@ from app.models import (  # noqa: E402
     Finding,
     ParseResponse,
     Profile,
-    RevisionRequest,
 )
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.content_lint import (  # noqa: E402
@@ -46,20 +45,11 @@ from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
 from app.services.profile_lint import PROFILE_RULES, detect_profile  # noqa: E402
 from app.services.report import deterministic_findings  # noqa: E402
-from app.services.revision import (  # noqa: E402
-    METHOD_VERSION as REVISION_VERSION,
-)
-from app.services.revision import (  # noqa: E402
-    RevisionError,
-    revise_bullet,
-    revision_enabled,
-)
 from app.services.score import compute_score  # noqa: E402
 from app.services.telemetry import (  # noqa: E402
     log_export_metrics,
     log_match_metrics,
     log_parse_metrics,
-    log_revision_metrics,
 )
 
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure
@@ -98,7 +88,6 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 # matches spend (much cheaper) LLM tokens. In-memory: resets on restart,
 # which is acceptable for a courtesy limit.
 RATE_LIMIT_PER_HOUR = int(os.environ.get("PARSE_RATE_LIMIT_PER_HOUR", "20"))
-REVISION_RATE_LIMIT_PER_HOUR = int(os.environ.get("REVISION_RATE_LIMIT_PER_HOUR", "60"))
 EXPORT_RATE_LIMIT_PER_HOUR = int(os.environ.get("EXPORT_RATE_LIMIT_PER_HOUR", "30"))
 # Refetched on every approved fix; renders layout (no PDF write), so it
 # stays cheaper than /export but is no longer free.
@@ -112,7 +101,6 @@ LINE_LINT_RATE_LIMIT_PER_HOUR = int(
 FEEDBACK_RATE_LIMIT_PER_HOUR = int(os.environ.get("FEEDBACK_RATE_LIMIT_PER_HOUR", "5"))
 RATE_WINDOW_SECONDS = 3600
 _parse_times: dict[str, deque[float]] = defaultdict(deque)
-_revision_times: dict[str, deque[float]] = defaultdict(deque)
 _export_times: dict[str, deque[float]] = defaultdict(deque)
 _preview_times: dict[str, deque[float]] = defaultdict(deque)
 _line_lint_times: dict[str, deque[float]] = defaultdict(deque)
@@ -191,48 +179,6 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
     response.score = compute_score(response)  # parse lane only, by construction
     log_parse_metrics(response, extension, time.perf_counter() - started)
     return response
-
-
-MAX_ANSWERS = 3
-MAX_ANSWER_CHARS = 500
-
-
-@app.post("/revise")
-async def revise_flagged_bullet(
-    request: Request, body: RevisionRequest
-) -> dict[str, str]:
-    _check_rate_limit(
-        _client_ip(request),
-        _revision_times,
-        REVISION_RATE_LIMIT_PER_HOUR,
-        "suggestions",
-    )
-    bullet = body.bullet.strip()
-    if not (10 <= len(bullet) <= 600):
-        raise HTTPException(
-            status_code=400,
-            detail="That doesn't look like a CV bullet (10-600 characters).",
-        )
-    answers = [a.strip() for a in body.answers if a.strip()]
-    if len(answers) > MAX_ANSWERS or any(len(a) > MAX_ANSWER_CHARS for a in answers):
-        raise HTTPException(
-            status_code=400,
-            detail="Answers are limited to 3, up to 500 characters each.",
-        )
-    if not revision_enabled():
-        logger.error("revision requested but ANTHROPIC_API_KEY is not set")
-        raise HTTPException(
-            status_code=503, detail="Suggestions aren't available right now."
-        )
-
-    started = time.perf_counter()
-    try:
-        revised = await revise_bullet(body.rule, bullet, answers, body.role_label)
-    except RevisionError as exc:
-        log_revision_metrics(body.rule, False, time.perf_counter() - started)
-        raise HTTPException(status_code=502, detail=str(exc)) from exc
-    log_revision_metrics(body.rule, True, time.perf_counter() - started)
-    return {"revised": revised, "method_version": REVISION_VERSION}
 
 
 def _require_exportable(cv: ParseResponse) -> None:

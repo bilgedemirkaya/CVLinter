@@ -121,18 +121,8 @@ class ParseScore(BaseModel):
     method_version: str  # bump when weights/points change; /guide matches
 
 
-class RevisionRequest(BaseModel):
-    """POST /revise body: one flagged bullet plus the user's answers to the
-    rule's follow-up questions. Nothing is stored."""
-
-    rule: str
-    bullet: str
-    answers: list[str] = []
-    role_label: str = ""
-
-
 class ApprovedFix(BaseModel):
-    """One user-approved change from the fix flow (original -> revised).
+    """One edit the user made in the preview (original -> revised).
 
     `where` is part of the key, not decoration. Two roles can carry the same
     title text ("Software Engineer" at two employers), so matching on the

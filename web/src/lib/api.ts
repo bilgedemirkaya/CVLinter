@@ -110,7 +110,7 @@ export interface ParseResponse {
 }
 
 // Fly stops the API machine when idle and cold-starts it on the next
-// request; if that request is itself slow (an Anthropic call in /revise,
+// request; if that request is itself slow (an Anthropic call in /match,
 // say), the wake-up plus the call can outrun the proxy and come back as a
 // 502. One retry after a short delay covers that without surfacing a cold
 // server as a broken button. Confirmed live 2026-08-01.
