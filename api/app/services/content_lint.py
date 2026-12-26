@@ -21,6 +21,7 @@ from app.models import (
     SECTION_HEADING_MARKERS,
     Finding,
     ParseResponse,
+    QuickFix,
     Severity,
     heading_spans,
 )
@@ -93,6 +94,7 @@ def content_finding(
     why: str,
     *,
     per_item: bool = True,
+    quick_fix: QuickFix | None = None,
 ) -> Finding:
     return Finding(
         lane="content",
@@ -104,7 +106,33 @@ def content_finding(
         message=message,
         why_it_matters=why,
         affects_single_item=per_item,
+        quick_fix=quick_fix,
     )
+
+
+def _matching_case(word: str, suggestion: str) -> str:
+    """ "Sofware" -> "Software", "SOFWARE" -> "SOFTWARE"."""
+    if word.isupper() and len(word) > 1:
+        return suggestion.upper()
+    if word[0].isupper():
+        return suggestion[0].upper() + suggestion[1:]
+    return suggestion
+
+
+def typo_quick_fix(word: str, suggestion: str) -> QuickFix:
+    return QuickFix(find=word, replace=_matching_case(word, suggestion))
+
+
+_LEADING_I = re.compile(r"I\s+(\S)")
+
+
+def drop_leading_i(text: str) -> QuickFix | None:
+    """ "I designed the API" -> "Designed the API", but only when that "I"
+    is the line's only first person: dropping it must clear the problem."""
+    match = _LEADING_I.match(text)
+    if not match or len(_FIRST_PERSON.findall(text)) != 1:
+        return None
+    return QuickFix(find=match.group(0), replace=match.group(1).upper())
 
 
 class LineHit(BaseModel):
@@ -233,8 +261,9 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet[:60],
-                        f'A bullet under {label} uses "I".',
+                        f'A bullet under {label} uses "I" or "my".',
                         'CVs leave out "I" by convention. Writing it reads as unedited.',
+                        quick_fix=drop_leading_i(bullet),
                     )
                 )
 
@@ -284,6 +313,7 @@ def _typo_findings(parsed: ParseResponse) -> list[Finding]:
                 _typo_message(word, suggestion),
                 "A careful reader notices a typo first, and it reads as a CV "
                 "nobody proofread.",
+                quick_fix=typo_quick_fix(word, suggestion),
             )
     return list(findings.values())
 
@@ -335,8 +365,9 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                'Your summary uses "I".',
+                'Your summary uses "I" or "my".',
                 'CVs leave out "I" by convention. Writing it reads as unedited.',
+                quick_fix=drop_leading_i(summary),
             )
         )
     return findings

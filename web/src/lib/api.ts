@@ -70,6 +70,14 @@ export interface Finding {
   // From the server's rule catalog (api/app/rules.py): what a good version
   // of this line looks like.
   fix_hint: string | null;
+  // Only for problems with one right answer (a typo, a leading "I"):
+  // replace the first `find` in the line with `replace`.
+  quick_fix: QuickFix | null;
+}
+
+export interface QuickFix {
+  find: string;
+  replace: string;
 }
 
 export interface Deduction {

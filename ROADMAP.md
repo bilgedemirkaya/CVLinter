@@ -430,6 +430,15 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6h — Quick fixes (2026-12-26)
+
+Problems with exactly one right answer carry a `quick_fix` (find, replace)
+from the server: a typo's correction in the word's own case, and a leading
+"I" dropped, offered only when that "I" is the line's only first person so
+the click clears the problem. The tooltip's "fix" button applies it through
+the normal edit path, so it shows in changes and reverts like any edit. No
+quick fix for anything that could change what a line claims.
+
 ### 6g — Job match next steps (2026-12-26, jd-match/v7)
 
 Every ask the candidate doesn't fully have gets a next step: a side

@@ -64,6 +64,16 @@ class OriginalSection(BaseModel):
     blocks: list[str] = []  # one block per entry, in CV order
 
 
+class QuickFix(BaseModel):
+    """A one-click change for problems with exactly one right answer: a
+    typo's correction, or a leading "I" dropped. Replace the first `find`
+    in the line with `replace`. Never anything that could change what the
+    line claims."""
+
+    find: str
+    replace: str
+
+
 class Finding(BaseModel):
     """A finding about the CV, for highlighting in the preview.
 
@@ -94,6 +104,7 @@ class Finding(BaseModel):
     # order, but that stays in the catalog (it orders the public list on
     # /guide); no consumer needs it per finding.
     fix_hint: str | None = None
+    quick_fix: QuickFix | None = None
 
 
 class Deduction(BaseModel):

@@ -8,6 +8,7 @@ import {
   previewCV,
   type ApprovedFix,
   type Finding,
+  type QuickFix,
   type LineLintResponse,
   type ParseResponse,
   type PreviewResponse,
@@ -282,6 +283,7 @@ const PROBLEMS_CSS = `
     color: #4a6b47;
   }
   .prob-tip .tip-actions { margin-top: 5px; display: flex; gap: 10px; }
+  .prob-tip button.tip-quick { border-color: #4a6b47; color: #4a6b47; }
   .prob-tip button {
     padding: 1px 6px;
     border: 1px solid #ddd8d1;
@@ -327,6 +329,50 @@ function attachVerdict(doc: Document, target: HTMLElement, text: string) {
 // since corrected still carries its finding and its verdict.
 function hasWord(text: string, word: string): boolean {
   return new RegExp(`(^|[^A-Za-z])${word}([^A-Za-z]|$)`).test(text);
+}
+
+/* A quick fix applied to a line's text, or null if it doesn't apply there
+   (the word isn't on this line, or the line no longer starts with "I").
+   A typo swaps the whole word everywhere on the line; anything else
+   replaces the line's start. */
+function applyQuickFix(
+  text: string,
+  rule: string,
+  fix: QuickFix,
+): string | null {
+  if (rule === "typo") {
+    // every copy of the word on this line, never a longer word containing it
+    const word = new RegExp(`(^|[^A-Za-z])${fix.find}(?=[^A-Za-z]|$)`, "g");
+    const fixed = text.replace(
+      word,
+      (_, before: string) => before + fix.replace,
+    );
+    return fixed === text ? null : fixed;
+  }
+  return text.startsWith(fix.find)
+    ? fix.replace + text.slice(fix.find.length)
+    : null;
+}
+
+type LineQuickFix = QuickFix & { rule: string };
+
+// A line-start quick fix (a leading "I") is done once the user's version of
+// that line no longer starts that way, by the button or by hand.
+function leadingFixResolved(finding: Finding, fixes: ApprovedFix[]): boolean {
+  const quick = finding.quick_fix;
+  if (!quick || finding.rule === "typo") return false;
+  return fixes.some(
+    (f) =>
+      f.revised &&
+      f.original.slice(0, 60) === finding.detected_value &&
+      !f.revised.startsWith(quick.find),
+  );
+}
+
+function quickFixLabel(fix: LineQuickFix): string {
+  return fix.rule === "typo"
+    ? `fix: ${fix.find} \u2192 ${fix.replace}`
+    : 'fix: drop "I"';
 }
 
 // A typo is gone once every line the user changed that had the word no
@@ -411,6 +457,16 @@ function transformToProblems(
     target.dataset.probRule = rules ? `${rules},${finding.rule}` : finding.rule;
     if (finding.fix_hint && !target.dataset.probFix) {
       target.dataset.probFix = finding.fix_hint;
+    }
+    if (
+      finding.quick_fix &&
+      applyQuickFix(markerText(target), finding.rule, finding.quick_fix)
+    ) {
+      const quick: LineQuickFix[] = JSON.parse(
+        target.dataset.probQuick ?? "[]",
+      );
+      quick.push({ ...finding.quick_fix, rule: finding.rule });
+      target.dataset.probQuick = JSON.stringify(quick);
     }
     const keys = target.dataset.probKey;
     target.dataset.probKey = keys
@@ -592,7 +648,8 @@ export function ExportPreview({
   const liveFindings = result.findings.filter(
     (f) =>
       !deletedText.has(f.detected_value) &&
-      !(f.rule === "typo" && typoResolved(f.detected_value, fixes)),
+      !(f.rule === "typo" && typoResolved(f.detected_value, fixes)) &&
+      !leadingFixResolved(f, fixes),
   );
   const visibleProblems = liveFindings.filter(
     (f) => !ignored.has(findingKey(f)),
@@ -608,6 +665,14 @@ export function ExportPreview({
   onRevertRef.current = onRevert;
   const fixesRef = useRef(fixes);
   fixesRef.current = fixes;
+  // A verdict answers an edit. Once that edit is reverted, the line is the
+  // original again and gets its original problems back, not the verdict.
+  useEffect(() => {
+    const live = new Set(fixes.map((f) => f.original));
+    for (const original of [...feedbackRef.current.keys()]) {
+      if (!live.has(original)) feedbackRef.current.delete(original);
+    }
+  }, [fixes]);
   const onToggleIgnoreRef = useRef(onToggleIgnore);
   onToggleIgnoreRef.current = onToggleIgnore;
   const resultRef = useRef(result);
@@ -617,6 +682,8 @@ export function ExportPreview({
   const previewRef = useRef<PreviewResponse | null>(null);
   const editWiredRef = useRef(false);
   const tipRef = useRef<HTMLElement | null>(null);
+  // the line whose problems the tooltip is showing, for its quick fixes
+  const tipLineRef = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
   // The one line being edited right now: starting an edit elsewhere commits
   // it first, so an edit can never be left dangling (blur alone isn't a
@@ -680,6 +747,21 @@ export function ExportPreview({
           for (const key of keys.split(KEY_SEPARATOR).filter(Boolean)) {
             onToggleIgnoreRef.current(key);
           }
+          if (tipRef.current) tipRef.current.style.display = "none";
+          return;
+        }
+        // problems view: one-click fix for a problem with one right answer
+        const quickBtn = target?.closest?.(
+          "[data-quick]",
+        ) as HTMLElement | null;
+        if (quickBtn) {
+          event.preventDefault();
+          const line = tipLineRef.current;
+          const quick: LineQuickFix[] = JSON.parse(
+            line?.dataset.probQuick ?? "[]",
+          );
+          const fix = quick[Number(quickBtn.getAttribute("data-quick"))];
+          if (line && fix) applyQuickFixToLine(line, fix);
           if (tipRef.current) tipRef.current.style.display = "none";
           return;
         }
@@ -756,6 +838,18 @@ export function ExportPreview({
 
         const actions = document.createElement("div");
         actions.className = "tip-actions";
+        const quick: LineQuickFix[] = JSON.parse(
+          line.dataset.probQuick ?? "[]",
+        );
+        quick.forEach((fix, i) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "tip-quick";
+          button.setAttribute("data-quick", String(i));
+          button.textContent = quickFixLabel(fix);
+          actions.appendChild(button);
+        });
+        tipLineRef.current = line;
         const ignore = document.createElement("button");
         ignore.type = "button";
         ignore.setAttribute("data-ignore", line.dataset.probKey ?? "");
@@ -811,6 +905,59 @@ export function ExportPreview({
       bar.style.left = `${Math.max(0, left) * zoom}px`;
     }
 
+    /* The rewrite loop: re-run the deterministic rules on the changed line
+       and answer under it (bullets and summary only; problems view).
+       Nothing to re-check when the line is gone. */
+    function recheckAfterEdit(
+      line: HTMLElement,
+      original: string,
+      revised: string,
+    ) {
+      if (
+        !revised ||
+        modeRef.current !== "problems" ||
+        !(line.tagName === "LI" || line.dataset.where === "summary")
+      ) {
+        return;
+      }
+      const where = line.dataset.where ?? "";
+      const priorRules = resultRef.current.findings
+        .filter(
+          (f) =>
+            f.detected_value &&
+            (original.slice(0, 60) === f.detected_value ||
+              // no-metric is role-level: it belongs to every bullet
+              // in that role
+              (f.rule === "no-metric" && f.detected_value === where) ||
+              (f.rule === "typo" && hasWord(original, f.detected_value))),
+        )
+        .map((f) => f.rule);
+      lintLine(revised)
+        .then((lint) => {
+          feedbackRef.current.set(original, verdictFor(priorRules, lint));
+          setLintTick((t) => t + 1);
+        })
+        .catch(() => {
+          // the recheck is a bonus; a failure just means no verdict
+        });
+    }
+
+    // A quick fix is an edit the user didn't have to type: same fix, same
+    // re-check, same revert in the changes view.
+    function applyQuickFixToLine(line: HTMLElement, fix: LineQuickFix) {
+      const before = markerText(line);
+      const revised = applyQuickFix(before, fix.rule, fix);
+      if (!revised) return;
+      const original = line.dataset.source ?? before;
+      onEditRef.current({
+        where: line.dataset.where || "document",
+        rule: fix.rule,
+        original,
+        revised,
+      });
+      recheckAfterEdit(line, original, revised);
+    }
+
     function beginEdit(line: HTMLElement) {
       activeEditRef.current?.finish(true);
       // add slots ("+ phone") start empty: the placeholder is a prompt,
@@ -854,36 +1001,7 @@ export function ExportPreview({
           original,
           revised,
         });
-        // the rewrite loop: re-run the deterministic rules on the new line
-        // and answer under it (bullets and summary only; problems view).
-        // Nothing to re-check when the line is gone.
-        if (
-          revised &&
-          modeRef.current === "problems" &&
-          !isAdd &&
-          (line.tagName === "LI" || line.dataset.where === "summary")
-        ) {
-          const where = line.dataset.where ?? "";
-          const priorRules = resultRef.current.findings
-            .filter(
-              (f) =>
-                f.detected_value &&
-                (original.slice(0, 60) === f.detected_value ||
-                  // no-metric is role-level: it belongs to every bullet
-                  // in that role
-                  (f.rule === "no-metric" && f.detected_value === where) ||
-                  (f.rule === "typo" && hasWord(original, f.detected_value))),
-            )
-            .map((f) => f.rule);
-          lintLine(revised)
-            .then((lint) => {
-              feedbackRef.current.set(original, verdictFor(priorRules, lint));
-              setLintTick((t) => t + 1);
-            })
-            .catch(() => {
-              // the recheck is a bonus; a failure just means no verdict
-            });
-        }
+        if (!isAdd) recheckAfterEdit(line, original, revised);
       };
       const onBlur = () => finish(true);
       const onSelectionChange = () => showPopupOverSelection(line);
