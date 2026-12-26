@@ -101,7 +101,16 @@ SAMPLE_DOC: dict[str, Any] = {
         # deliberately no phone: the report shows the finding and the
         # preview offers "+ phone"
         "phoneNumber": [],
-        "location": {"raw": "Berlin, Germany"},
+        "location": {
+            "raw": "Berlin, Germany",
+            "parsed": {
+                "formatted": "Berlin, Germany",
+                "city": "Berlin",
+                "countryCode": "DE",
+            },
+        },
+        # as Affinda totals it: Jun 2019 to now
+        "totalYearsExperience": {"parsed": 7.5},
         "website": [{"raw": "jordanreyes.dev"}, {"raw": "github.com/jordanreyes"}],
         "summary": {
             "raw": "Passionate full-stack engineer with a proven track record "

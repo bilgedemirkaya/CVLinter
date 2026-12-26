@@ -16,6 +16,7 @@ from app.models import (
     Education,
     OriginalSection,
     ParseResponse,
+    PayInputs,
     Project,
     SkillCategory,
     WorkExperience,
@@ -268,6 +269,22 @@ def _map_contact(data: dict[str, Any]) -> ContactInfo:
     )
 
 
+def _map_pay_inputs(data: dict[str, Any]) -> PayInputs:
+    """Years of experience and where the candidate is, from Affinda's own
+    totals and its geocoded location. Anything missing stays None and the
+    user fills it in."""
+    years = _unwrap(data.get("totalYearsExperience"))
+    location = _unwrap(data.get("location"))
+    place = location if isinstance(location, dict) else {}
+    code = place.get("countryCode")
+    city = place.get("city")
+    return PayInputs(
+        years_experience=float(years) if isinstance(years, int | float) else None,
+        country_code=code.upper() if isinstance(code, str) and len(code) == 2 else None,
+        city=city if isinstance(city, str) and city.strip() else None,
+    )
+
+
 def _map_work_experience(data: dict[str, Any]) -> list[WorkExperience]:
     result = []
     for entry in _entries(data, "workExperience"):
@@ -462,6 +479,7 @@ def map_resume(doc: dict[str, Any]) -> ParseResponse:
 
     return ParseResponse(
         contact=_map_contact(data),
+        pay_inputs=_map_pay_inputs(data),
         summary=_text(data.get("summary")),
         work_experience=_map_work_experience(data),
         education=_map_education(data),

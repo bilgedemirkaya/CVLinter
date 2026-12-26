@@ -95,6 +95,14 @@ export interface ParseScore {
   method_version: string;
 }
 
+// Read from the CV for the pay check; the estimate itself runs in the
+// browser (see lib/pay.ts).
+export interface PayInputs {
+  years_experience: number | null;
+  country_code: string | null;
+  city: string | null;
+}
+
 export interface ParseResponse {
   contact: ContactInfo;
   summary: string | null;
@@ -105,6 +113,7 @@ export interface ParseResponse {
   skills_flat: string[];
   original_sections: OriginalSection[];
   findings: Finding[];
+  pay_inputs: PayInputs;
   score: ParseScore | null;
   raw: Record<string, unknown>;
 }

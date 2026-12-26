@@ -372,3 +372,32 @@ def test_an_education_entry_with_no_school_or_dates_is_a_fragment():
     assert Education(degree="Master of Science").is_fragment()
     assert not Education(institution="MIT").is_fragment()
     assert not Education(degree="BSc", end_date="2019-06").is_fragment()
+
+
+def test_pay_inputs_come_from_affindas_totals_and_geocoded_location():
+    p = map_resume(
+        {
+            "data": {
+                "totalYearsExperience": {"parsed": 6.4},
+                "location": {
+                    "raw": "London, UK",
+                    "parsed": {"city": "London", "countryCode": "gb"},
+                },
+            }
+        }
+    )
+
+    assert p.pay_inputs.years_experience == 6.4
+    assert p.pay_inputs.country_code == "GB"
+    assert p.pay_inputs.city == "London"
+
+
+def test_pay_inputs_stay_empty_when_the_cv_doesnt_say():
+    """Nothing is guessed: the user fills in what the CV leaves out."""
+    p = map_resume(
+        {"data": {"totalYearsExperience": "lots", "location": {"raw": "Remote"}}}
+    )
+
+    assert p.pay_inputs.years_experience is None
+    assert p.pay_inputs.country_code is None
+    assert p.pay_inputs.city is None
