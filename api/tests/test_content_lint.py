@@ -323,3 +323,37 @@ def test_bold_markers_do_not_hide_a_rule_from_the_recheck():
 
     hits = lint_line("**Responsible for** the ingestion pipeline and on-call")
     assert [h.rule for h in hits.hits] == ["weak-opener"]
+
+
+def test_a_typo_carries_its_one_click_fix_in_the_words_case():
+    findings, _ = _lint(
+        _doc(["Sofware engineer building developer tools for payments"])
+    )
+    typo = next(f for f in findings if f.rule == "typo")
+    assert typo.quick_fix is not None
+    assert (typo.quick_fix.find, typo.quick_fix.replace) == ("Sofware", "Software")
+
+
+def test_a_leading_i_can_be_dropped_in_one_click():
+    findings, _ = _lint(
+        _doc(["I designed the checkout testing framework for the web team"])
+    )
+    fp = next(f for f in findings if f.rule == "first-person")
+    assert fp.quick_fix is not None
+    assert (fp.quick_fix.find, fp.quick_fix.replace) == ("I d", "D")
+
+
+def test_no_quick_fix_when_dropping_one_i_would_not_clear_it():
+    """ "my" stays after the fix, so the problem would survive the click."""
+    findings, _ = _lint(
+        _doc(["I rebuilt my team's release process for the mobile apps"])
+    )
+    fp = next(f for f in findings if f.rule == "first-person")
+    assert fp.quick_fix is None
+
+
+def test_writing_rules_without_one_right_answer_get_no_quick_fix():
+    findings, _ = _lint(
+        _doc(["Responsible for maintaining the payments dashboard every day"])
+    )
+    assert all(f.quick_fix is None for f in findings if f.rule != "typo")

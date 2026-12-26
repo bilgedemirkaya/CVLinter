@@ -202,7 +202,8 @@ export default function GuidePage() {
         <li>
           <span className="text-ink">Typos.</span> The first thing a careful
           reader notices. British spellings and tech words like
-          &quot;frontend&quot; are fine.
+          &quot;frontend&quot; are fine. A typo, or an &quot;I&quot; at the
+          start of a bullet, has a one-click fix in the problems view.
           <RuleChip rule="typo" />
         </li>
         <li>
