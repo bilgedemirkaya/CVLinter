@@ -37,7 +37,7 @@ def _cv() -> ParseResponse:
     )
 
 
-def _ask(status, indices, *, ask="x", similar="", required=True):
+def _ask(status, indices, *, ask="x", similar="", required=True, next_step=""):
     return AskClassification(
         ask=ask,
         required=required,
@@ -45,6 +45,7 @@ def _ask(status, indices, *, ask="x", similar="", required=True):
         line_indices=indices,
         similar=similar,
         note="n",
+        next_step=next_step,
     )
 
 
@@ -130,8 +131,8 @@ def test_required_asks_come_first_and_counts_add_up(lines):
 
 
 def test_the_output_has_no_field_for_wording_or_keywords():
-    """Authenticity by construction: the model can sort and cite, nothing
-    else. A rewrite has nowhere to travel."""
+    """Authenticity by construction: the model can sort, cite, and say what
+    to go and do. A rewrite has nowhere to travel: no field holds CV text."""
     assert set(AskClassification.model_fields) == {
         "ask",
         "required",
@@ -139,7 +140,39 @@ def test_the_output_has_no_field_for_wording_or_keywords():
         "line_indices",
         "similar",
         "note",
+        "next_step",
     }
+
+
+def test_next_steps_are_for_gaps_only(lines):
+    rows = _resolve(
+        [
+            _ask("have", [1], ask="Python APIs", next_step="Keep going"),
+            _ask("missing", [], ask="Rust", next_step="Build a small CLI tool in Rust"),
+        ],
+        lines,
+    ).asks
+    assert rows[0].next_step is None
+    assert rows[1].next_step == "Build a small CLI tool in Rust"
+
+
+def test_a_moved_ask_gets_a_step_for_its_new_group(lines):
+    """The model's step was written for the group it claimed. When the code
+    moves the ask, that advice no longer fits, so a plain one replaces it."""
+    rows = _resolve(
+        [_ask("have", [4], ask="Kafka", next_step="")],  # skills only -> listed
+        lines,
+    ).asks
+    assert rows[0].status == "listed"
+    assert rows[0].next_step == jd_match._DEFAULT_NEXT_STEPS["listed"]
+
+
+def test_next_step_never_carries_an_em_dash(lines):
+    rows = _resolve(
+        [_ask("missing", [], ask="Go", next_step="Try Go \u2014 build a small API")],
+        lines,
+    ).asks
+    assert "\u2014" not in rows[0].next_step
 
 
 def test_match_endpoint(client, monkeypatch, caplog):
@@ -148,7 +181,7 @@ def test_match_endpoint(client, monkeypatch, caplog):
     monkeypatch.setattr(
         jd_match,
         "_classify",
-        lambda jd, lines: MatchClassifications(
+        lambda jd, lines, timeline: MatchClassifications(
             asks=[
                 _ask("have", [1], ask="Python APIs"),
                 _ask("close", [2], ask="AWS", similar="Google Cloud"),
@@ -180,3 +213,35 @@ def test_match_endpoint_without_a_key_says_so_plainly(client, monkeypatch):
     r = client.post("/match", json={"jd_text": JOB_POST, "result": _cv().model_dump()})
     assert r.status_code == 503
     assert r.json()["detail"] == "Job matching isn't available right now."
+
+
+def test_a_next_step_about_writing_the_cv_is_replaced(lines):
+    """Seen live: "Add dates and total years to CV summary". A next step is
+    something to do, never something to write."""
+    rows = _resolve(
+        [
+            _ask(
+                "missing",
+                [],
+                ask="5+ years backend",
+                next_step="Add dates and total years of experience to CV summary.",
+            )
+        ],
+        lines,
+    ).asks
+    assert rows[0].next_step == jd_match._DEFAULT_NEXT_STEPS["missing"]
+
+
+def test_the_model_sees_each_jobs_dates():
+    """Without dates, "5+ years" asks always came back missing."""
+    cv = _cv()
+    cv.work_experience[0].start_date = "2019-06"
+    cv.work_experience[0].end_date = "Present"
+    cv.pay_inputs.years_experience = 7.5
+
+    timeline = jd_match.cv_timeline(cv)
+
+    assert timeline["total_years"] == 7.5
+    assert timeline["jobs"] == [
+        {"where": "Acme", "title": "Engineer", "dates": "2019-06 to Present"}
+    ]

@@ -27,6 +27,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -40,9 +41,10 @@ logger = logging.getLogger("cvlinter.jd_match")
 
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
-PROMPT_VERSION = "jd-match/v5"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "jd-match/v7"  # cache key: bump when prompt OR post-processing changes
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
+MAX_STEP_CHARS = 180
 MAX_LINE_CHARS = 300  # per CV line, keeps the call bounded on huge CVs
 
 LineKind = Literal["work", "skill", "summary"]
@@ -68,6 +70,8 @@ class AskClassification(BaseModel):
     line_indices: list[int]
     similar: str  # for "close": what the candidate did instead, else ""
     note: str  # what was found, never advice to add words
+    # one thing to do to get stronger on this ask; "" for "have"
+    next_step: str
 
 
 class MatchClassifications(BaseModel):
@@ -83,6 +87,7 @@ class MatchedAsk(BaseModel):
     lines: list[CVLine]
     similar: str | None
     note: str
+    next_step: str | None  # None when they already have it
 
 
 class JDMatchResult(BaseModel):
@@ -102,6 +107,35 @@ _DOWNGRADE_NOTES: dict[MatchStatus, str] = {
 }
 
 
+# Used when the model gave no step, or wrote it for a group the code then
+# moved the ask out of.
+_DEFAULT_NEXT_STEPS: dict[MatchStatus, str] = {
+    "listed": "Use it in a project or task you can point to, so your work shows it.",
+    "close": "Build a small side project with it. Your similar experience gives you a head start.",
+    "missing": "Get hands-on with it: a small side project or a short course is a good start.",
+}
+
+
+# A step that talks about writing is CV advice in disguise ("add your years
+# to the CV summary", seen live 2026-12-26). Those get the plain default.
+_WRITING_ADVICE = re.compile(
+    r"\b(cv|resume|summary|bullet|work experience|describe|document|"
+    r"write|mention|highlight|list)\b",
+    re.IGNORECASE,
+)
+
+
+def _next_step(ask: AskClassification, status: MatchStatus) -> str | None:
+    """Career advice for asks they don't fully have: actions to take, never
+    words to put in the CV."""
+    if status == "have":
+        return None
+    step = ask.next_step.strip().replace("\u2014", ",")[:MAX_STEP_CHARS]
+    if not step or status != ask.status or _WRITING_ADVICE.search(step):
+        return _DEFAULT_NEXT_STEPS[status]
+    return step
+
+
 class JDMatchError(Exception):
     """The match couldn't run; the endpoint turns this into an HTTP error."""
 
@@ -110,7 +144,8 @@ SYSTEM_PROMPT = """You compare a software engineer's CV with a job post.
 
 Input: the job post, and the CV as numbered lines. Each line has a kind:
 "work" (something they did in a job or project), "skill" (an entry in their
-skills list), or "summary".
+skills list), or "summary". The timeline gives each job's dates and their
+total years of experience.
 
 1. List what the job asks for: specific tools, kinds of experience, and
    things they'd be doing. Skip company blurb, benefits and legal text.
@@ -128,13 +163,27 @@ skills list), or "summary".
      they used Vue). Cite those lines, and put the similar thing they used
      in "similar", exactly as the CV writes it.
    - missing: nothing in the CV supports it. Cite nothing.
+   For years of experience ("5+ years of backend work"), use the timeline:
+   if their jobs add up to enough, it's have, citing a work line from the
+   most relevant job.
 
 Only use line numbers that exist. Be strict: calling something a match when
 it isn't hurts the candidate more than an honest gap.
 
 "note" says what you found in at most 15 words. Plain everyday English, no
-jargon, plain punctuation, never an em dash. You sort and cite only. Never
-suggest wording, keywords, or things to add to the CV."""
+jargon, plain punctuation, never an em dash.
+
+3. "next_step": for listed, close and missing, one practical thing they
+   could do to become a stronger candidate for this ask, in at most 20
+   words. Things a person does: use it at work, build a small side project
+   with it, contribute to an open source project that uses it, or take a
+   course on it. Be specific to the ask ("Build a small API on AWS Lambda"
+   beats "learn AWS"). Never name a course, school, website or company. For
+   have, leave it "". Same style rules as "note". Never mention the CV,
+   writing, describing or documenting anything.
+
+Never suggest wording, keywords, or things to add to the CV. The next step
+is something to do, not something to write."""
 
 
 def jd_match_enabled() -> bool:
@@ -172,19 +221,48 @@ def build_cv_lines(parsed: ParseResponse) -> list[CVLine]:
     return lines
 
 
-def _cache_path(jd_text: str, lines: list[CVLine]) -> Path:
-    payload = [PROMPT_VERSION, MODEL, jd_text, [line.model_dump() for line in lines]]
+def cv_timeline(parsed: ParseResponse) -> dict:
+    """Dates the model needs to judge "5+ years of X": each job's span and
+    the total. Lines alone carry no dates, so without this every years ask
+    came back missing (sample CV, 7.5 years, 2026-12-26)."""
+    return {
+        "total_years": parsed.pay_inputs.years_experience,
+        "jobs": [
+            {
+                "where": job.employer or job.title or "work experience",
+                "title": job.title,
+                "dates": f"{job.start_date or '?'} to {job.end_date or '?'}",
+            }
+            for job in parsed.work_experience
+        ],
+    }
+
+
+def _cache_path(jd_text: str, lines: list[CVLine], timeline: dict) -> Path:
+    payload = [
+        PROMPT_VERSION,
+        MODEL,
+        jd_text,
+        [line.model_dump() for line in lines],
+        timeline,
+    ]
     key = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     cache_dir = Path(os.environ.get("PARSE_CACHE_DIR", ".cache")) / "jd"
     return cache_dir / f"{key}.json"
 
 
-def _classify(jd_text: str, lines: list[CVLine]) -> MatchClassifications:
+def _classify(
+    jd_text: str, lines: list[CVLine], timeline: dict
+) -> MatchClassifications:
     import anthropic
 
     client = anthropic.Anthropic()
     user_message = json.dumps(
-        {"job_post": jd_text, "cv_lines": [line.model_dump() for line in lines]}
+        {
+            "job_post": jd_text,
+            "cv_lines": [line.model_dump() for line in lines],
+            "timeline": timeline,
+        }
     )
     response = client.messages.parse(
         model=MODEL,
@@ -256,6 +334,7 @@ def _resolve(result: MatchClassifications, lines: list[CVLine]) -> JDMatchResult
                     if status == ask.status
                     else _DOWNGRADE_NOTES.get(status, ask.note.strip()[:MAX_NOTE_CHARS])
                 ),
+                next_step=_next_step(ask, status),
             )
         )
 
@@ -281,7 +360,8 @@ async def match_jd(jd_text: str, parsed: ParseResponse) -> JDMatchResult:
             "We couldn't find any work lines or skills in your CV to compare."
         )
 
-    cache_path = _cache_path(jd_text, lines)
+    timeline = cv_timeline(parsed)
+    cache_path = _cache_path(jd_text, lines, timeline)
     try:
         if disk_cache_enabled() and cache_path.exists():
             return JDMatchResult(**json.loads(cache_path.read_text()))
@@ -290,7 +370,7 @@ async def match_jd(jd_text: str, parsed: ParseResponse) -> JDMatchResult:
 
     try:
         result = await asyncio.wait_for(
-            asyncio.to_thread(_classify, jd_text, lines),
+            asyncio.to_thread(_classify, jd_text, lines, timeline),
             timeout=MATCH_TIMEOUT_SECONDS,
         )
     except Exception as exc:

@@ -412,6 +412,12 @@ export default function GuidePage() {
         down a group. It never suggests words to add: if something is missing,
         the honest fix is experience, not a keyword.
       </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        For everything you don&apos;t fully have, you get a next step: something
+        to go and do, like a small side project, using it at work, or a course.
+        The top three gaps the job requires are listed first. It&apos;s advice
+        on what to do, never on what to write.
+      </p>
 
       <Eyebrow id="pay">How the pay range works</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">

@@ -268,6 +268,7 @@ export interface MatchedAsk {
   lines: CVLine[];
   similar: string | null;
   note: string;
+  next_step: string | null; // null when they already have it
 }
 
 export interface JobMatch {

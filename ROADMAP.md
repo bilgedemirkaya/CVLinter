@@ -430,6 +430,16 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6g — Job match next steps (2026-12-26, jd-match/v7)
+
+Every ask the candidate doesn't fully have gets a next step: a side
+project, hands-on use at work, open source, or a course, specific to the
+ask but never naming a provider. The top three required gaps are listed
+above the table. Guards in code: no step for "have", a plain default when
+the code moves an ask to another group, and any step that talks about
+writing ("add your years to the CV summary", seen live) is replaced. The
+model now also sees each job's dates, so "5+ years" asks are judged.
+
 ### 6f — Pay check: what you could ask for next (2026-12-26)
 
 A rough yearly pay range in the report, for fun and motivation. Not an
