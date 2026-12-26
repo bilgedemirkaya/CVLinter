@@ -31,17 +31,18 @@ import re
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.models import ParseResponse
 from app.services.content_lint import skills_section_items
 from app.services.disk_cache import disk_cache_enabled
+from app.services.text_match import project_label, role_label
 
 logger = logging.getLogger("cvlinter.jd_match")
 
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
-PROMPT_VERSION = "jd-match/v7"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "jd-match/v9"  # cache key: bump when prompt OR post-processing changes
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
 MAX_STEP_CHARS = 180
@@ -59,6 +60,11 @@ class CVLine(BaseModel):
     kind: LineKind
     where: str  # "Chess.com", "Project: VisProbe", "skills", "summary"
     text: str
+    # Where the line lives, for tailoring: the entry label fixes and bullet
+    # order are keyed by, and the bullet's full original text. Never sent to
+    # the model or the client.
+    entry: str | None = Field(default=None, exclude=True)
+    bullet: str | None = Field(default=None, exclude=True)
 
 
 class AskClassification(BaseModel):
@@ -72,10 +78,31 @@ class AskClassification(BaseModel):
     note: str  # what was found, never advice to add words
     # one thing to do to get stronger on this ask; "" for "have"
     next_step: str
+    # listed/missing: a work line about related work where they may have
+    # done it, for "did you use it here?"
+    could_show_in: list[int] = []
+
+
+PayPeriod = Literal["year", "month", "day", "hour"]
+
+
+class PostedPay(BaseModel):
+    """Pay the job post states, if it states any. Checked against the post
+    text in code before it's shown."""
+
+    stated: bool
+    low: float
+    high: float
+    currency: str  # ISO code, e.g. "GBP"
+    period: PayPeriod
+
+
+_NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
 
 
 class MatchClassifications(BaseModel):
     asks: list[AskClassification]
+    posted_pay: PostedPay = _NO_PAY
 
 
 class MatchedAsk(BaseModel):
@@ -88,6 +115,35 @@ class MatchedAsk(BaseModel):
     similar: str | None
     note: str
     next_step: str | None  # None when they already have it
+    # the work line the model thinks may show it, for tailoring only
+    could_show_in: CVLine | None = Field(default=None, exclude=True)
+
+
+ReadinessLabel = Literal["mismatch", "stretch", "apply"]
+
+
+class Readiness(BaseModel):
+    """How ready the CV looks for this job, 0 to 10, worked out from the
+    table (see readiness()), never by the model."""
+
+    score: int
+    label: ReadinessLabel
+
+
+TailorKind = Literal["move-up", "cut", "ask"]
+
+
+class TailorStep(BaseModel):
+    """One change to aim the CV at this job. None of them adds words:
+    reordering and cutting use the CV's own lines, and "ask" points at a
+    line for the user to edit themselves."""
+
+    kind: TailorKind
+    where: str  # entry label, as fixes and bullet_order key it
+    title: str
+    reason: str
+    order: list[str] = []  # move-up: original bullet texts, new order
+    source: str | None = None  # the line it's about (move-up: the new first)
 
 
 class JDMatchResult(BaseModel):
@@ -96,6 +152,9 @@ class JDMatchResult(BaseModel):
     listed: int
     close: int
     missing: int
+    readiness: Readiness
+    posted_pay: PostedPay | None = None
+    tailoring: list[TailorStep] = []
     method_version: str = PROMPT_VERSION
 
 
@@ -182,6 +241,18 @@ jargon, plain punctuation, never an em dash.
    have, leave it "". Same style rules as "note". Never mention the CV,
    writing, describing or documenting anything.
 
+4. "could_show_in": for listed and missing, the number of ONE work line
+   where they may well have done it without saying so, because the line is
+   about closely related work (asks for Kafka, a line about an event
+   pipeline). Leave it empty when no line is a real candidate. For have and
+   close, leave it empty.
+
+5. "posted_pay": only if the post states pay, its low and high (the same
+   number twice for a single figure), the ISO currency code, and whether
+   it's per year, month, day or hour. Use the numbers exactly as the post
+   gives them, "70k" is 70000. If the post states no pay, stated is false
+   and the rest is 0, "" and "year".
+
 Never suggest wording, keywords, or things to add to the CV. The next step
 is something to do, not something to write."""
 
@@ -193,12 +264,22 @@ def jd_match_enabled() -> bool:
 def build_cv_lines(parsed: ParseResponse) -> list[CVLine]:
     lines: list[CVLine] = []
 
-    def add(kind: LineKind, where: str, text: str) -> None:
-        text = text.strip()
-        if text:
+    def add(
+        kind: LineKind,
+        where: str,
+        text: str,
+        entry: str | None = None,
+        bullet: str | None = None,
+    ) -> None:
+        if text.strip():
             lines.append(
                 CVLine(
-                    index=len(lines), kind=kind, where=where, text=text[:MAX_LINE_CHARS]
+                    index=len(lines),
+                    kind=kind,
+                    where=where,
+                    text=text.strip()[:MAX_LINE_CHARS],
+                    entry=entry,
+                    bullet=bullet,
                 )
             )
 
@@ -206,14 +287,16 @@ def build_cv_lines(parsed: ParseResponse) -> list[CVLine]:
         add("summary", "summary", parsed.summary)
     for job in parsed.work_experience:
         where = job.employer or job.title or "work experience"
+        entry = role_label(job.employer, job.title)
         for bullet in job.bullets:
-            add("work", where, bullet)
+            add("work", where, bullet, entry, bullet)
     for project in parsed.projects:
         where = f"Project: {project.name}" if project.name else "Projects"
+        entry = project_label(project.name)
         if project.description:
-            add("work", where, project.description)
+            add("work", where, project.description, entry)
         for bullet in project.bullets:
-            add("work", where, bullet)
+            add("work", where, bullet, entry, bullet)
     # the skills section as written, not the parser's renamed or inferred
     # list ("Python (Programming Language)", "Water Supply")
     for item in skills_section_items(parsed.raw):
@@ -303,7 +386,152 @@ def _similar(ask: AskClassification, cited: list[CVLine]) -> str | None:
     return None
 
 
-def _resolve(result: MatchClassifications, lines: list[CVLine]) -> JDMatchResult:
+# Readiness weights: what each group earns, and how much an ask counts.
+# Published on /guide#job-match; change them together.
+_EARNS: dict[MatchStatus, float] = {
+    "have": 1.0,
+    "close": 0.6,
+    "listed": 0.4,
+    "missing": 0.0,
+}
+_REQUIRED_WEIGHT = 2.0
+_NICE_WEIGHT = 1.0
+
+
+def readiness(rows: list[MatchedAsk]) -> Readiness:
+    """0 to 10: the share of what the job asks for that the CV shows, with
+    must-haves counting double. 0-3 mismatch, 4-6 stretch, 7-10 apply."""
+    weights = [_REQUIRED_WEIGHT if r.required else _NICE_WEIGHT for r in rows]
+    possible = sum(weights)
+    earned = sum(w * _EARNS[r.status] for w, r in zip(weights, rows, strict=True))
+    score = round(10 * earned / possible) if possible else 0
+    label: ReadinessLabel = (
+        "apply" if score >= 7 else "stretch" if score >= 4 else "mismatch"
+    )
+    return Readiness(score=score, label=label)
+
+
+_AMOUNT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
+
+
+def _amounts(text: str) -> set[float]:
+    """Every number in the text, with "70k" read as 70000."""
+    found = set()
+    for digits, k in _AMOUNT.findall(text):
+        try:
+            value = float(digits.replace(",", ""))
+        except ValueError:
+            continue
+        found.add(value * 1000 if k else value)
+    return found
+
+
+def checked_pay(pay: PostedPay, jd_text: str) -> PostedPay | None:
+    """The model's reading of the post's pay, only if both numbers are
+    really in the post. A figure the post doesn't contain is never shown."""
+    if not pay.stated or pay.low <= 0 or pay.high < pay.low:
+        return None
+    if len(pay.currency) != 3:
+        return None
+    amounts = _amounts(jd_text)
+    if pay.low not in amounts or pay.high not in amounts:
+        return None
+    return pay.model_copy(update={"currency": pay.currency.upper()})
+
+
+MAX_TAILOR_ASKS = 3
+MIN_BULLETS_TO_CUT = 4
+
+
+def _entry_bullets(lines: list[CVLine]) -> dict[str, list[str]]:
+    """Each entry's bullets, in CV order."""
+    entries: dict[str, list[str]] = {}
+    for line in lines:
+        if line.entry and line.bullet:
+            entries.setdefault(line.entry, []).append(line.bullet)
+    return entries
+
+
+def tailoring_steps(rows: list[MatchedAsk], lines: list[CVLine]) -> list[TailorStep]:
+    """Changes that aim the CV at this job without adding a word: matching
+    bullets to the top of their entry, a bullet nothing asks for cut from a
+    long entry, and "did you use it here?" for a gap a line may hide."""
+    relevance: dict[str, float] = {}
+    cited: set[str] = set()
+    for row in rows:
+        # a bullet we're about to ask about is no candidate for cutting
+        if row.could_show_in and row.could_show_in.bullet:
+            cited.add(row.could_show_in.bullet)
+        for line in row.lines:
+            if line.bullet:
+                cited.add(line.bullet)
+                if row.status in ("have", "close"):
+                    weight = _REQUIRED_WEIGHT if row.required else _NICE_WEIGHT
+                    relevance[line.bullet] = relevance.get(line.bullet, 0) + weight
+
+    moves, cuts = [], []
+    for entry, bullets in _entry_bullets(lines).items():
+        ranked = sorted(
+            (b for b in bullets if relevance.get(b)),
+            key=lambda b: (-relevance[b], bullets.index(b)),
+        )
+        order = ranked + [b for b in bullets if b not in ranked]
+        if order != bullets:
+            moves.append(
+                TailorStep(
+                    kind="move-up",
+                    where=entry,
+                    title=f"Lead {entry} with the line this job cares about most",
+                    reason="Recruiters read the first bullets of each job most.",
+                    order=order,
+                    source=order[0],
+                )
+            )
+        unused = [b for b in bullets if b not in cited]
+        if len(bullets) >= MIN_BULLETS_TO_CUT and unused:
+            cuts.append(
+                TailorStep(
+                    kind="cut",
+                    where=entry,
+                    title=f"Cut a bullet from {entry} this job doesn't need",
+                    reason="Nothing this job asks for points at it, and a "
+                    "shorter CV keeps the reader on what matters.",
+                    source=unused[-1],
+                )
+            )
+
+    asks = [
+        TailorStep(
+            kind="ask",
+            where=row.could_show_in.entry,
+            title=f"Did you use {row.ask} here?",
+            reason="If you did, say so in this line, in your own words. "
+            "If you didn't, leave it.",
+            source=row.could_show_in.bullet,
+        )
+        for row in rows
+        if row.could_show_in and row.could_show_in.entry and row.could_show_in.bullet
+    ][:MAX_TAILOR_ASKS]
+    return moves + asks + cuts
+
+
+def _could_show_in(
+    ask: AskClassification, status: MatchStatus, by_index: dict[int, CVLine]
+) -> CVLine | None:
+    """The one bullet the model thinks may hide this ask: only for gaps,
+    only a real work bullet."""
+    if status not in ("listed", "missing"):
+        return None
+    for i in ask.could_show_in:
+        line = by_index.get(i)
+        if line and line.kind == "work" and line.bullet:
+            return line
+    return None
+
+
+def _resolve(
+    result: MatchClassifications, lines: list[CVLine], jd_text: str = ""
+) -> JDMatchResult:
     by_index = {line.index: line for line in lines}
     rows: list[MatchedAsk] = []
     seen: set[str] = set()
@@ -335,6 +563,7 @@ def _resolve(result: MatchClassifications, lines: list[CVLine]) -> JDMatchResult
                     else _DOWNGRADE_NOTES.get(status, ask.note.strip()[:MAX_NOTE_CHARS])
                 ),
                 next_step=_next_step(ask, status),
+                could_show_in=_could_show_in(ask, status, by_index),
             )
         )
 
@@ -346,6 +575,9 @@ def _resolve(result: MatchClassifications, lines: list[CVLine]) -> JDMatchResult
         listed=sum(r.status == "listed" for r in rows),
         close=sum(r.status == "close" for r in rows),
         missing=sum(r.status == "missing" for r in rows),
+        readiness=readiness(rows),
+        posted_pay=checked_pay(result.posted_pay, jd_text),
+        tailoring=tailoring_steps(rows, lines),
     )
 
 
@@ -377,7 +609,7 @@ async def match_jd(jd_text: str, parsed: ParseResponse) -> JDMatchResult:
         logger.exception("jd match failed")
         raise JDMatchError("The match didn't finish. Try again.") from exc
 
-    resolved = _resolve(result, lines)
+    resolved = _resolve(result, lines, jd_text)
     if disk_cache_enabled():
         try:
             cache_path.parent.mkdir(parents=True, exist_ok=True)

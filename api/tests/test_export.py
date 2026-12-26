@@ -6,7 +6,7 @@ import io
 from pypdf import PdfReader
 
 from app.models import ApprovedFix, ParseResponse, Project
-from app.services.export_pdf import render_pdf
+from app.services.export_pdf import apply_bullet_order, render_pdf
 
 
 def _cv(raw=None):
@@ -785,3 +785,44 @@ def test_an_education_fragment_gets_one_honest_finding():
     rules = [f.rule for f in _education_signals(cv)]
     # not "add dates" and "add a degree" advice about an entry nobody wrote
     assert rules == ["education-fragment"]
+
+
+def _three_bullets():
+    cv = _cv()
+    cv.work_experience[0].bullets = [
+        "Built a CI/CD pipeline deploying 8 QA environments",
+        "Led a team of 5 on the real-time classroom",
+        "Standardized TypeScript structures across the codebase",
+    ]
+    return cv
+
+
+def test_bullet_order_moves_bullets_in_the_pdf():
+    cv = _three_bullets()
+    order = {"Chess.com": ["Standardized TypeScript structures across the codebase"]}
+
+    text = _text(render_pdf(cv, [], bullet_order=order))
+
+    assert text.index("Standardized TypeScript") < text.index("Built a CI/CD")
+    assert text.index("Built a CI/CD") < text.index("Led a team")
+
+
+def test_bullet_order_ignores_text_the_role_does_not_have():
+    cv = _three_bullets()
+    moved = apply_bullet_order(cv, {"Chess.com": ["Not a bullet here"]})
+    assert moved.work_experience[0].bullets == cv.work_experience[0].bullets
+
+
+def test_a_moved_bullet_keeps_its_edit():
+    """Order is keyed on the original text, so an edited bullet still
+    moves, and the edit still lands."""
+    cv = _three_bullets()
+    original = "Standardized TypeScript structures across the codebase"
+    fix = ApprovedFix(
+        where="Chess.com", original=original, revised="Unified TypeScript types"
+    )
+
+    text = _text(render_pdf(cv, [fix], bullet_order={"Chess.com": [original]}))
+
+    assert "Unified TypeScript types" in text
+    assert text.index("Unified TypeScript") < text.index("Built a CI/CD")

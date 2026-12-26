@@ -54,3 +54,19 @@ URL_PATTERN = re.compile(r"https?://\S+|(?:github\.com|gitlab\.com)/\S+")
 # CVs write links inside brackets or at the end of a sentence, and \S+ eats the
 # punctuation with them: "(github.com/x)" would link to "github.com/x)".
 URL_TRAILING = ".,;:)]}>\"'"
+
+
+def _collapsed(value: str | None) -> str:
+    return " ".join(value.split()) if value else ""
+
+
+def role_label(employer: str | None, title: str | None) -> str:
+    """The label a role's edits and bullet order are keyed by. One
+    definition, so the export, its fixes and job match tailoring can never
+    disagree about which role a change belongs to."""
+    return _collapsed(employer) or _collapsed(title) or "role"
+
+
+def project_label(name: str | None) -> str:
+    """role_label's counterpart for a project."""
+    return _collapsed(name) or "project"

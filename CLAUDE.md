@@ -23,6 +23,7 @@ The demo phase is over. This is a standalone product that will have real users s
 - Job match (rebuilt 2026-12-24): paste a job post, get a table of what it asks for in four groups (you have it / close match / listed, not shown / not in your CV), each backed by the candidate's own lines and checked in code, plus a next step (something to do, never something to write) for each gap. ROADMAP Phase 3.
 - Level and target-role questions, asked while the CV parses; only the rules in `profile_lint.py` read them
 - Pay check (2026-12-26): a rough "what you could ask for next" range from survey data, computed in the browser only. ROADMAP 6f.
+- One story (2026-12-26): the report reads as four numbered steps (what software reads, what you could earn, fix your CV, aim it at a job). Step 4 adds a 0-10 readiness estimate, the post's own pay, and tailoring that only moves, cuts or opens the user's own lines. ROADMAP 6i.
 - Deployed: web on Vercel, api on Fly.io
 
 See ROADMAP.md for the phase plan and locked decisions. The bar now is production quality: code someone else could maintain, changes that keep the gate green, no regressions for real users.

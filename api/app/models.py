@@ -158,6 +158,10 @@ class ExportRequest(BaseModel):
     # Section order chosen in the preview ("summary", "skills", ...);
     # unknown names are ignored, unmentioned sections keep the classic order.
     section_order: list[str] = []
+    # Bullets moved per entry (role or project label -> original bullet texts
+    # in the wanted order), from job match tailoring. Same semantics as
+    # section_order: unmentioned bullets keep their order after these.
+    bullet_order: dict[str, list[str]] = {}
 
 
 # Headings that indicate a section exists in the CV text even when the

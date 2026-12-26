@@ -141,6 +141,7 @@ def test_the_output_has_no_field_for_wording_or_keywords():
         "similar",
         "note",
         "next_step",
+        "could_show_in",
     }
 
 
@@ -245,3 +246,146 @@ def test_the_model_sees_each_jobs_dates():
     assert timeline["jobs"] == [
         {"where": "Acme", "title": "Engineer", "dates": "2019-06 to Present"}
     ]
+
+
+# --- readiness, posted pay, tailoring ----------------------------------------
+
+
+def _rows(*statuses, required=True):
+    return [
+        jd_match.MatchedAsk(
+            ask=f"ask {i}",
+            required=required,
+            status=s,
+            lines=[],
+            similar=None,
+            note="",
+            next_step=None,
+        )
+        for i, s in enumerate(statuses)
+    ]
+
+
+def test_readiness_is_the_share_of_asks_the_cv_shows():
+    assert jd_match.readiness(_rows("have", "have")).model_dump() == {
+        "score": 10,
+        "label": "apply",
+    }
+    # 1 + 0.6 + 0.4 + 0 of 4
+    assert jd_match.readiness(_rows("have", "close", "listed", "missing")).score == 5
+    assert jd_match.readiness(_rows("missing", "missing")).label == "mismatch"
+
+
+def test_must_haves_count_double():
+    rows = _rows("have") + _rows("missing", required=False)
+    assert jd_match.readiness(rows).score == 7  # 2 of 3
+
+
+def _pay(low, high, currency="GBP"):
+    return jd_match.PostedPay(
+        stated=True, low=low, high=high, currency=currency, period="year"
+    )
+
+
+def test_posted_pay_is_shown_only_when_the_post_has_those_numbers():
+    post = "Salary: £70,000 - £90k plus equity."
+    assert jd_match.checked_pay(_pay(70000, 90000), post) is not None
+    assert jd_match.checked_pay(_pay(75000, 90000), post) is None
+    assert jd_match.checked_pay(jd_match._NO_PAY, post) is None
+
+
+def _tailor_cv():
+    return ParseResponse(
+        contact={"name": "Jane Doe"},
+        work_experience=[
+            {
+                "employer": "Acme",
+                "title": "Engineer",
+                "bullets": [
+                    "Organised the team offsite",
+                    "Ran weekly demos for sales",
+                    "Built payment APIs in Python",
+                    "Moved the event pipeline to a queue",
+                ],
+            }
+        ],
+    )
+
+
+def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
+    lines = build_cv_lines(_tailor_cv())  # 0-3: Acme bullets
+    result = jd_match._resolve(
+        MatchClassifications(
+            asks=[
+                _ask("have", [2], ask="Payment APIs"),
+                _ask("missing", [], ask="Kafka").model_copy(
+                    update={"could_show_in": [3]}
+                ),
+            ]
+        ),
+        lines,
+    )
+    kinds = {step.kind: step for step in result.tailoring}
+
+    assert kinds["move-up"].where == "Acme"
+    assert kinds["move-up"].order[0] == "Built payment APIs in Python"
+    assert kinds["move-up"].source == "Built payment APIs in Python"
+    assert kinds["ask"].source == "Moved the event pipeline to a queue"
+    assert kinds["ask"].title == "Did you use Kafka here?"
+    # the last bullet nothing cites; the cut never touches a cited one
+    assert kinds["cut"].source == "Ran weekly demos for sales"
+
+
+def test_no_move_when_the_matching_bullet_already_leads():
+    lines = build_cv_lines(_tailor_cv())
+    result = jd_match._resolve(
+        MatchClassifications(asks=[_ask("have", [0], ask="Team events")]), lines
+    )
+    assert all(step.kind != "move-up" for step in result.tailoring)
+
+
+def test_no_cut_from_a_short_role():
+    cv = _tailor_cv()
+    cv.work_experience[0].bullets = cv.work_experience[0].bullets[:3]
+    result = jd_match._resolve(
+        MatchClassifications(asks=[_ask("have", [0], ask="x")]), build_cv_lines(cv)
+    )
+    assert all(step.kind != "cut" for step in result.tailoring)
+
+
+def test_ask_needs_a_real_work_bullet():
+    """A skills line or an invented index is never offered as a place to
+    edit."""
+    lines = build_cv_lines(_cv())  # 3 and 4 are skills lines
+    result = jd_match._resolve(
+        MatchClassifications(
+            asks=[
+                _ask("missing", [], ask="Kafka").model_copy(
+                    update={"could_show_in": [4, 99]}
+                )
+            ]
+        ),
+        lines,
+    )
+    assert all(step.kind != "ask" for step in result.tailoring)
+
+
+def test_tailoring_steps_never_add_words():
+    """Every step reuses the CV's own lines: moves list existing bullets,
+    cuts and asks point at one."""
+    cv = _tailor_cv()
+    bullets = set(cv.work_experience[0].bullets)
+    result = jd_match._resolve(
+        MatchClassifications(
+            asks=[
+                _ask("have", [2], ask="Payment APIs"),
+                _ask("missing", [], ask="Kafka").model_copy(
+                    update={"could_show_in": [3]}
+                ),
+            ]
+        ),
+        build_cv_lines(cv),
+    )
+    for step in result.tailoring:
+        assert set(step.order) <= bullets
+        assert step.source is None or step.source in bullets

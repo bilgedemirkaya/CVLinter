@@ -4,11 +4,18 @@ import { useState } from "react";
 import {
   ApiError,
   matchJob,
+  type ApprovedFix,
+  type BulletOrder,
   type JobMatch,
   type MatchStatus,
   type MatchedAsk,
   type ParseResponse,
+  type PostedPay,
+  type Readiness,
+  type TailorStep,
 } from "@/lib/api";
+import { formatPay } from "@/lib/pay";
+import type { LineRef } from "./ExportPreview";
 
 /* Paste a job post, get a table: each thing the post asks for, which of four
    groups it falls in, and the lines of the CV that back that up. The groups
@@ -104,6 +111,267 @@ function WhereToFocus({ match }: { match: JobMatch }) {
   );
 }
 
+const READINESS: Record<
+  Readiness["label"],
+  { label: string; meaning: string; bar: string; text: string }
+> = {
+  apply: {
+    label: "Apply",
+    meaning: "Your CV covers most of what this job asks for.",
+    bar: "bg-good",
+    text: "text-good",
+  },
+  stretch: {
+    label: "Stretch",
+    meaning:
+      "You cover part of it. Worth applying if you can close a gap or two.",
+    bar: "bg-warn",
+    text: "text-warn",
+  },
+  mismatch: {
+    label: "Mismatch",
+    meaning: "Most of what this job asks for isn't in your CV yet.",
+    bar: "bg-error",
+    text: "text-error",
+  },
+};
+
+// Ten cells filled up to the score: a thermometer, not a grade.
+function ReadinessBar({ readiness }: { readiness: Readiness }) {
+  const look = READINESS[readiness.label];
+  return (
+    <div>
+      <div className="flex items-baseline gap-3">
+        <span className={`text-2xl font-semibold tabular-nums ${look.text}`}>
+          {readiness.score}
+          <span className="text-base font-normal text-ink-faint">/10</span>
+        </span>
+        <span className={`font-mono text-sm font-medium ${look.text}`}>
+          {look.label}
+        </span>
+      </div>
+      <div
+        className="mt-2 flex gap-1"
+        role="img"
+        aria-label={`Ready to apply: ${readiness.score} out of 10`}
+      >
+        {Array.from({ length: 10 }, (_, i) => (
+          <span
+            key={i}
+            className={`h-2 flex-1 rounded-sm ${i < readiness.score ? look.bar : "bg-line"}`}
+          />
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-ink">{look.meaning}</p>
+      <p className="mt-1 text-xs text-ink-faint">
+        An estimate from the table below, not a prediction.{" "}
+        <a
+          href="/guide#job-match"
+          className="text-accent hover:text-accent-hover"
+        >
+          How it&rsquo;s worked out
+        </a>
+      </p>
+    </div>
+  );
+}
+
+const PERIOD: Record<PostedPay["period"], string> = {
+  year: "a year",
+  month: "a month",
+  day: "a day",
+  hour: "an hour",
+};
+
+function money(amount: number, currency: string): string {
+  try {
+    return formatPay(amount, currency);
+  } catch {
+    // a currency code Intl doesn't know: show the number plainly
+    return `${amount.toLocaleString("en")} ${currency}`;
+  }
+}
+
+function PostedPayLine({ pay }: { pay: PostedPay | null }) {
+  if (!pay) {
+    return <p className="text-sm text-ink-soft">This post lists no pay.</p>;
+  }
+  const range =
+    pay.low === pay.high
+      ? money(pay.low, pay.currency)
+      : `${money(pay.low, pay.currency)} to ${money(pay.high, pay.currency)}`;
+  return (
+    <p className="text-sm text-ink-soft">
+      This post lists <span className="text-ink">{range}</span>{" "}
+      {PERIOD[pay.period]}. Compare it with{" "}
+      <a href="#pay" className="text-accent hover:text-accent-hover">
+        your range in step 2
+      </a>
+      .
+    </p>
+  );
+}
+
+function sameOrder(a: string[] | undefined, b: string[]): boolean {
+  return !!a && a.length === b.length && a.every((text, i) => text === b[i]);
+}
+
+function clip(text: string, max = 110): string {
+  return text.length > max ? `${text.slice(0, max).trimEnd()}…` : text;
+}
+
+const stepButton =
+  "shrink-0 rounded-md border border-accent px-3 py-1 font-mono text-xs font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+const undoButton =
+  "shrink-0 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+
+/* Changes that aim the CV at this job using only its own lines: move the
+   bullets the job cares about up, cut one it doesn't, or open a line the
+   user might add something to. Nothing here writes words. */
+function Tailoring({
+  steps,
+  fixes,
+  bulletOrder,
+  onReorderBullets,
+  onEdit,
+  onRevert,
+  onFocusLine,
+}: {
+  steps: TailorStep[];
+  fixes: ApprovedFix[];
+  bulletOrder: BulletOrder;
+  onReorderBullets: (where: string, order: string[] | null) => void;
+  onEdit: (fix: ApprovedFix) => void;
+  onRevert: (fix: ApprovedFix) => void;
+  onFocusLine: (line: LineRef) => void;
+}) {
+  if (steps.length === 0) return null;
+  return (
+    <div className="mt-6">
+      <p className="text-sm font-medium text-ink">
+        Tailor your CV for this role
+      </p>
+      <p className="mt-1 text-xs text-ink-faint">
+        These only move, cut or point at your own lines. We never write for you.
+      </p>
+      <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-base">
+        {steps.map((step) => {
+          const key = `${step.kind}|${step.where}|${step.source ?? ""}`;
+          return (
+            <li
+              key={key}
+              className="flex items-start justify-between gap-4 px-4 py-3"
+            >
+              <div className="min-w-0 text-sm">
+                <p className="text-ink">{step.title}</p>
+                {step.source && (
+                  <p className="mt-1 text-ink-soft">
+                    &ldquo;{clip(step.source)}&rdquo;
+                  </p>
+                )}
+                <p className="mt-1 text-xs text-ink-faint">{step.reason}</p>
+              </div>
+              <StepAction
+                step={step}
+                fixes={fixes}
+                bulletOrder={bulletOrder}
+                onReorderBullets={onReorderBullets}
+                onEdit={onEdit}
+                onRevert={onRevert}
+                onFocusLine={onFocusLine}
+              />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function StepAction({
+  step,
+  fixes,
+  bulletOrder,
+  onReorderBullets,
+  onEdit,
+  onRevert,
+  onFocusLine,
+}: {
+  step: TailorStep;
+  fixes: ApprovedFix[];
+  bulletOrder: BulletOrder;
+  onReorderBullets: (where: string, order: string[] | null) => void;
+  onEdit: (fix: ApprovedFix) => void;
+  onRevert: (fix: ApprovedFix) => void;
+  onFocusLine: (line: LineRef) => void;
+}) {
+  if (step.kind === "move-up") {
+    if (sameOrder(bulletOrder[step.where], step.order)) {
+      return (
+        <button
+          type="button"
+          className={undoButton}
+          onClick={() => onReorderBullets(step.where, null)}
+        >
+          moved · undo
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className={stepButton}
+        onClick={() => onReorderBullets(step.where, step.order)}
+      >
+        move
+      </button>
+    );
+  }
+  const source = step.source;
+  if (!source) return null;
+  if (step.kind === "cut") {
+    const cut = fixes.find(
+      (f) => f.original === source && f.where === step.where && !f.revised,
+    );
+    if (cut) {
+      return (
+        <button
+          type="button"
+          className={undoButton}
+          onClick={() => onRevert(cut)}
+        >
+          cut · undo
+        </button>
+      );
+    }
+    return (
+      <button
+        type="button"
+        className={stepButton}
+        onClick={() =>
+          onEdit({
+            where: step.where,
+            rule: "deleted",
+            original: source,
+            revised: "",
+          })
+        }
+      >
+        cut
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className={stepButton}
+      onClick={() => onFocusLine({ where: step.where, source })}
+    >
+      open the line
+    </button>
+  );
+}
+
 function Summary({ match }: { match: JobMatch }) {
   const total = match.asks.length;
   const parts = [
@@ -111,15 +379,29 @@ function Summary({ match }: { match: JobMatch }) {
     match.close > 0 &&
       `${match.close} more ${match.close === 1 ? "is a close match" : "are close matches"}.`,
   ].filter(Boolean);
-  return <p className="text-base text-ink">{parts.join(" ")}</p>;
+  return <p className="text-sm text-ink">{parts.join(" ")}</p>;
 }
 
 export function JobMatchPanel({
   result,
-  onClose,
+  fixes,
+  bulletOrder,
+  exporting,
+  onReorderBullets,
+  onEdit,
+  onRevert,
+  onFocusLine,
+  onDownload,
 }: {
   result: ParseResponse;
-  onClose: () => void;
+  fixes: ApprovedFix[];
+  bulletOrder: BulletOrder;
+  exporting: boolean;
+  onReorderBullets: (where: string, order: string[] | null) => void;
+  onEdit: (fix: ApprovedFix) => void;
+  onRevert: (fix: ApprovedFix) => void;
+  onFocusLine: (line: LineRef) => void;
+  onDownload: () => void;
 }) {
   const [jdText, setJdText] = useState("");
   const [match, setMatch] = useState<JobMatch | null>(null);
@@ -143,23 +425,11 @@ export function JobMatchPanel({
   }
 
   return (
-    <section className="mb-10 rounded-lg border border-line bg-surface p-6">
-      <div className="mb-4 flex items-start justify-between gap-4">
-        <div>
-          <h2 className="text-lg font-semibold text-ink">Job match</h2>
-          <p className="mt-1 text-sm text-ink-soft">
-            Paste a job post. We list what it asks for and show where your CV
-            covers it.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          close
-        </button>
-      </div>
+    <section className="rounded-lg border border-line bg-surface p-6">
+      <p className="mb-4 text-sm text-ink-soft">
+        Paste a job post. We list what it asks for, show where your CV covers
+        it, and what to change for this role.
+      </p>
 
       {!match && (
         <>
@@ -196,7 +466,20 @@ export function JobMatchPanel({
 
       {match && (
         <>
-          <Summary match={match} />
+          <ReadinessBar readiness={match.readiness} />
+          <div className="mt-5 space-y-1">
+            <Summary match={match} />
+            <PostedPayLine pay={match.posted_pay} />
+          </div>
+          <Tailoring
+            steps={match.tailoring}
+            fixes={fixes}
+            bulletOrder={bulletOrder}
+            onReorderBullets={onReorderBullets}
+            onEdit={onEdit}
+            onRevert={onRevert}
+            onFocusLine={onFocusLine}
+          />
           <WhereToFocus match={match} />
 
           <ul className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -246,13 +529,23 @@ export function JobMatchPanel({
             </tbody>
           </table>
 
-          <button
-            type="button"
-            onClick={() => setMatch(null)}
-            className="mt-4 font-mono text-xs tracking-[0.02em] text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            try another job post
-          </button>
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <button
+              type="button"
+              onClick={onDownload}
+              disabled={exporting}
+              className="rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
+            >
+              {exporting ? "making PDF…" : "download your CV for this job"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMatch(null)}
+              className="font-mono text-xs tracking-[0.02em] text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              try another job post
+            </button>
+          </div>
         </>
       )}
     </section>

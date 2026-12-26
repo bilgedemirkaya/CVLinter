@@ -7,6 +7,7 @@ import {
   parseCV,
   recheck,
   type ApprovedFix,
+  type BulletOrder,
   type ParseResponse,
   type Profile,
 } from "@/lib/api";
@@ -17,7 +18,10 @@ import {
 } from "@/components/ProfileQuestions";
 import { ScoreCard } from "@/components/ScoreCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { ExportPreview } from "@/components/results/ExportPreview";
+import {
+  ExportPreview,
+  type LineRef,
+} from "@/components/results/ExportPreview";
 import { VerdictLine } from "@/components/results/VerdictLine";
 import { JobMatchPanel } from "@/components/results/JobMatchPanel";
 import { PayCheck } from "@/components/results/PayCheck";
@@ -33,24 +37,48 @@ type State =
 // What happens after an upload, in the order the report shows it.
 const STEPS: [string, string][] = [
   [
-    "Upload",
-    "We run your CV through the same kind of software companies use to read applications.",
+    "Upload and fix",
+    "See what hiring software reads from your CV, and fix each problem in place.",
   ],
   [
-    "Read the report",
-    "A score per section, with the reason for every point lost.",
+    "See what you could earn",
+    "A rough pay range for your next job, from your experience and where you live.",
   ],
   [
-    "Fix and download",
-    "Edit lines in place, then download a clean PDF that software reads correctly.",
+    "Aim it at a job",
+    "Paste a job post. See how ready you are and what to change for that role.",
   ],
 ];
+
+// The report is one story told in four steps, top to bottom.
+function StepHeading({
+  n,
+  title,
+  id,
+}: {
+  n: number;
+  title: string;
+  id?: string;
+}) {
+  return (
+    <h2
+      id={id}
+      className="mb-4 mt-12 flex scroll-mt-6 items-baseline gap-3 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+    >
+      <span className="text-accent">{n}</span>
+      {title}
+    </h2>
+  );
+}
 
 const NO_PROFILE: Profile = { level: null, role: null };
 
 // Early in a career, education is the strongest credential, so it moves up.
 // Only a default: the user's own reorder always wins.
 const JUNIOR_ORDER = ["summary", "education"];
+// One shared empty order: a fresh [] each render would look like a new
+// order to the preview and re-fetch it on every page update.
+const CLASSIC_ORDER: string[] = [];
 
 const SHORTCUTS: [string, string][] = [
   ["u", "upload a CV"],
@@ -73,9 +101,11 @@ export default function Home() {
   // report. Kept across uploads: it describes the person, not the file.
   const [profile, setProfile] = useState<Profile>(NO_PROFILE);
   const [editingProfile, setEditingProfile] = useState(false);
-  // The job match panel. Hidden rather than unmounted when closed, so a
-  // match isn't lost (or paid for twice) by closing it.
-  const [matchOpen, setMatchOpen] = useState(false);
+  // Bullet order per entry, from step 4's "move" steps. Applies to the
+  // preview and the download, like section order.
+  const [bulletOrder, setBulletOrder] = useState<BulletOrder>({});
+  // The line step 4 asked to open in step 3's preview.
+  const [focusLine, setFocusLine] = useState<LineRef | null>(null);
   const [profileError, setProfileError] = useState<string | null>(null);
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -90,7 +120,22 @@ export default function Home() {
       ? sectionOrder
       : profile.level === "junior"
         ? JUNIOR_ORDER
-        : [];
+        : CLASSIC_ORDER;
+
+  function reorderBullets(where: string, order: string[] | null) {
+    setBulletOrder((prev) => {
+      const next = { ...prev };
+      if (order) next[where] = order;
+      else delete next[where];
+      return next;
+    });
+  }
+
+  function openLine(line: LineRef) {
+    document.getElementById("fix")?.scrollIntoView({ block: "start" });
+    // a new object every time: asking about the same line twice reopens it
+    setFocusLine({ ...line });
+  }
 
   function toggleIgnored(key: string) {
     setIgnored((prev) => {
@@ -113,7 +158,12 @@ export default function Home() {
   async function handleExport(result: ParseResponse) {
     setExporting(true);
     try {
-      const blob = await exportCV(result, fixes, sectionOrderShown);
+      const blob = await exportCV(
+        result,
+        fixes,
+        sectionOrderShown,
+        bulletOrder,
+      );
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -166,11 +216,15 @@ export default function Home() {
 
   // Anything the user made that a reset would discard.
   const hasUnsavedWork =
-    fixes.length > 0 || sectionOrder.length > 0 || ignored.size > 0;
+    fixes.length > 0 ||
+    sectionOrder.length > 0 ||
+    Object.keys(bulletOrder).length > 0 ||
+    ignored.size > 0;
 
   function startOver() {
     setConfirmReset(false);
-    setMatchOpen(false);
+    setBulletOrder({});
+    setFocusLine(null);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
@@ -183,7 +237,8 @@ export default function Home() {
   }
 
   function resetReportState() {
-    setMatchOpen(false);
+    setBulletOrder({});
+    setFocusLine(null);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
@@ -347,7 +402,7 @@ export default function Home() {
           {/* Report header: context line, verdict, actions. One place for
               each fact — severity tallies live in the worklist, the file
               name appears once, and only real actions get button weight. */}
-          <header className="mb-10">
+          <header className="mb-2">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
                 read <span className="text-ink-soft">{state.filename}</span>
@@ -373,14 +428,6 @@ export default function Home() {
               </p>
               <div className="flex items-center gap-4">
                 <button
-                  type="button"
-                  aria-expanded={matchOpen}
-                  onClick={() => setMatchOpen((v) => !v)}
-                  className="shrink-0 rounded-md border border-accent px-3 py-1.5 font-mono text-xs font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  Job Description Match
-                </button>
-                <button
                   onClick={requestReset}
                   className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
@@ -397,51 +444,50 @@ export default function Home() {
             {profileError && (
               <p className="mt-2 text-sm text-error">{profileError}</p>
             )}
-
-            <div className="mt-3">
-              <VerdictLine
-                signals={state.result.findings.filter(
-                  (f) => f.lane === "parse",
-                )}
-              />
-              {/* Live progress: wording fixes land in the download, so the
+          </header>
+          <StepHeading n={1} title="What software reads" id="reads" />
+          <div className="mb-6">
+            <VerdictLine
+              signals={state.result.findings.filter((f) => f.lane === "parse")}
+            />
+            {/* Live progress: wording fixes land in the download, so the
                   tally moves as they're approved (the parse score measures
                   the uploaded file and doesn't). */}
-              <p className="mt-1 font-mono text-xs tracking-[0.02em] text-ink-faint">
-                <span className="tabular-nums">
-                  {state.result.findings.length}
-                </span>{" "}
-                {state.result.findings.length === 1 ? "thing" : "things"} to
-                look at
-                {fixes.length > 0 && (
-                  <span className="text-good">
-                    {" "}
-                    · <span className="tabular-nums">{fixes.length}</span> fixed
-                    in your download
-                  </span>
-                )}
-              </p>
-            </div>
-          </header>
-          {/* keyed by file: a new CV never shows the last CV's match */}
-          <div hidden={!matchOpen}>
-            <JobMatchPanel
-              key={state.filename}
-              result={state.result}
-              onClose={() => setMatchOpen(false)}
-            />
+            <p className="mt-1 font-mono text-xs tracking-[0.02em] text-ink-faint">
+              <span className="tabular-nums">
+                {state.result.findings.length}
+              </span>{" "}
+              {state.result.findings.length === 1 ? "thing" : "things"} to look
+              at
+              {fixes.length > 0 && (
+                <span className="text-good">
+                  {" "}
+                  · <span className="tabular-nums">{fixes.length}</span> fixed
+                  in your download
+                </span>
+              )}
+            </p>
           </div>
           {state.result.score && (
             <div id="score" className="scroll-mt-6">
               <ScoreCard score={state.result.score} />
             </div>
           )}
+
+          <StepHeading n={2} title="What you could earn" id="pay" />
           {/* keyed by file: a new CV starts from its own years and place */}
-          <PayCheck key={state.filename} inputs={state.result.pay_inputs} />
+          <PayCheck
+            key={`pay:${state.filename}`}
+            inputs={state.result.pay_inputs}
+          />
+
+          <StepHeading n={3} title="Fix your CV" id="fix" />
           <ExportPreview
             result={state.result}
             fixes={fixes}
             sectionOrder={sectionOrderShown}
+            bulletOrder={bulletOrder}
+            focusLine={focusLine}
             ignored={ignored}
             exporting={exporting}
             onDownload={() => handleExport(state.result)}
@@ -451,6 +497,23 @@ export default function Home() {
             onToggleIgnore={toggleIgnored}
             onEdit={addFix}
             onReorder={setSectionOrder}
+          />
+
+          <StepHeading n={4} title="Aim it at a job" id="job" />
+          {/* keyed by file: a new CV never shows the last CV's match */}
+          <JobMatchPanel
+            key={`job:${state.filename}`}
+            result={state.result}
+            fixes={fixes}
+            bulletOrder={bulletOrder}
+            exporting={exporting}
+            onReorderBullets={reorderBullets}
+            onEdit={addFix}
+            onRevert={(fix) =>
+              setFixes((prev) => prev.filter((f) => f !== fix))
+            }
+            onFocusLine={openLine}
+            onDownload={() => handleExport(state.result)}
           />
         </>
       )}
