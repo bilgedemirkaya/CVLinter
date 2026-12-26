@@ -4,17 +4,16 @@ with what the detectors actually emit."""
 import json
 
 from app.rules import CATALOG, Rule
-from app.services.content_lint import detect_content
-from app.services.findings import detect_signals
 from app.services.llm_lint import RULE_SEVERITY
 from app.services.mapper import map_resume
+from app.services.report import deterministic_findings
 
 
 def test_every_emitted_rule_is_in_the_catalog(sample_doc):
     """A finding with no catalog entry would show no fix hint, which is the
     drift this module exists to prevent."""
     parsed = map_resume(sample_doc)
-    findings = detect_signals(sample_doc, parsed) + detect_content(sample_doc, parsed)
+    findings = deterministic_findings(sample_doc, parsed)
     emitted = {f.rule for f in findings}
     assert emitted, "the fixture should trigger findings"
     missing = sorted(emitted - CATALOG.keys())
@@ -28,7 +27,7 @@ def test_llm_rules_are_catalogued():
 
 def test_findings_carry_their_fix_hint(sample_doc):
     parsed = map_resume(sample_doc)
-    findings = detect_signals(sample_doc, parsed) + detect_content(sample_doc, parsed)
+    findings = deterministic_findings(sample_doc, parsed)
     for finding in findings:
         rule = CATALOG[finding.rule]
         assert finding.fix_hint == rule.good

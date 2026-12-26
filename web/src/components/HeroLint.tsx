@@ -116,7 +116,7 @@ export function HeroLint() {
         <span className="relative inline-block">
           <span
             onClick={stage === "done" ? play : undefined}
-            title={stage === "done" ? "run the lint again" : undefined}
+            title={stage === "done" ? "run the check again" : undefined}
             className={`${stage === "done" ? "cursor-pointer" : ""} ${
               showSquiggle
                 ? "underline decoration-error decoration-wavy decoration-2 underline-offset-8"
@@ -129,8 +129,8 @@ export function HeroLint() {
           {showTooltip && (
             <span className="absolute left-1/2 top-full z-40 mt-4 block w-max max-w-[min(26rem,85vw)] -translate-x-1/2 rounded-md border border-line bg-elevated text-left shadow-sm">
               <span className="block px-4 py-3 font-mono text-sm font-normal leading-relaxed tracking-normal text-ink-soft">
-                &apos;problms&apos; is misspelled. The cheapest credibility leak
-                a CV can have.{" "}
+                &quot;problms&quot; looks misspelled. Did you mean
+                &quot;problems&quot;?{" "}
                 <span className="text-ink-faint">cvlinter(typo)</span>
               </span>
               <span

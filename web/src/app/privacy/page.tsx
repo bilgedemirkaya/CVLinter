@@ -57,32 +57,34 @@ export default function PrivacyPage() {
 
       <Eyebrow>The register</Eyebrow>
       <div className="space-y-4">
-        <Service name="Cvlinter API (Fly.io)" role="runs the checks">
+        <Service name="Cvlinter server (Fly.io)" role="runs the checks">
           <p>
-            Your browser uploads the CV file straight to our API in Amsterdam.
-            Parsing, scoring, lint, matching, and the PDF export all happen in
-            memory there. No database, nothing written to disk. Results are held
-            briefly in server memory so repeat requests for the same CV
-            don&apos;t re-run, then evicted.
+            Your browser sends the CV file straight to our server in Amsterdam.
+            Reading, scoring, the checks, job match, and the PDF download all
+            happen in memory there. No database, nothing written to disk.
+            Results stay in memory for a short while, so sending the same CV
+            again doesn&apos;t redo the work, then they&apos;re deleted.
           </p>
         </Service>
 
-        <Service name="Affinda" role="parses the file">
+        <Service name="Affinda" role="reads the file">
           <p>
-            The same commercial parsing engine real ATSs use. We send your CV
-            file to Affinda&apos;s EU servers and ask them to delete the
-            document as soon as the parse returns. We keep the extracted fields
+            Commercial CV-reading software, the same kind real hiring systems
+            use. We send your CV file to Affinda&apos;s EU servers and ask them
+            to delete it as soon as they&apos;ve read it. We keep what they read
             in memory only.
           </p>
         </Service>
 
-        <Service name="Anthropic" role="classifies wording">
+        <Service name="Anthropic" role="AI checks">
           <p>
-            Two features send text to the Claude API: content lint sends your
-            bullets and summary for classification, and the fix flow sends one
-            flagged sentence with the answers you typed. Anthropic does not
-            train models on API data. The output schemas carry classifications
-            or one revised sentence, nothing else.
+            Two features send text to Anthropic&apos;s Claude AI. The writing
+            checks send your bullets and summary, and the AI only labels them
+            (for example &quot;describes a duty, not a result&quot;). Job match
+            sends the job post you paste along with your CV&apos;s lines, and
+            the AI only sorts the post&apos;s asks and points at your lines.
+            Neither can send back rewritten text. Anthropic does not train its
+            models on this data.
           </p>
         </Service>
 
@@ -105,19 +107,20 @@ export default function PrivacyPage() {
 
       <Eyebrow>What we record</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
-        One log line per parse: which checks fired and how often, section
-        scores, file type, duration. Never the CV&apos;s content, your name,
-        employers, skills, or the filename. A test pins this: CV content in a
-        telemetry line fails the build. Like any web service, our hosts also
-        keep short-lived infrastructure logs (IP addresses, timestamps). Our
-        rate limiting counts requests per IP in memory and writes nothing.
+        One log line per CV: which checks went off and how often, section
+        scores, file type, how long it took. Never the CV&apos;s content, your
+        name, employers, skills, or the filename. An automated test enforces
+        this: a log line containing CV content fails the build. Like any web
+        service, our hosts also keep short-lived server logs (IP addresses,
+        times). To stop abuse we count requests per IP address in memory, and
+        write nothing down.
       </p>
 
       <Eyebrow>What lives in your browser</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
-        Your theme choice, in localStorage. That&apos;s the complete list. Your
-        report exists only on your screen: reload the page and it&apos;s gone,
-        along with any fixes you approved.
+        Your theme choice (light or dark), saved in your browser. That&apos;s
+        the complete list. Your report exists only on your screen: reload the
+        page and it&apos;s gone, along with any fixes you approved.
       </p>
 
       <Eyebrow>What we never do</Eyebrow>

@@ -15,13 +15,7 @@ from typing import Any
 from app.models import Finding, ParseResponse, Project, Severity
 from app.rules import fix_hint
 from app.services.mapper import projects_listed_vs_returned
-from app.services.text_match import (
-    URL_PATTERN,
-    URL_TRAILING,
-    is_acronym_of,
-    tokens,
-    tokens_overlap,
-)
+from app.services.text_match import URL_PATTERN, URL_TRAILING
 
 LOW_CONFIDENCE = 0.75
 
@@ -46,32 +40,6 @@ _TITLE_WORDS = re.compile(
 _COMPANY_SUFFIX = re.compile(
     r"\b(inc|ltd|llc|gmbh|corp)\.?$|\.(com|io|ai|dev)\b", re.IGNORECASE
 )
-
-# Skill categories that don't belong on a software CV. A tech term normalized
-# into one of these (GCP -> "Good Clinical Practices", Health Care;
-# Lovable -> "Water Supply", Energy and Utilities) is a strong mis-read
-# signal. Grown from live misfires only — never speculatively.
-SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration", "Energy and Utilities"}
-
-# "Excel" -> "Microsoft Excel" is a correct read even though the category is
-# Administration: the extra word is just the vendor. Suppress when the only
-# words the normalization added are these.
-_VENDOR_WORDS = {
-    "microsoft",
-    "adobe",
-    "google",
-    "amazon",
-    "apache",
-    "oracle",
-    "ibm",
-    "meta",
-}
-
-# Correct normalizations our token heuristics can't see (curated from the
-# corpus as we find them).
-_KNOWN_GOOD_READS = {
-    ("es6", "ecmascript 2015"),
-}
 
 
 def parse_finding(
@@ -108,9 +76,9 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "contact.name",
                 "error",
                 None,
-                "No name was extracted.",
-                "The ATS files your application under your name; without one, "
-                "your CV may not be linked to you at all.",
+                "We couldn't find your name.",
+                "Hiring software files your application under your name. Without "
+                "one, your CV may not be linked to you at all.",
             )
         )
     if not contact.email:
@@ -120,9 +88,9 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "contact.email",
                 "error",
                 None,
-                "No email address was extracted.",
-                "Without an email the ATS has no way to contact you. Many "
-                "systems silently drop such applications.",
+                "We couldn't find an email address.",
+                "Without an email nobody can contact you, and many hiring "
+                "systems quietly drop the application.",
             )
         )
     if not contact.phone:
@@ -132,9 +100,9 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "contact.phone",
                 "warning",
                 None,
-                "No phone number was extracted.",
-                "Recruiters expect one; some ATS filters treat a missing phone "
-                "as an incomplete profile.",
+                "We couldn't find a phone number.",
+                "Recruiters expect one, and some hiring systems treat a profile "
+                "without one as incomplete.",
             )
         )
     if not contact.location:
@@ -144,9 +112,9 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "contact.location",
                 "info",
                 None,
-                "No location was extracted.",
-                "Recruiter searches often filter by location; without one you "
-                "may not appear in local-role searches.",
+                "We couldn't find a location.",
+                "Recruiters often search by location. Without one, you may not "
+                "show up in searches for local jobs.",
             )
         )
     return signals
@@ -168,8 +136,8 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f'"{job.employer}" was extracted as an employer, but it '
                     "reads like a job title. Likely cause: your title and "
                     "company sit on the same line.",
-                    "If the ATS files your title as a company, your role won't "
-                    "surface in recruiter searches for that title.",
+                    "If your title is filed as a company, recruiters searching for "
+                    "that title won't find this job.",
                     per_item=True,
                 )
             )
@@ -180,10 +148,10 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.title",
                     "error",
                     job.title,
-                    f'"{job.title}" was extracted as your job title, but it '
+                    f'"{job.title}" was read as your job title, but it '
                     "looks like a company name.",
-                    "Recruiters search by title; a company name in that field "
-                    "means the role won't match.",
+                    "Recruiters search by job title. A company name in that spot "
+                    "means this job won't show up.",
                     per_item=True,
                 )
             )
@@ -194,9 +162,9 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.dates",
                     "warning",
                     None,
-                    f"No dates were extracted for {label}.",
-                    "ATS ranking usually weights recency; undated roles are "
-                    "often ignored in experience calculations.",
+                    f"We couldn't find dates for {label}.",
+                    "Hiring software ranks recent experience higher. Jobs with no "
+                    "dates are often left out when it adds up your experience.",
                     per_item=True,
                 )
             )
@@ -207,8 +175,8 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.bullets",
                     "warning",
                     None,
-                    f"No bullet points were extracted for {label}.",
-                    "Everything you did in this role is invisible to keyword matching.",
+                    f"We couldn't find any bullet points for {label}.",
+                    "Nothing you did in this job can be found when a recruiter searches.",
                     per_item=True,
                 )
             )
@@ -221,8 +189,8 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     "info",
                     short,
                     f'A bullet under {label} came out very short ("{short}"). '
-                    "it may have been split mid-line.",
-                    "Fragmented bullets lose the keywords they were meant to carry.",
+                    "It may have been split in the middle of a line.",
+                    "Broken bullets lose the words they were meant to carry.",
                     per_item=True,
                 )
             )
@@ -245,7 +213,7 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     f'"{edu.line or edu.degree}" was read as an education entry. '
                     "It has no school or dates, so it was likely pulled from "
                     "another part of your CV.",
-                    "An ATS lists it under your education as if it were a degree.",
+                    "Hiring software lists it under your education as if it were a degree.",
                     per_item=True,
                 )
             )
@@ -258,8 +226,8 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.dates",
                     "warning",
                     None,
-                    f"No dates were extracted for {label}.",
-                    "Some ATS treat undated education as incomplete and rank it lower.",
+                    f"We couldn't find dates for {label}.",
+                    "Some hiring systems treat education with no dates as incomplete.",
                     per_item=True,
                 )
             )
@@ -270,7 +238,7 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{path}.degree",
                     "warning",
                     None,
-                    f"No degree or field of study was extracted for {label}.",
+                    f"We couldn't read a degree or subject for {label}.",
                     'Degree filters (e.g. "BS/MS in CS") will pass over this entry.',
                     per_item=True,
                 )
@@ -304,9 +272,9 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     edu.institution,
                     f"{edu.institution} appears twice in education. Either "
                     "your CV lists it twice, worth removing one, or the "
-                    "parser split a single entry in two.",
-                    "Duplicated entries make the CV look corrupted to a "
-                    "reviewer and can double-count in ATS screening.",
+                    "software split one entry in two.",
+                    "The same entry twice makes the CV look broken, and some "
+                    "hiring systems count it twice.",
                     per_item=True,
                 )
             )
@@ -332,9 +300,9 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     job.employer,
                     f"The {job.title or ''} role at {job.employer} appears "
                     "twice. Either your CV lists it twice, worth removing "
-                    "one, or the parser split a single entry in two.",
-                    "Duplicated entries make the CV look corrupted to a "
-                    "reviewer and can double-count in ATS screening.",
+                    "one, or the software split one entry in two.",
+                    "The same entry twice makes the CV look broken, and some "
+                    "hiring systems count it twice.",
                     per_item=True,
                 )
             )
@@ -383,95 +351,12 @@ def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
                     field_path,
                     "warning",
                     raw,
-                    f'The parser read "{raw}" here but was only '
+                    f'The software read "{raw}" here but was only '
                     f"{int(confidence * 100)}% confident.",
-                    "Low-confidence fields are the ones ATSs most often get "
-                    "wrong. Check this against what your CV actually says.",
+                    "Parts the software isn't sure about are the ones hiring "
+                    "systems most often get wrong. Check it against your CV.",
                     per_item=True,
                     confidence=float(confidence),
-                )
-            )
-    return signals
-
-
-def _skill_signals(data: dict[str, Any]) -> list[Finding]:
-    signals = []
-    seen: set[str] = set()
-    skills = data.get("skill")
-    if not isinstance(skills, list):
-        return []
-    for i, ann in enumerate(skills):
-        if not isinstance(ann, dict):
-            continue
-        raw = ann.get("raw")
-        parsed = ann.get("parsed")
-        if not isinstance(raw, str) or not isinstance(parsed, dict):
-            continue
-        name = parsed.get("name")
-        if not isinstance(name, str) or name.lower() in seen:
-            continue
-
-        category = parsed.get("category")
-        source_section = (parsed.get("source") or {}).get("section")
-        # Skills without a source come from the CV's dedicated skills section
-        # — the ones the candidate explicitly listed.
-        explicitly_listed = source_section is None
-
-        # Generic lowercase prose fragments ("data", "user", "large") aren't
-        # skills the candidate claimed — Affinda inventing a skill from them
-        # is noise, not a mis-parse worth showing. Real tech terms carry a
-        # capital, digit, or symbol (PyTorch, LLMs, C++, k8s).
-        if not explicitly_listed and not re.search(r"[A-Z0-9+#]", raw):
-            continue
-
-        raw_tokens, name_tokens = tokens(raw), tokens(name)
-        cross_domain = category in SUSPECT_SKILL_CATEGORIES
-        renamed = not tokens_overlap(raw_tokens, name_tokens)
-        # A clean acronym expansion (AWS -> Amazon Web Services) is a correct
-        # read — unless it landed in the wrong domain (GCP -> Good Clinical
-        # Practices), which the cross_domain check still catches.
-        if renamed and is_acronym_of(raw, name) and not cross_domain:
-            continue
-        # Corpus-curated correct reads (e.g. ES6 -> ECMAScript 2015).
-        if any(t in raw_tokens for t, n in _KNOWN_GOOD_READS if n == name.lower()):
-            continue
-        # Not renamed and the normalization only added vendor words
-        # (Excel -> Microsoft Excel): a correct read, whatever the category.
-        if not renamed and cross_domain:
-            added = {t for t in name_tokens if not tokens_overlap({t}, raw_tokens)}
-            if added <= _VENDOR_WORDS:
-                continue
-
-        if cross_domain or renamed:
-            seen.add(name.lower())
-            # A skill the candidate explicitly listed being misread is a
-            # factual error, as is a replaced term landing in the wrong
-            # domain. Oddities inferred from prose stay quiet notes.
-            severity: Severity = (
-                "error" if explicitly_listed or (renamed and cross_domain) else "info"
-            )
-            why = (
-                "Keyword matching runs on the normalized skill, not your "
-                "words. Recruiters searching for what you actually wrote "
-                "won't find this."
-            )
-            if isinstance(category, str) and cross_domain:
-                article = "an" if category[0].lower() in "aeiou" else "a"
-                message = (
-                    f'"{raw.strip()}" was read as "{name}", {article} '
-                    f"{category} skill, which doesn't belong on a software CV."
-                )
-            else:
-                message = f'"{raw.strip()}" was read as "{name}".'
-            signals.append(
-                parse_finding(
-                    "skill-misread",
-                    f"skills[{i}]",
-                    severity,
-                    name,
-                    message,
-                    why,
-                    per_item=True,
                 )
             )
     return signals
@@ -510,9 +395,9 @@ def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 "error",
                 f"{headers} projects read as {returned}",
                 f"Your projects section lists {headers} projects, and the "
-                f"parser returned {returned}. They're separated in the "
+                f"software found {returned}. They're separated in the "
                 "preview, but the CV itself runs them together.",
-                "Another ATS reading this file will merge them the same way, "
+                "Other hiring software reading this file will merge them too, "
                 "filing one project's work under the other's name.",
             )
         )
@@ -526,7 +411,7 @@ def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Findin
                     f"{path}.name",
                     "warning",
                     None,
-                    f"Project {i + 1} has content but no name was extracted.",
+                    f"Project {i + 1} has text but we couldn't find its name.",
                     "Nothing ties these lines to a project, so a reader can't "
                     "tell what they describe.",
                     per_item=True,
@@ -560,10 +445,10 @@ def _document_signals(doc: dict[str, Any]) -> list[Finding]:
                 "document",
                 "warning",
                 "scanned document (OCR)",
-                "This CV is a scanned image. The text had to be recovered by OCR.",
-                "OCR extraction is far less reliable than reading real text, "
-                "and some ATS reject scanned CVs outright. Export a text-based "
-                "PDF instead.",
+                "This CV is a scanned image, so the software had to guess the letters.",
+                "Guessing letters from a picture goes wrong far more often than "
+                "reading real text, and some hiring systems reject scanned CVs. "
+                "Save a PDF straight from your document instead.",
             )
         ]
     return []
@@ -579,6 +464,5 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _project_signals(data, parsed)
         + _duplicate_signals(parsed)
         + _confidence_signals(data)
-        + _skill_signals(data)
     )
     return sorted(signals, key=lambda s: _SEVERITY_ORDER[s.severity])

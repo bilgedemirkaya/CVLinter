@@ -35,7 +35,7 @@ logger = logging.getLogger("cvlinter.parser")
 # blamed on "IDs from a different organization" while the real cause was the
 # Affinda trial. The detail goes to the server log, the operator runs
 # scripts/check_affinda.py.
-PARSER_UNAVAILABLE = "The parser is unavailable right now. Try again in a few minutes."
+PARSER_UNAVAILABLE = "We can't read CVs right now. Try again in a few minutes."
 
 
 class AffindaParser:

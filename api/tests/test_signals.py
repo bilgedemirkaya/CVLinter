@@ -12,11 +12,7 @@ def _signals(doc):
 
 def test_real_fixture_signals(sample_doc):
     signals = _signals(sample_doc)
-    errors = [s for s in signals if s.severity == "error"]
     by_path = {s.field_path for s in signals}
-    skill_msgs = " | ".join(
-        s.message for s in signals if s.field_path.startswith("skills")
-    )
 
     # missing essentials
     assert "contact.phone" in by_path
@@ -28,20 +24,10 @@ def test_real_fixture_signals(sample_doc):
     # Affinda's own low confidence on the mangled majors
     assert any("63% confident" in s.message for s in signals)
 
-    # skill normalization howlers are errors
-    assert len(errors) == 6
-    for wrong in (
-        "Microsoft Office",
-        "Good Clinical Practices",
-        "Linux Kernel",
-        "Vector Graphics",
-    ):
-        assert wrong in skill_msgs
-
-    # correct normalizations are NOT flagged
-    assert "Amazon Web Services" not in skill_msgs  # AWS acronym
-    assert '"C++"' not in skill_msgs
-    assert "RESTful" not in skill_msgs
+    # The parser's skill taxonomy is not the candidate's problem. On
+    # 2026-12-24 "LLMs:" read as "LMMS" was reported as a CV error; across
+    # 31 CVs 255 such renames were reported, our own exports included.
+    assert not any(s.field_path.startswith("skills") for s in signals)
 
     # sorted most-severe first
     order = {"error": 0, "warning": 1, "info": 2}
@@ -72,25 +58,13 @@ def test_no_swap_false_positive_on_real_cv(sample_doc):
     assert not any("reads like a job title" in m for m in messages)
 
 
-def test_prose_fragment_skills_are_suppressed(baris_doc):
-    """Corpus CV #2: no skills section, so every skill comes from prose.
-    Generic lowercase fragments must not be flagged at all."""
+def test_skill_renames_are_never_findings(baris_doc):
+    """Corpus CV #2 lists "LLMs", which this parser files as "LMMS" (a music
+    app). A taxonomy quirk the candidate can't fix and most ATSs never apply:
+    never reported, never scored."""
     signals = _signals(baris_doc)
-    skill_msgs = [s for s in signals if s.field_path.startswith("skills")]
-    messages = " | ".join(s.message for s in skill_msgs)
-
-    # lowercase prose fragments Affinda invented skills from — suppressed
-    assert '"data"' not in messages  # was flagged as "Audio Transcription"
-    assert '"user"' not in messages  # was flagged as "Authentications"
-    assert '"large"' not in messages  # was flagged as "Big Data"
-    assert '"inference systems"' not in messages
-
-    # real terms that were misread stay visible as quiet notes
-    assert "LMMS" in messages  # LLMs -> LMMS (a music app)
-    assert all(s.severity == "info" for s in skill_msgs)  # nothing explicit
-
-    # note volume is manageable, not a wall of 20
-    assert len(skill_msgs) <= 12, messages
+    assert not any("LMMS" in s.message for s in signals)
+    assert not any(s.field_path.startswith("skills") for s in signals)
 
 
 def test_corpus_invariants():
@@ -183,11 +157,10 @@ def test_missing_contact_essentials_are_errors():
     assert paths["contact.phone"] == "warning"
 
 
-def test_lovable_to_water_supply_is_cross_domain_error():
-    """Live misfire: "Lovable," (the app builder, absent from the EMSI
-    taxonomy) fuzzy-matched to "Water Supply" (~ "Potable"). Cross-domain
-    normalizations of explicitly listed skills are errors with the
-    category named in the message."""
+def test_even_a_cross_domain_rename_is_not_a_finding():
+    """ "Lovable," (the app builder) was filed as "Water Supply", an Energy
+    and Utilities skill. It used to be the flagship error; it is the
+    parser's taxonomy, and the candidate wrote the right word."""
     doc = {
         "data": {
             "name": {"raw": "Jane Doe"},
@@ -205,14 +178,8 @@ def test_lovable_to_water_supply_is_cross_domain_error():
             ],
         }
     }
-    from app.services.mapper import map_resume
-
-    parsed = map_resume(doc)
-    signals = detect_signals(doc, parsed)
-    misreads = [s for s in signals if s.field_path.startswith("skills[")]
-    assert len(misreads) == 1
-    assert misreads[0].severity == "error"
-    assert "Energy and Utilities skill" in misreads[0].message
+    signals = _signals(doc)
+    assert not any(s.field_path.startswith("skills") for s in signals)
 
 
 def _project_doc(title, description):

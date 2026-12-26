@@ -18,6 +18,13 @@ same ground truth the export renders from. Scoring the inferred list meant
 six CVs in the corpus carried a full-weight score for a section they did not
 have.
 
+v4 stopped scoring the parser's skill taxonomy. Affinda files skills under
+its own names ("LLMs" as "LMMS", "Vercel" as "Linux Kernel"); that was
+reported as the candidate's error 255 times across 31 CVs, cost 22 of them
+up to 10 points, and penalized our own ATS-safe exports. Most ATSs search
+the words the candidate wrote, which were right. The skills section now
+loses points only when the parser fails to read it at all.
+
 Every constant is published verbatim on the public /guide page. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
@@ -25,7 +32,7 @@ METHOD_VERSION, update that page in the same commit.
 from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
 from app.services.content_lint import has_own_skills_section
 
-METHOD_VERSION = "parse-score/v3"
+METHOD_VERSION = "parse-score/v4"
 
 # Base damage per signal, in section-fraction units: an "error" affecting the
 # whole section removes 55% of what remains of its score. Chosen, not yet
@@ -40,9 +47,8 @@ CONFIDENCE_FLAG_THRESHOLD = 0.75
 PARSE_FAILURE_DAMAGE = 0.95
 
 # Coverage scaling divides a per-item signal's damage by the section's item
-# count, capped here: keyword-search damage is absolute (a recruiter searching
-# the one skill that was misread gets zero hits), so a 68-item skills list
-# must not dilute a misread to nothing. Provisional, like SEVERITY_BASE.
+# count, capped here so a long section can't dilute a real problem to
+# nothing. Provisional, like SEVERITY_BASE.
 COVERAGE_CAP = 10
 
 # Relative section weights, renormalized over the sections a CV has.
@@ -70,6 +76,10 @@ _PREFIX_TO_SECTION = {
     "skills": "skills",
     "projects": "projects",
 }
+
+
+def _article(word: str) -> str:
+    return "an" if word[0] in "aeiou" else "a"
 
 
 def _grade(score: int) -> str:
@@ -164,9 +174,10 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
                     severity="error",
                     points=round(PARSE_FAILURE_DAMAGE * 100),
                     message=(
-                        f"Your CV appears to have a {section} section, but the "
-                        "parser couldn't extract it. This is the most serious "
-                        "parse failure — an ATS likely can't read it either."
+                        f"Your CV seems to have {_article(section)} {section} section, but the "
+                        "software couldn't read anything under it. This is the most "
+                        "serious problem we find: hiring software likely can't "
+                        "read it either."
                     ),
                 )
             ]
@@ -175,8 +186,8 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
             # an optional section nobody claimed to have is not news
             if section not in OPTIONAL_SECTIONS:
                 advisories.append(
-                    f"No {section} section detected. Not counted against your "
-                    "parse score, but most engineering CVs include one."
+                    f"No {section} section found. Not counted against your "
+                    "read score, but most engineering CVs include one."
                 )
 
     # genuinely_absent now covers the optional case too: projects with no

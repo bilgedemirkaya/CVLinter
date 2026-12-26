@@ -73,9 +73,9 @@ _PARSE_RULES = [
     _rule(
         "missing-name",
         "parse",
-        "No name extracted",
-        "The ATS files your application under your name. Without one your "
-        "record can be unsearchable.",
+        "No name found",
+        "Hiring software files your application under your name. Without one, "
+        "recruiters may not be able to find you.",
         "Put your name alone on the first line, in normal body text, not "
         "inside a header, text box, or image.",
         priority=1,
@@ -83,36 +83,36 @@ _PARSE_RULES = [
     _rule(
         "missing-email",
         "parse",
-        "No email extracted",
-        "Without an email the ATS has no way to contact you, and some "
-        "systems reject the application outright.",
+        "No email found",
+        "Without an email, nobody can contact you, and some hiring systems reject the "
+        "application outright.",
         "One plain-text email on its own line near your name: jordan.reyes@example.com",
         priority=1,
     ),
     _rule(
         "missing-phone",
         "parse",
-        "No phone number extracted",
-        "Recruiters expect one, and some ATS filters treat a missing phone "
-        "as an incomplete profile.",
+        "No phone number found",
+        "Recruiters expect one, and some hiring systems treat a profile without a "
+        "phone number as incomplete.",
         "Include the country code: +49 151 234 5678",
         priority=20,
     ),
     _rule(
         "missing-location",
         "parse",
-        "No location extracted",
-        "Recruiter searches filter by location. Without one you're missing "
-        "from those results.",
+        "No location found",
+        "Recruiters often search by location. Without one, you don't show up in those "
+        "searches.",
         "City and country is enough: Berlin, Germany",
         priority=30,
     ),
     _rule(
         "employer-title-swap",
         "parse",
-        "Employer and title crossed over",
-        "Recruiters search by job title. A company name in the title field "
-        "means their search never reaches you.",
+        "Job title and company swapped",
+        "Recruiters search by job title. With a company name where the title should "
+        "be, their search never finds you.",
         "Keep them on one line, title first, separated by a comma: "
         "Senior Software Engineer, Nova Analytics",
         bad="Nova Analytics / Senior Software Engineer (on separate lines, "
@@ -122,17 +122,17 @@ _PARSE_RULES = [
     _rule(
         "missing-role-dates",
         "parse",
-        "Role has no dates",
-        "ATS ranking weights recency. An undated role can be read as no "
-        "experience at all.",
+        "Job has no dates",
+        "Hiring software ranks recent experience higher. A job with no dates can count"
+        " as no experience at all.",
         "Right-align a plain range on the same line as the role: Mar 2022 – Present",
         priority=5,
     ),
     _rule(
         "empty-role",
         "parse",
-        "Role has no bullets",
-        "Everything you did in this role is invisible to keyword matching.",
+        "Job has no bullets",
+        "Nothing you did in this job can be found when a recruiter searches.",
         "Two to five bullets per role, each starting with a past-tense verb.",
         priority=3,
     ),
@@ -140,7 +140,8 @@ _PARSE_RULES = [
         "fragmented-bullets",
         "parse",
         "Bullets broke apart",
-        "Fragmented bullets lose the keywords they were meant to carry.",
+        "Broken bullets lose the words they were meant to carry, so searches miss "
+        "them.",
         "One bullet per line with a real bullet character, no line breaks "
         "inside a sentence, no tables.",
         priority=4,
@@ -149,16 +150,17 @@ _PARSE_RULES = [
         "missing-education-dates",
         "parse",
         "Education has no dates",
-        "Some ATS treat undated education as incomplete and rank it lower.",
-        "Oct 2015 – May 2019, on the same line as the institution.",
+        "Some hiring systems treat education with no dates as incomplete and rank it "
+        "lower.",
+        "Oct 2015 – May 2019, on the same line as the school.",
         priority=25,
     ),
     _rule(
         "education-fragment",
         "parse",
         "Stray text read as education",
-        "An ATS lists it under your education as if it were a degree, next to "
-        "the schools you actually attended.",
+        "Hiring software lists it under your education as if it were a degree, next to"
+        " the schools you actually went to.",
         "Keep degree names inside the education section, each on the same "
         "line as its school and dates.",
         bad="Master of Science (a phrase from the summary, listed as an entry "
@@ -168,47 +170,37 @@ _PARSE_RULES = [
     _rule(
         "unparsed-degree",
         "parse",
-        "Degree didn't parse cleanly",
-        "Degree filters are common in ATS screens; a mangled degree field fails them.",
+        "Degree not read cleanly",
+        "Many hiring systems filter by degree. A degree read wrong fails those "
+        "filters.",
         "Spell it out on one line: BSc Computer Science, TU Berlin",
         priority=22,
     ),
     _rule(
         "duplicate-entry",
         "parse",
-        "Entry parsed twice",
-        "Duplicated entries make the CV look corrupted to a human reader.",
-        "Usually caused by a layout the parser reads twice. Keep one "
-        "column and no text boxes.",
+        "Entry read twice",
+        "The same entry twice makes the CV look broken to anyone reading it.",
+        "Usually caused by a layout the software reads twice. Keep one column and no "
+        "text boxes.",
         priority=10,
     ),
     _rule(
         "low-confidence-field",
         "parse",
-        "Parser wasn't sure",
-        "Low-confidence fields are the ones ATSs most often get wrong.",
-        "Simplify the line the parser struggled with: plain text, one fact "
-        "per line, no decorative separators.",
+        "Software wasn't sure",
+        "When the software isn't sure about a part of your CV, it's the part hiring "
+        "systems most often get wrong.",
+        "Simplify that line: plain text, one fact per line, no decorative separators.",
         priority=35,
-    ),
-    _rule(
-        "skill-misread",
-        "parse",
-        "Skill renamed by the parser",
-        "Keyword matching runs on the normalized skill, not your words. A "
-        "recruiter searching what you actually wrote gets no hit.",
-        "Write the tool's full canonical name so normalization has nothing "
-        "to guess: Google Cloud Platform (GCP), not GCP alone.",
-        bad="GCP (read as Good Clinical Practices)",
-        priority=8,
     ),
     _rule(
         "projects-merged",
         "parse",
         "Two projects read as one",
-        "One project's work gets filed under another's name. We re-separate "
-        "them here when your own text makes the split clear, but the file is "
-        "what other systems read, and they will merge it again.",
+        "One project's work gets filed under another's name. We separate them here "
+        "when your text makes it clear, but other software reads your file, not our "
+        "preview, and will merge them again.",
         "One project per line, name first, then the link, then the bullets "
         "underneath it.",
         bad="Meshpad (github.com/you/meshpad) Open source whiteboard. "
@@ -220,8 +212,8 @@ _PARSE_RULES = [
         "project-missing-name",
         "parse",
         "Project has no name",
-        "Nothing ties these lines to a project, so a reader can't tell what "
-        "they describe and a keyword search can't attribute them.",
+        "Nothing ties these lines to a project, so a reader can't tell what they "
+        "describe and a search can't match them to it.",
         "Name the project on its own line above its bullets.",
         priority=12,
     ),
@@ -229,10 +221,11 @@ _PARSE_RULES = [
         "scanned-document",
         "parse",
         "CV is a scanned image",
-        "OCR extraction is far less reliable than reading real text, so "
-        "every other check on this CV is less trustworthy too.",
-        "Export a PDF from the source document instead of scanning or "
-        "screenshotting it.",
+        "The software has to guess the letters from a picture, which goes wrong far "
+        "more often than reading real text. Every other check on this CV is less "
+        "reliable too.",
+        "Save a PDF straight from your document instead of scanning or screenshotting "
+        "it.",
         priority=0,
     ),
 ]
@@ -241,10 +234,20 @@ _PARSE_RULES = [
 
 _CONTENT_RULES = [
     _rule(
+        "typo",
+        "content",
+        "Word looks misspelled",
+        "A typo is the first thing a careful reader notices, and it reads as "
+        "a CV nobody proofread. It takes seconds to fix.",
+        "Software engineer building developer tools.",
+        bad="Sofware engineer building developer tools.",
+        priority=10,
+    ),
+    _rule(
         "weak-opener",
         "content",
-        "Bullet opens with duty phrasing",
-        "Recruiters skim for outcomes. A duty opener buries yours behind filler.",
+        "Bullet opens with a duty",
+        "Recruiters skim for results. Opening with a duty hides yours behind filler.",
         "Cut the ingestion pipeline's failure rate 40% by adding retries "
         "and dead-letter queues.",
         bad="Responsible for the ingestion pipeline and on-call rotation.",
@@ -253,12 +256,35 @@ _CONTENT_RULES = [
     _rule(
         "no-metric",
         "content",
-        "Role shows no measurable outcome",
+        "Job shows no numbers",
         "Numbers are what make a claim checkable: scale, speed, money, "
         "users, anything countable.",
         "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users.",
         bad="Improved dashboard performance for our users.",
         priority=11,
+    ),
+    _rule(
+        "no-projects",
+        "content",
+        "Junior CV with no projects",
+        "Only checked when you say you're junior. Early in a career, projects "
+        "are the main proof of what you can build.",
+        "PROJECTS: Expense splitter (github.com/you/split). Next.js app with "
+        "Stripe payments, 40 active users.",
+        priority=13,
+    ),
+    _rule(
+        "off-target-title",
+        "content",
+        "Title points at a different role",
+        "Only checked when you name the role you're applying for. A recruiter "
+        "decides in seconds whether a CV fits; a title pointing elsewhere "
+        "decides for them. Keep the job titles you held. Your summary is "
+        "where you say what you're aiming for.",
+        "Summary: Engineer building backend services, most recently the "
+        "real-time API behind a 10M-user product.",
+        bad="Summary: Frontend engineer with 5 years in React.",
+        priority=16,
     ),
     _rule(
         "long-bullet",
@@ -272,7 +298,7 @@ _CONTENT_RULES = [
         "fragment-bullet",
         "content",
         "Bullet is a fragment",
-        "A fragment spends a line without making a claim.",
+        "A fragment uses up a line without saying what you did.",
         "Make it a full statement with a verb and an outcome.",
         bad="Various backend work.",
         priority=38,
@@ -281,7 +307,7 @@ _CONTENT_RULES = [
         "first-person",
         "content",
         "Bullet uses first person",
-        'CV convention is implied first person; a literal "I" reads as unedited.',
+        'CVs leave out "I" by convention. Writing it reads as unedited.',
         'Drop the pronoun: "Designed the checkout test framework", not '
         '"I designed the checkout test framework".',
         bad="I designed the checkout A/B testing framework.",
@@ -291,8 +317,8 @@ _CONTENT_RULES = [
         "summary-buzzword",
         "content",
         "Summary leans on buzzwords",
-        "Self-describing adjectives are unverifiable, so recruiters skip "
-        "them and read the bullets instead.",
+        'Recruiters can\'t check words like "passionate", so they skip them and read '
+        "your bullets instead.",
         "Senior full-stack engineer, 6 years on consumer products, "
         "TypeScript and Go, real-time systems at 250M-user scale.",
         bad="Passionate, results-driven engineer with a proven track record.",
@@ -302,8 +328,8 @@ _CONTENT_RULES = [
         "summary-length",
         "content",
         "Summary is too long",
-        "A summary competes with your first role for attention and loses "
-        "if it runs long.",
+        "A summary competes with your first job for attention, and loses if it runs "
+        "long.",
         "Two or three lines: what you are, how long, which stack, which domain.",
         priority=45,
     ),
@@ -311,8 +337,8 @@ _CONTENT_RULES = [
         "skill-unevidenced",
         "content",
         "Skill listed but never shown",
-        "A recruiter can't verify a skill no experience demonstrates; the "
-        "strongest skills sections are receipts for the bullets.",
+        "A recruiter can't trust a skill no job or project shows. The best skills "
+        "sections are backed up by your bullets.",
         "Either show the skill in a bullet, or drop it from the list.",
         priority=28,
     ),
@@ -320,8 +346,8 @@ _CONTENT_RULES = [
         "skill-unlisted",
         "content",
         "Skill shown but not listed",
-        "Keyword filters usually run on the skills section, so tech that "
-        "only appears in prose can be missed.",
+        "Recruiters usually search the skills section, so a tool that only appears in "
+        "a sentence can be missed.",
         "Add it to the skills section under the right category.",
         priority=26,
     ),
@@ -329,8 +355,8 @@ _CONTENT_RULES = [
         "page-count",
         "content",
         "CV runs long",
-        "Reviewers skim page one; extra pages dilute your strongest "
-        "material rather than adding to it.",
+        "Readers skim page one. Extra pages water down your best work instead of "
+        "adding to it.",
         "One page under about 8 years of experience, two above it.",
         priority=32,
     ),
@@ -338,8 +364,8 @@ _CONTENT_RULES = [
         "two-column",
         "content",
         "Layout looks like two columns",
-        "Multi-column layouts are the most common cause of scrambled "
-        "extraction on other ATSs, even when ours reads it.",
+        "Two columns are the most common reason hiring software mixes up a CV, even "
+        "when ours reads it fine.",
         "One column, top to bottom.",
         priority=6,
     ),
@@ -351,7 +377,7 @@ _LLM_RULES = [
     _rule(
         "responsibility-phrasing",
         "content",
-        "Describes responsibility, not impact",
+        "Describes a duty, not a result",
         "What you were assigned says less than what changed because you were there.",
         "Rebuilt the checkout flow, lifting conversion 12%.",
         bad="Worked on the checkout flow with the payments team.",
@@ -360,9 +386,9 @@ _LLM_RULES = [
     _rule(
         "vague-claim",
         "content",
-        "Claim without evidence",
-        "Unevidenced claims read as filler, and inflated ones are exactly "
-        "what recruiter-side screening now looks for.",
+        "Claim with no proof",
+        "Claims with no proof read as filler, and inflated ones are exactly what "
+        "recruiters' screening tools now look for.",
         "Cut p95 API latency 38%, from 210ms to 130ms, measured in New Relic.",
         bad="Improved performance by 300%.",
         priority=14,
@@ -370,8 +396,8 @@ _LLM_RULES = [
     _rule(
         "tense-inconsistent",
         "content",
-        "Tense is inconsistent",
-        "Mixed tense inside one role reads as unedited text.",
+        "Mixed tenses",
+        "Past and present tense mixed in one job reads as unedited.",
         "Past tense throughout for past roles; present tense only for the "
         "role you're in now.",
         priority=44,

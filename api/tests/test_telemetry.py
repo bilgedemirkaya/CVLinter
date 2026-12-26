@@ -19,11 +19,11 @@ def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     line = caplog.text
     assert "parse_metrics" in line
     assert "file_type=pdf" in line
-    assert "score=85" in line
-    assert "method=parse-score/v3" in line
+    assert "score=92" in line
+    assert "method=parse-score/v4" in line
     # keyed by rule id (app/rules.py), which is what per-rule precision
     # tracking needs; still counts only, no indices or values
-    assert "parse.skill-misread.error:6" in line
+    assert "parse.low-confidence-field.warning:2" in line
 
     # the PII guard: nothing from the CV itself may appear
     for content in (

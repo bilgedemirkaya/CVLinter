@@ -210,6 +210,19 @@ def heading_spans(
     return sorted(spans)
 
 
+Level = Literal["junior", "mid", "senior", "staff"]
+TargetRole = Literal["frontend", "backend", "fullstack", "mobile", "ml", "devops"]
+
+
+class Profile(BaseModel):
+    """What the candidate told us before the report: their level and the
+    kind of role they're applying for. Both optional; unset means the
+    report judges the CV without either."""
+
+    level: Level | None = None
+    role: TargetRole | None = None
+
+
 class ParseResponse(BaseModel):
     contact: ContactInfo
     summary: str | None = None

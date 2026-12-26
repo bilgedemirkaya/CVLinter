@@ -1,20 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   exportCV,
   parseCV,
+  recheck,
   type ApprovedFix,
   type ParseResponse,
+  type Profile,
 } from "@/lib/api";
 import { UploadZone } from "@/components/UploadZone";
+import {
+  ProfileQuestions,
+  describeProfile,
+} from "@/components/ProfileQuestions";
 import { ScoreCard } from "@/components/ScoreCard";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ExportPreview } from "@/components/results/ExportPreview";
 import { VerdictLine } from "@/components/results/VerdictLine";
+import { JobMatchPanel } from "@/components/results/JobMatchPanel";
 import { HeroLint } from "@/components/HeroLint";
-import { DemoLint } from "@/components/DemoLint";
 import sampleReport from "@/data/sample-report.json";
 
 type State =
@@ -23,9 +29,30 @@ type State =
   | { status: "error"; message: string }
   | { status: "done"; filename: string; result: ParseResponse };
 
+// What happens after an upload, in the order the report shows it.
+const STEPS: [string, string][] = [
+  [
+    "Upload",
+    "We run your CV through the same kind of software companies use to read applications.",
+  ],
+  [
+    "Read the report",
+    "A score per section, with the reason for every point lost.",
+  ],
+  [
+    "Fix and download",
+    "Edit lines in place, then download a clean PDF that software reads correctly.",
+  ],
+];
+
+const NO_PROFILE: Profile = { level: null, role: null };
+
+// Early in a career, education is the strongest credential, so it moves up.
+// Only a default: the user's own reorder always wins.
+const JUNIOR_ORDER = ["summary", "education"];
+
 const SHORTCUTS: [string, string][] = [
   ["u", "upload a CV"],
-  ["r", "show / hide the raw response"],
   ["?", "toggle this panel"],
 ];
 
@@ -41,6 +68,28 @@ export default function Home() {
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   const [exporting, setExporting] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  // Level and target role. Asked while the CV parses, changeable from the
+  // report. Kept across uploads: it describes the person, not the file.
+  const [profile, setProfile] = useState<Profile>(NO_PROFILE);
+  const [editingProfile, setEditingProfile] = useState(false);
+  // The job match panel. Hidden rather than unmounted when closed, so a
+  // match isn't lost (or paid for twice) by closing it.
+  const [matchOpen, setMatchOpen] = useState(false);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
+  // Only the latest recheck may land: answers can change faster than a
+  // round trip.
+  const recheckSeq = useRef(0);
+  // The questions appear below the upload box; on a laptop that's below
+  // the fold, so they're brought into view when parsing starts.
+  const parsingRef = useRef<HTMLDivElement>(null);
+  const sectionOrderShown =
+    sectionOrder.length > 0
+      ? sectionOrder
+      : profile.level === "junior"
+        ? JUNIOR_ORDER
+        : [];
 
   function toggleIgnored(key: string) {
     setIgnored((prev) => {
@@ -63,7 +112,7 @@ export default function Home() {
   async function handleExport(result: ParseResponse) {
     setExporting(true);
     try {
-      const blob = await exportCV(result, fixes, sectionOrder);
+      const blob = await exportCV(result, fixes, sectionOrderShown);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -99,12 +148,20 @@ export default function Home() {
       if (e.key === "Escape") setShowShortcuts(false);
       if (e.key === "u")
         document.querySelector<HTMLElement>('[data-kbd="upload"]')?.click();
-      if (e.key === "r")
-        document.querySelector<HTMLElement>('[data-kbd="raw"]')?.click();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
+
+  useEffect(() => {
+    if (state.status === "parsing")
+      parsingRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+        block: "end",
+      });
+  }, [state.status]);
 
   // Anything the user made that a reset would discard.
   const hasUnsavedWork =
@@ -112,6 +169,7 @@ export default function Home() {
 
   function startOver() {
     setConfirmReset(false);
+    setMatchOpen(false);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
@@ -124,16 +182,49 @@ export default function Home() {
   }
 
   function resetReportState() {
+    setMatchOpen(false);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
   }
 
+  // The report as /parse returns it, re-judged for any answers already given.
+  // A failed recheck keeps the unanswered report rather than losing it.
+  async function withProfile(result: ParseResponse): Promise<ParseResponse> {
+    const answers = profileRef.current;
+    if (!answers.level && !answers.role) return result;
+    try {
+      return { ...result, findings: await recheck(result, answers) };
+    } catch {
+      setProfileError("Couldn't apply your answers. Change one to try again.");
+      return result;
+    }
+  }
+
+  function changeProfile(next: Profile) {
+    setProfile(next);
+    setProfileError(null);
+    if (state.status !== "done") return; // applied when the parse lands
+    const seq = ++recheckSeq.current;
+    recheck(state.result, next)
+      .then((findings) => {
+        if (seq !== recheckSeq.current) return;
+        setState((s) =>
+          s.status === "done" ? { ...s, result: { ...s.result, findings } } : s,
+        );
+      })
+      .catch(() => {
+        if (seq === recheckSeq.current)
+          setProfileError("Couldn't re-check for that answer. Try again.");
+      });
+  }
+
   async function handleFile(file: File) {
     resetReportState();
+    setProfileError(null);
     setState({ status: "parsing", filename: file.name });
     try {
-      const result = await parseCV(file);
+      const result = await withProfile(await parseCV(file));
       setState({ status: "done", filename: file.name, result });
     } catch (err) {
       const message =
@@ -141,21 +232,19 @@ export default function Home() {
           ? err.message
           : // the port hint helps only on a developer's machine
             process.env.NODE_ENV === "development"
-            ? "The parser isn't reachable. Check that the API is up on port 8001."
-            : "The parser is unavailable right now. Try again in a few minutes.";
+            ? "The server isn't reachable. Check that the API is up on port 8001."
+            : "We can't read CVs right now. Try again in a few minutes.";
       setState({ status: "error", message });
     }
   }
 
   // The sample report: a fictional engineer's CV, analyzed by the real
   // pipeline at build time. No upload, no JD gate, instant.
-  function showSample() {
+  async function showSample() {
     resetReportState();
-    setState({
-      status: "done",
-      filename: "sample-cv.pdf",
-      result: sampleReport as unknown as ParseResponse,
-    });
+    setProfileError(null);
+    const result = await withProfile(sampleReport as unknown as ParseResponse);
+    setState({ status: "done", filename: "sample-cv.pdf", result });
   }
 
   const done = state.status === "done";
@@ -184,11 +273,27 @@ export default function Home() {
         <>
           <header className="mb-8">
             <HeroLint />
+            <p className="mt-4 text-base text-ink-soft">
+              Built for software engineers. Free to use.
+            </p>
           </header>
 
-          <div className="mb-8">
-            <DemoLint />
-          </div>
+          <ol className="mb-8 grid gap-3 sm:grid-cols-3">
+            {STEPS.map(([title, body], i) => (
+              <li
+                key={title}
+                className="rounded-lg border border-line bg-surface px-4 py-3"
+              >
+                <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
+                  {i + 1}
+                </p>
+                <p className="mt-1 text-sm font-medium text-ink">{title}</p>
+                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+                  {body}
+                </p>
+              </li>
+            ))}
+          </ol>
 
           <UploadZone
             onFile={handleFile}
@@ -196,7 +301,7 @@ export default function Home() {
             disabled={state.status === "parsing" || done}
           />
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
-            Nothing is stored. Your CV is parsed in memory and discarded.
+            Nothing is stored. Your CV is read in memory, then deleted.
           </p>
           <p className="mt-2 text-center">
             <button
@@ -209,13 +314,22 @@ export default function Home() {
           </p>
 
           {state.status === "parsing" && (
-            <div className="mt-8 flex items-center gap-3">
-              <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
-              <p className="text-sm text-ink-soft">
-                Reading{" "}
-                <span className="font-mono text-ink">{state.filename}</span> the
-                way an ATS would. Usually under 30 seconds.
-              </p>
+            <div ref={parsingRef} className="mt-8 scroll-mb-6">
+              <div className="flex items-center gap-3">
+                <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
+                <p className="text-sm text-ink-soft">
+                  Reading{" "}
+                  <span className="font-mono text-ink">{state.filename}</span>{" "}
+                  the way hiring software would. Usually under 30 seconds.
+                </p>
+              </div>
+              <div className="mt-6 rounded-lg border border-line bg-surface p-5">
+                <p className="mb-4 text-sm text-ink-soft">
+                  While you wait: two optional questions. Your answers change
+                  which checks run.
+                </p>
+                <ProfileQuestions value={profile} onChange={changeProfile} />
+              </div>
             </div>
           )}
 
@@ -235,27 +349,36 @@ export default function Home() {
           <header className="mb-10">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
-                parsed <span className="text-ink-soft">{state.filename}</span>
+                read <span className="text-ink-soft">{state.filename}</span>
+                {" · "}
+                {describeProfile(profile) ? (
+                  <>
+                    checked as{" "}
+                    <span className="text-ink-soft">
+                      {describeProfile(profile)}
+                    </span>
+                  </>
+                ) : (
+                  "no level or role set"
+                )}{" "}
+                <button
+                  type="button"
+                  aria-expanded={editingProfile}
+                  onClick={() => setEditingProfile((v) => !v)}
+                  className="text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  {editingProfile ? "done" : "change"}
+                </button>
               </p>
               <div className="flex items-center gap-4">
-                {/* aria-disabled rather than disabled: a disabled button
-                    takes neither hover nor focus, so it could show neither
-                    the tooltip nor a focus ring. No handler, no action. */}
-                <span className="group relative inline-flex shrink-0">
-                  <button
-                    type="button"
-                    aria-disabled="true"
-                    className="cursor-not-allowed rounded-md border border-line px-3 py-1.5 font-mono text-xs font-medium text-ink-faint"
-                  >
-                    Job Description Match
-                  </button>
-                  <span
-                    role="tooltip"
-                    className="pointer-events-none absolute left-1/2 top-full z-30 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-line bg-elevated px-2 py-1 font-mono text-xs text-ink-soft opacity-0 shadow-sm transition-opacity duration-120 ease-out group-hover:opacity-100 group-focus-within:opacity-100"
-                  >
-                    Feature is coming soon
-                  </span>
-                </span>
+                <button
+                  type="button"
+                  aria-expanded={matchOpen}
+                  onClick={() => setMatchOpen((v) => !v)}
+                  className="shrink-0 rounded-md border border-accent px-3 py-1.5 font-mono text-xs font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  Job Description Match
+                </button>
                 <button
                   onClick={requestReset}
                   className="font-mono text-xs tracking-[0.02em] text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -264,6 +387,15 @@ export default function Home() {
                 </button>
               </div>
             </div>
+
+            {editingProfile && (
+              <div className="mt-4 rounded-lg border border-line bg-surface p-5">
+                <ProfileQuestions value={profile} onChange={changeProfile} />
+              </div>
+            )}
+            {profileError && (
+              <p className="mt-2 text-sm text-error">{profileError}</p>
+            )}
 
             <div className="mt-3">
               <VerdictLine
@@ -278,7 +410,8 @@ export default function Home() {
                 <span className="tabular-nums">
                   {state.result.findings.length}
                 </span>{" "}
-                findings
+                {state.result.findings.length === 1 ? "thing" : "things"} to
+                look at
                 {fixes.length > 0 && (
                   <span className="text-good">
                     {" "}
@@ -289,6 +422,14 @@ export default function Home() {
               </p>
             </div>
           </header>
+          {/* keyed by file: a new CV never shows the last CV's match */}
+          <div hidden={!matchOpen}>
+            <JobMatchPanel
+              key={state.filename}
+              result={state.result}
+              onClose={() => setMatchOpen(false)}
+            />
+          </div>
           {state.result.score && (
             <div id="score" className="scroll-mt-6">
               <ScoreCard score={state.result.score} />
@@ -297,7 +438,7 @@ export default function Home() {
           <ExportPreview
             result={state.result}
             fixes={fixes}
-            sectionOrder={sectionOrder}
+            sectionOrder={sectionOrderShown}
             ignored={ignored}
             exporting={exporting}
             onDownload={() => handleExport(state.result)}

@@ -17,9 +17,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.services.content_lint import detect_content
-from app.services.findings import detect_signals
 from app.services.mapper import map_resume
+from app.services.report import deterministic_findings
 from app.services.score import compute_score
 
 OUT_PATH = (
@@ -166,8 +165,8 @@ SAMPLE_DOC: dict[str, Any] = {
             _skill("Terraform", "Terraform"),
             # evidenced in a bullet but absent from the skills section
             _skill("Postgres", "Postgres", section="workExperience"),
-            # the flagship taxonomy misread: a real failure mode we show
-            # honestly (cross-domain normalization of a tool name)
+            # a cross-domain rename from the parser's taxonomy: shows the
+            # report doesn't blame the candidate for it
             _skill(
                 "Lovable",
                 "Water Supply",
@@ -183,7 +182,7 @@ SAMPLE_DOC: dict[str, Any] = {
 def main() -> None:
     doc = SAMPLE_DOC
     parsed = map_resume(doc)
-    parsed.findings = detect_signals(doc, parsed) + detect_content(doc, parsed)
+    parsed.findings = deterministic_findings(doc, parsed)
     parsed.score = compute_score(parsed)
     # Slim the raw payload for the web bundle: the preview needs the raw
     # text (skills section slice) and the page count (fit target).

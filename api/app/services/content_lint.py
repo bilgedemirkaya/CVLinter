@@ -25,7 +25,7 @@ from app.models import (
     heading_spans,
 )
 from app.rules import fix_hint
-from app.services.findings import SUSPECT_SKILL_CATEGORIES
+from app.services.spelling import misspellings
 from app.services.text_match import (
     is_acronym_of,
     tokens,
@@ -69,10 +69,18 @@ LONG_SUMMARY_WORDS = 70
 
 LONG_BULLET_WORDS = 45
 FRAGMENT_MAX_WORDS = 4
-MAX_CONVENTIONAL_PAGES = 2
 SKILL_LIST_CAP = 8  # aggregate findings name at most this many skills
 
-_HAS_METRIC = re.compile(r"\d|%|\$")
+# Skill categories that don't belong on a software CV. A tech term Affinda
+# filed under one of these (GCP -> "Good Clinical Practices", Health Care)
+# is its taxonomy misfiring, not a skill the candidate claimed.
+SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration", "Energy and Utilities"}
+
+# Words the parser files as skills that are concepts or file formats, not
+# tools anyone lists. Grown from the corpus only.
+_NOT_A_TOOL = {"api", "apis", "framework", "frameworks", "pdf"}
+
+HAS_METRIC = re.compile(r"\d|%|\$")
 _FIRST_PERSON = re.compile(r"\b(I|my|My)\b")
 
 
@@ -131,8 +139,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="weak-opener",
                 severity="warning",
-                message=f'Opens with "{opener}". That describes responsibility, '
-                "not impact.",
+                message=f'Opens with "{opener}". That describes a duty, not a result.',
             )
         )
     words = len(line.split())
@@ -141,7 +148,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="long-bullet",
                 severity="info",
-                message=f"Runs {words} words. Consider splitting it.",
+                message=f"Runs {words} words. Think about splitting it.",
             )
         )
     elif words <= FRAGMENT_MAX_WORDS and len(line) >= 20:
@@ -149,7 +156,7 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="fragment-bullet",
                 severity="info",
-                message="Reads as a fragment. It spends a line without making a claim.",
+                message="Not a full sentence. It uses up a line without saying what you did.",
             )
         )
     if _FIRST_PERSON.search(line):
@@ -157,10 +164,14 @@ def lint_line(text: str) -> LineLint:
             LineHit(
                 rule="first-person",
                 severity="info",
-                message="Uses first person. CV convention is implied first person.",
+                message='Uses "I". CVs leave it out by convention.',
             )
         )
-    return LineLint(hits=hits, has_metric=bool(_HAS_METRIC.search(line)))
+    hits.extend(
+        LineHit(rule="typo", severity="warning", message=_typo_message(word, fix))
+        for word, fix in misspellings(line)
+    )
+    return LineLint(hits=hits, has_metric=bool(HAS_METRIC.search(line)))
 
 
 # --- bullet rules -------------------------------------------------------------
@@ -183,8 +194,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "warning",
                         bullet[:60],
                         f'A bullet under {label} opens with "{opener}". That '
-                        "describes responsibility, not impact.",
-                        "Recruiters skim for outcomes; a weak opener buries "
+                        "describes a duty, not a result.",
+                        "Recruiters skim for results. Opening with a duty hides "
                         "yours behind filler.",
                     )
                 )
@@ -198,9 +209,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "info",
                         bullet[:60],
                         f"A bullet under {label} runs {words} words. "
-                        "Consider splitting it.",
-                        "Bullets over a couple of lines stop being skimmable "
-                        "and stop being read.",
+                        "Think about splitting it.",
+                        "Past a couple of lines, people stop reading a bullet.",
                     )
                 )
             # short-but-not-mangled: the parse lane owns <20-char fragments
@@ -211,8 +221,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet,
-                        f'"{bullet}" under {label} reads as a fragment.',
-                        "A fragment spends a line without making a claim.",
+                        f'"{bullet}" under {label} isn\'t a full sentence.',
+                        "It uses up a line without saying what you did.",
                     )
                 )
 
@@ -223,26 +233,59 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         path,
                         "info",
                         bullet[:60],
-                        f"A bullet under {label} uses first person.",
-                        'CV convention is implied first person; "I" reads as unedited.',
+                        f'A bullet under {label} uses "I".',
+                        'CVs leave out "I" by convention. Writing it reads as unedited.',
                     )
                 )
 
-        if len(job.bullets) >= 2 and not any(
-            _HAS_METRIC.search(b) for b in job.bullets
-        ):
-            findings.append(
-                content_finding(
-                    "no-metric",
-                    path,
-                    "warning",
-                    label,
-                    f"No bullet under {label} shows a measurable outcome.",
-                    "Numbers are what make claims credible: scale, speed, "
-                    "money, users, anything countable.",
-                )
-            )
     return findings
+
+
+# --- spelling -----------------------------------------------------------------
+
+
+def _typo_message(word: str, suggestion: str) -> str:
+    return f'"{word}" looks misspelled. Did you mean "{suggestion}"?'
+
+
+def _prose(parsed: ParseResponse) -> list[tuple[str, str]]:
+    """(field path, text) for everything the candidate wrote in sentences or
+    short phrases. Names (employers, schools, projects) are left out: a
+    dictionary can't judge a name."""
+    texts = [("summary", parsed.summary or "")]
+    for i, job in enumerate(parsed.work_experience):
+        texts.append((f"work_experience[{i}].title", job.title or ""))
+        texts += [(f"work_experience[{i}].bullets", b) for b in job.bullets]
+    for i, edu in enumerate(parsed.education):
+        if not edu.is_fragment():
+            line = edu.line or " ".join(filter(None, (edu.degree, edu.field_of_study)))
+            texts.append((f"education[{i}]", line))
+    for i, project in enumerate(parsed.projects):
+        texts.append((f"projects[{i}].description", project.description or ""))
+        texts += [(f"projects[{i}].bullets", b) for b in project.bullets]
+    return texts
+
+
+def _typo_findings(parsed: ParseResponse) -> list[Finding]:
+    """One finding per misspelled word, anchored on the word itself: the
+    preview marks the first line that contains it."""
+    # a word the candidate lists as a skill is vouched for, however odd
+    known = frozenset(w.lower() for skill in parsed.skills_flat for w in skill.split())
+    findings: dict[str, Finding] = {}
+    for path, text in _prose(parsed):
+        for word, suggestion in misspellings(text, known):
+            if word in findings:
+                continue
+            findings[word] = content_finding(
+                "typo",
+                path,
+                "warning",
+                word,
+                _typo_message(word, suggestion),
+                "A careful reader notices a typo first, and it reads as a CV "
+                "nobody proofread.",
+            )
+    return list(findings.values())
 
 
 # --- summary rules ------------------------------------------------------------
@@ -264,10 +307,9 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "warning",
                 summary[:60],
-                f"Your summary leans on {shown}, self-description a recruiter "
-                "can't verify.",
-                "The summary is prime real estate; generic adjectives spend it "
-                "saying nothing your bullets don't have to prove anyway.",
+                f"Your summary leans on {shown}, words a recruiter can't check.",
+                "Your summary is the most-read part of your CV. Generic "
+                "adjectives use it up without saying anything.",
             )
         )
 
@@ -279,10 +321,10 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                f"Your summary runs {words} words. Convention is two or "
-                "three tight sentences.",
-                "Recruiters give the summary seconds; past a short paragraph "
-                "it stops being read.",
+                f"Your summary runs {words} words. Two or three short "
+                "sentences is the norm.",
+                "Recruiters give the summary a few seconds. Past a short "
+                "paragraph, they stop reading.",
             )
         )
 
@@ -293,8 +335,8 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary",
                 "info",
                 summary[:60],
-                "Your summary uses first person.",
-                'CV convention is implied first person; "I" reads as unedited.',
+                'Your summary uses "I".',
+                'CVs leave out "I" by convention. Writing it reads as unedited.',
             )
         )
     return findings
@@ -337,14 +379,8 @@ _SKILLS_SECTION_END_MARKERS = (
 )
 
 
-def skills_section_text(doc: dict[str, Any]) -> str | None:
-    """The raw-text slice of the CV's skills section, or None if no heading.
-
-    This is the ground truth for "the candidate listed it": Affinda dedupes
-    skills, so one mentioned in both a bullet and the skills section gets a
-    single annotation whose source points at the bullet — source alone can't
-    say what the skills section contains, but the extracted text can.
-    """
+def _skills_section_span(doc: dict[str, Any]) -> tuple[str, int, int, int] | None:
+    """(raw text, heading start, body start, end) of the skills section."""
     raw_text = (doc.get("data") or {}).get("rawText")
     if not isinstance(raw_text, str):
         return None
@@ -359,7 +395,34 @@ def skills_section_text(doc: dict[str, Any]) -> str | None:
         )
         if s >= body
     ]
-    return raw_text[start : min(ends)] if ends else raw_text[start:]
+    return raw_text, start, body, min(ends) if ends else len(raw_text)
+
+
+def skills_section_text(doc: dict[str, Any]) -> str | None:
+    """The raw-text slice of the CV's skills section, or None if no heading.
+
+    This is the ground truth for "the candidate listed it": Affinda dedupes
+    skills, so one mentioned in both a bullet and the skills section gets a
+    single annotation whose source points at the bullet — source alone can't
+    say what the skills section contains, but the extracted text can.
+    """
+    span = _skills_section_span(doc)
+    if span is None:
+        return None
+    raw_text, start, _, end = span
+    return raw_text[start:end]
+
+
+def skills_section_items(doc: dict[str, Any]) -> list[str]:
+    """The candidate's own skills entries, as written, heading excluded:
+    "Languages: Python", "Go", "Docker". Empty when they wrote no skills
+    section; skills the parser inferred from prose never count as listed."""
+    span = _skills_section_span(doc)
+    if span is None:
+        return []
+    raw_text, _, body, end = span
+    items = re.split(r"[\n,;|•·]+", raw_text[body:end])
+    return [item.strip(" :-\t") for item in items if 1 < len(item.strip(" :-\t")) <= 80]
 
 
 def has_own_skills_section(doc: dict[str, Any]) -> bool:
@@ -435,8 +498,8 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 f"Listed in skills but not shown in any bullet: {shown}"
                 + (f" (+{more} more)" if more > 0 else "")
                 + ".",
-                "A recruiter can't verify a skill no experience demonstrates; "
-                "the strongest skills sections are receipts for the bullets.",
+                "A recruiter can't trust a skill no job or project shows. The "
+                "best skills sections are backed up by your bullets.",
                 per_item=False,
             )
         )
@@ -463,9 +526,16 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
         # real tech terms carry a capital, digit, or symbol
         if not re.search(r"[A-Z0-9+#]", raw_clean):
             continue
-        # a normalization the parse lane distrusts (renamed beyond an acronym
-        # expansion, or landed cross-domain) is no basis for advice
+        # A rename beyond an acronym expansion, or one landed cross-domain, is
+        # the parser's taxonomy talking, no basis for advice. So are "common
+        # skills" ("Google" in "integrated Google APIs") and generic concepts
+        # no one lists as a tool: both told candidates to add words to their
+        # skills section that don't belong there.
         if parsed_skill.get("category") in SUSPECT_SKILL_CATEGORIES:
+            continue
+        if parsed_skill.get("type") == "Common Skill":
+            continue
+        if raw_clean.lower() in _NOT_A_TOOL:
             continue
         raw_tokens, name_tokens = tokens(raw_clean), tokens(name)
         if not tokens_overlap(raw_tokens, name_tokens) and not is_acronym_of(
@@ -489,8 +559,8 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 "info",
                 shown,
                 f"In your bullets but not your skills section: {shown}.",
-                "Keyword filters usually run on the skills section; tech "
-                "that only lives in prose can be missed.",
+                "Recruiters usually search the skills section, so a tool "
+                "that only appears in a sentence can be missed.",
                 per_item=False,
             )
         )
@@ -502,24 +572,6 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
 
 def _format_findings(doc: dict[str, Any]) -> list[Finding]:
     findings = []
-    meta = doc.get("meta") or {}
-
-    pages = meta.get("pages")
-    page_count = len(pages) if isinstance(pages, list) else 0
-    if page_count > MAX_CONVENTIONAL_PAGES:
-        findings.append(
-            content_finding(
-                "page-count",
-                "document",
-                "info",
-                page_count,
-                f"Your CV is {page_count} pages. Engineering CVs are "
-                "conventionally 1–2.",
-                "Reviewers skim page 1; extra pages dilute the strongest material.",
-                per_item=False,
-            )
-        )
-
     if _looks_two_column(doc):
         findings.append(
             content_finding(
@@ -528,8 +580,8 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
                 "info",
                 "two-column layout",
                 "Your CV appears to use a two-column layout.",
-                "Two-column layouts parse fine in some ATSs and badly in "
-                "others. Single-column is the safe choice.",
+                "Some hiring software reads two columns fine and some mixes "
+                "them up. One column is the safe choice.",
                 per_item=False,
             )
         )
@@ -568,6 +620,7 @@ _SEVERITY_ORDER = {"warning": 0, "info": 1}
 def detect_content(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     findings = (
         _bullet_findings(parsed)
+        + _typo_findings(parsed)
         + _summary_findings(parsed)
         + _skills_coherence(doc, parsed)
         + _format_findings(doc)

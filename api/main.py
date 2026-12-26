@@ -14,13 +14,14 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.models import (  # noqa: E402
     ExportRequest,
+    Finding,
     ParseResponse,
+    Profile,
     RevisionRequest,
 )
 from app.services.affinda_parser import get_parser  # noqa: E402
 from app.services.content_lint import (  # noqa: E402
     LineLint,
-    detect_content,
     lint_line,
 )
 from app.services.export_pdf import (  # noqa: E402
@@ -34,9 +35,17 @@ from app.services.feedback import (  # noqa: E402
     feedback_enabled,
     send_feedback,
 )
-from app.services.findings import detect_signals  # noqa: E402
+from app.services.jd_match import (  # noqa: E402
+    JDMatchError,
+    JDMatchResult,
+    build_cv_lines,
+    jd_match_enabled,
+    match_jd,
+)
 from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
+from app.services.profile_lint import PROFILE_RULES, detect_profile  # noqa: E402
+from app.services.report import deterministic_findings  # noqa: E402
 from app.services.revision import (  # noqa: E402
     METHOD_VERSION as REVISION_VERSION,
 )
@@ -48,6 +57,7 @@ from app.services.revision import (  # noqa: E402
 from app.services.score import compute_score  # noqa: E402
 from app.services.telemetry import (  # noqa: E402
     log_export_metrics,
+    log_match_metrics,
     log_parse_metrics,
     log_revision_metrics,
 )
@@ -106,6 +116,11 @@ _revision_times: dict[str, deque[float]] = defaultdict(deque)
 _export_times: dict[str, deque[float]] = defaultdict(deque)
 _preview_times: dict[str, deque[float]] = defaultdict(deque)
 _line_lint_times: dict[str, deque[float]] = defaultdict(deque)
+# Each match is a paid model call, so it gets its own, tighter bucket.
+MATCH_RATE_LIMIT_PER_HOUR = int(os.environ.get("MATCH_RATE_LIMIT_PER_HOUR", "30"))
+_match_times: dict[str, deque[float]] = defaultdict(deque)
+MIN_JD_CHARS = 100
+MAX_JD_CHARS = 20_000
 _feedback_times: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -171,7 +186,7 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
     started = time.perf_counter()
     raw = await get_parser().parse_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
-    response.findings = detect_signals(raw, response) + detect_content(raw, response)
+    response.findings = deterministic_findings(raw, response)
     response.findings += await detect_llm_content(response)  # no-op unless CONTENT_LLM
     response.score = compute_score(response)  # parse lane only, by construction
     log_parse_metrics(response, extension, time.perf_counter() - started)
@@ -227,7 +242,7 @@ def _require_exportable(cv: ParseResponse) -> None:
     if not has_content:
         raise HTTPException(
             status_code=422,
-            detail="The parsed CV is too empty to export. Fix the parse first.",
+            detail="There's too little in this CV to make a PDF from.",
         )
 
 
@@ -306,6 +321,69 @@ async def lint_single_line(request: Request, body: LintLineRequest) -> LineLint:
     if not text or len(text) > 2000:
         raise HTTPException(status_code=400, detail="Send one line of text.")
     return lint_line(text)
+
+
+class MatchRequest(BaseModel):
+    """A job post plus the parse the browser already holds. The CV comes
+    back from the client because nothing is stored server side."""
+
+    jd_text: str
+    result: ParseResponse
+
+
+@app.post("/match")
+async def match_cv_to_job(request: Request, body: MatchRequest) -> JDMatchResult:
+    _check_rate_limit(
+        _client_ip(request), _match_times, MATCH_RATE_LIMIT_PER_HOUR, "matches"
+    )
+    jd_text = body.jd_text.strip()
+    if len(jd_text) < MIN_JD_CHARS:
+        raise HTTPException(
+            status_code=400,
+            detail="That's too short to be a job post. Paste the whole post.",
+        )
+    if len(jd_text) > MAX_JD_CHARS:
+        raise HTTPException(
+            status_code=413,
+            detail="That job post is very long. Paste just the role and what "
+            "they ask for.",
+        )
+    if not jd_match_enabled():
+        logger.error("match unavailable: ANTHROPIC_API_KEY is not set")
+        raise HTTPException(
+            status_code=503, detail="Job matching isn't available right now."
+        )
+    if not build_cv_lines(body.result):
+        raise HTTPException(
+            status_code=422,
+            detail="We couldn't find any work lines or skills in your CV to compare.",
+        )
+
+    started = time.perf_counter()
+    try:
+        result = await match_jd(jd_text, body.result)
+    except JDMatchError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    log_match_metrics(result, time.perf_counter() - started)
+    return result
+
+
+class RecheckRequest(BaseModel):
+    result: ParseResponse
+    profile: Profile
+
+
+@app.post("/recheck")
+async def recheck_for_profile(request: Request, body: RecheckRequest) -> list[Finding]:
+    """The report's findings, re-judged for the level and role the candidate
+    gave. Only the profile rules are recomputed, from the parse the browser
+    already holds: no new parse, no LLM call, nothing stored."""
+    _check_rate_limit(
+        _client_ip(request), _line_lint_times, LINE_LINT_RATE_LIMIT_PER_HOUR, "checks"
+    )
+    result = body.result
+    kept = [f for f in result.findings if f.rule not in PROFILE_RULES]
+    return kept + detect_profile(result.raw, result, body.profile)
 
 
 @app.post("/export/preview")

@@ -14,7 +14,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
-from app.services.findings import detect_signals
 from app.services.mapper import map_resume
 
 API_DIR = Path(__file__).parents[1]
@@ -36,10 +35,10 @@ def iter_corpus() -> Iterator[tuple[str, dict]]:
 
 
 def report(label: str, doc: dict) -> None:
-    from app.services.content_lint import detect_content
+    from app.services.report import deterministic_findings
 
     parsed = map_resume(doc)
-    findings = detect_signals(doc, parsed) + detect_content(doc, parsed)
+    findings = deterministic_findings(doc, parsed)
     counts = {
         s: sum(1 for x in findings if x.severity == s)
         for s in ("error", "warning", "info")

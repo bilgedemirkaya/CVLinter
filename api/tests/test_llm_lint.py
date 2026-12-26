@@ -78,7 +78,7 @@ def test_maps_classifications_to_content_findings(enabled, monkeypatch):
     assert f.rule == "responsibility-phrasing"
     assert f.severity == "warning"
     assert f.field_path == "work_experience[0].bullets"
-    assert "responsibility, not impact" in f.message
+    assert "a duty, not a result" in f.message
     assert "maintenance duty" in f.message
 
 

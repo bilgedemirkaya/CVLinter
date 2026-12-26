@@ -241,6 +241,70 @@ export function sendFeedback(body: {
   });
 }
 
+// Job post match: each thing the post asks for, sorted into a group, with
+// the CV lines that back it up.
+export type MatchStatus = "have" | "listed" | "close" | "missing";
+
+export interface CVLine {
+  index: number;
+  kind: "work" | "skill" | "summary";
+  where: string;
+  text: string;
+}
+
+export interface MatchedAsk {
+  ask: string;
+  required: boolean;
+  status: MatchStatus;
+  lines: CVLine[];
+  similar: string | null;
+  note: string;
+}
+
+export interface JobMatch {
+  asks: MatchedAsk[];
+  have: number;
+  listed: number;
+  close: number;
+  missing: number;
+  method_version: string;
+}
+
+export function matchJob(
+  result: ParseResponse,
+  jdText: string,
+): Promise<JobMatch> {
+  return request("/match", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jd_text: jdText, result }),
+  });
+}
+
+// What the candidate tells us before the report. Unset means the checks
+// don't assume a level or a role.
+export type Level = "junior" | "mid" | "senior" | "staff";
+export type TargetRole =
+  "frontend" | "backend" | "fullstack" | "mobile" | "ml" | "devops";
+
+export interface Profile {
+  level: Level | null;
+  role: TargetRole | null;
+}
+
+// Re-judge the report for new answers. Only the rules that read them are
+// recomputed, from the parse the browser already holds: no new parse.
+export function recheck(
+  result: ParseResponse,
+  profile: Profile,
+): Promise<Finding[]> {
+  return request("/recheck", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ result, profile }),
+  });
+}
+
 // One-line re-evaluation for the inline rewrite loop: the same
 // deterministic bullet rules the report runs, on the text just typed.
 export interface LineHit {

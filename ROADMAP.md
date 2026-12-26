@@ -128,9 +128,17 @@ lives in Phase 3, anchored to a concrete job description.
 - Corpus precision review, methodology update, deploy. Content telemetry
   starts informing which rules earn their place.
 
-## Phase 3 — JD matching (built, then removed 2026-08-02)
+## Phase 3 — JD matching (built, removed 2026-08-02, rebuilt 2026-12-24)
 
-**Status: not in the codebase.** It shipped, worked, and was deleted to keep
+**Rebuilt 2026-12-24** as `jd_match.py` + `POST /match`, a panel above the
+report. Four groups instead of three: have / close / listed / missing.
+"Close" needs a cited work line (shown); the similar tool is named only if
+that line contains it. Skills are quoted from the CV's own skills section,
+never the parser's renamed or inferred list. A row the code downgrades gets
+a plain note for its new group, not the model's failed claim. All copy is
+plain words: no "evidenced", no "requirements".
+
+**Before the rebuild: not in the codebase.** It shipped, worked, and was deleted to keep
 the product focused on the preview: the service, `/match`, the modal, and the
 match view are all gone, and the report header carries a disabled "coming
 soon" button. Everything below is the design to rebuild from, including the
@@ -391,6 +399,31 @@ parse failure produced no finding at all, so it was confidently wrong.
   fire on "Project Management" and "Project, supervised by".
 - Corpus effect: 6 of 28 CVs moved, all six the phantom-skills case, by 1
   to 3 points. 22 identical. One CV also gained `project-missing-name`.
+
+### 6e — Stop blaming candidates for the parser's taxonomy (2026-12-24, parse-score/v4)
+
+`skill-misread` reported Affinda's skill normalization as the candidate's
+error: "LLMs:" read as "LMMS", "Vercel" as "Linux Kernel", "Vite" as "VPN".
+Across 31 corpus CVs it fired 255 times, lowered 22 scores by up to 10
+points, and penalized our own ATS-safe exports by 4 to 7. Its premise
+(recruiters search the normalized name) is false for most ATSs, which
+search the words the candidate wrote, and the candidate can't fix a rename
+anyway.
+
+- **Decision (locked):** a parser's renaming of a correctly written skill
+  is never a finding and never costs points. The rule and its helpers are
+  deleted; the skills section now loses points only when the parser fails
+  to read it at all.
+- Considered and not built: a check for words the PDF split ("Re dis",
+  "Ver tex AI"), which are real file problems every ATS sees. Measured on
+  the corpus it found 1 real case in 31 CVs and missed the other, so it
+  isn't worth a rule yet.
+- Known consequence: the skills section is now 100 for almost every CV
+  that has one, while still carrying weight 25 in the roll-up. Whether to
+  lower that weight is a calibration question for the corpus.
+- Also new on 2026-12-24: `typo` (spelling, deterministic, precision
+  first) and the level/target-role questions (`profile_lint.py`,
+  `POST /recheck`), asked while the CV parses.
 
 ## Infrastructure (pulled in only when a phase demands it)
 
