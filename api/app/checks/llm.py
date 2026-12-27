@@ -19,19 +19,17 @@ Disclosed on /guide.
 """
 
 import asyncio
-import hashlib
 import json
 import logging
 import os
 import re
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
+from app.cache import cache_key, cached, store
+from app.checks.content import WEAK_OPENERS, content_finding
 from app.models import Finding, ParseResponse, Severity
-from app.services.content_lint import WEAK_OPENERS, content_finding
-from app.services.disk_cache import disk_cache_enabled
 
 logger = logging.getLogger("cvlinter.llm_lint")
 
@@ -134,14 +132,6 @@ def _bullet_payload(parsed: ParseResponse) -> list[dict]:
     return payload
 
 
-def _cache_path(payload: list[dict]) -> Path:
-    key = hashlib.sha256(
-        json.dumps([PROMPT_VERSION, MODEL, payload], sort_keys=True).encode()
-    ).hexdigest()
-    cache_dir = Path(os.environ.get("PARSE_CACHE_DIR", ".cache")) / "llm"
-    return cache_dir / f"{key}.json"
-
-
 def _classify(payload: list[dict]) -> LintClassifications:
     import anthropic
 
@@ -217,12 +207,9 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
     if not payload:
         return []
 
-    cache_path = _cache_path(payload)
-    try:
-        if disk_cache_enabled() and cache_path.exists():
-            return [Finding(**f) for f in json.loads(cache_path.read_text())]
-    except Exception:
-        logger.exception("llm lint cache read failed")
+    key = cache_key([PROMPT_VERSION, MODEL, payload])
+    if (hit := cached("llm", key)) is not None:
+        return [Finding(**f) for f in hit]
 
     try:
         result = await asyncio.wait_for(
@@ -233,11 +220,5 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
         return []
 
     findings = _to_findings(result, parsed)
-    if not disk_cache_enabled():
-        return findings
-    try:
-        cache_path.parent.mkdir(parents=True, exist_ok=True)
-        cache_path.write_text(json.dumps([f.model_dump() for f in findings]))
-    except OSError:
-        pass
+    store("llm", key, [f.model_dump() for f in findings])
     return findings

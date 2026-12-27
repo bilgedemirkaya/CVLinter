@@ -29,8 +29,8 @@ Every constant is published verbatim on the public /guide page. Change one, bump
 METHOD_VERSION, update that page in the same commit.
 """
 
+from app.checks.content import has_own_skills_section
 from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
-from app.services.content_lint import has_own_skills_section
 
 METHOD_VERSION = "parse-score/v5"
 

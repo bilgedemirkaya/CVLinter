@@ -1,9 +1,9 @@
 """The parse score v2: coverage-scaled, diminishing-returns roll-up of signals."""
 
+from app.checks.parse_signals import detect_signals
+from app.checks.score import compute_score
 from app.models import Finding, ParseResponse
-from app.services.findings import detect_signals
-from app.services.mapper import map_resume
-from app.services.score import compute_score
+from app.parsing.mapper import map_resume
 
 
 def _scored(doc):

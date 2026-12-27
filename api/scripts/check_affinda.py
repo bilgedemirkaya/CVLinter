@@ -116,7 +116,7 @@ def main() -> int:
     os.environ["DISK_CACHE"] = ""  # don't cache a probe
     from weasyprint import HTML
 
-    from app.services.affinda_parser import get_parser
+    from app.parsing import affinda
 
     stamp = datetime.datetime.now().isoformat()
     pdf = HTML(
@@ -124,7 +124,7 @@ def main() -> int:
         f"<p>Engineer, Acme 2020 to 2024 ({stamp})</p>"
     ).write_pdf()
     try:
-        asyncio.run(get_parser().parse_cv(pdf, "setup-check.pdf"))
+        asyncio.run(affinda.parse_cv(pdf, "setup-check.pdf"))
     except Exception:
         ok("Affinda will create documents", False)
         print(

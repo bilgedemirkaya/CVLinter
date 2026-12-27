@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-os.environ["PARSE_RATE_LIMIT_PER_HOUR"] = "10000"  # read at main import time
+os.environ["PARSE_RATE_LIMIT_PER_HOUR"] = "10000"  # read at import time
 os.environ["DISK_CACHE"] = "true"  # cache tests point it at tmp_path
 for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID", "ANTHROPIC_API_KEY"):
     os.environ[_var] = ""
@@ -23,6 +23,19 @@ from fastapi.testclient import TestClient  # noqa: E402
 from main import app  # noqa: E402
 
 FIXTURES = Path(__file__).parents[1] / "fixtures"
+
+
+@pytest.fixture(autouse=True)
+def fresh_caches():
+    """Each test starts with empty in-memory caches, rate limits and Affinda
+    daily count, so one test's usage can't answer or block another's."""
+    from app import cache
+    from app.parsing import affinda
+    from app.routes import limits
+
+    cache._memory.clear()
+    limits._times.clear()
+    affinda._calls_today = (affinda._today(), 0)
 
 
 @pytest.fixture(scope="session")

@@ -1,6 +1,6 @@
 """Mapping Affinda's document JSON into our ParseResponse shape."""
 
-from app.services.mapper import map_resume
+from app.parsing.mapper import map_resume
 
 
 def test_maps_real_fixture(sample_doc):
@@ -78,7 +78,7 @@ def test_tolerates_empty_data():
 def test_project_url_drops_the_punctuation_wrapped_around_it():
     """CVs write links in brackets or at the end of a sentence. Keeping the
     bracket exports a broken href and renders a stray one."""
-    from app.services.mapper import _url_in
+    from app.parsing.mapper import _url_in
 
     assert _url_in("Whiteboard app (github.com/jordanreyes/meshpad)") == (
         "github.com/jordanreyes/meshpad"
@@ -94,7 +94,7 @@ def test_labels_drop_the_separator_extraction_left_attached():
     """A CV writing "Software Engineer, Akkio" comes back with the comma
     stuck to the title, and the template adds its own when it joins the two,
     so the export read "Software Engineer,, Akkio". Live misfire 2026-08-10."""
-    from app.services.mapper import _label
+    from app.parsing.mapper import _label
 
     assert _label("Software Engineer,") == "Software Engineer"
     assert _label("Senior Frontend Engineer, ") == "Senior Frontend Engineer"
@@ -108,7 +108,7 @@ def test_labels_drop_the_separator_extraction_left_attached():
 
 
 def test_work_and_education_labels_are_cleaned(sample_doc):
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     parsed = map_resume(sample_doc)
     for job in parsed.work_experience:
@@ -123,7 +123,7 @@ def test_a_project_bullet_that_is_only_the_link_is_dropped():
     """The template shows the project's link beside its name, so a bullet
     carrying the same link renders it twice. Extraction puts the URL on its
     own line, which is how that happened live on 2026-08-11."""
-    from app.services.mapper import _map_projects
+    from app.parsing.mapper import _map_projects
 
     doc = {
         "project": [
@@ -150,7 +150,7 @@ def test_a_project_bullet_that_is_only_the_link_is_dropped():
 def test_a_link_inside_a_real_bullet_is_left_alone():
     """Only a bullet that is NOTHING but a link goes. A sentence that happens
     to cite a link is the user's own content."""
-    from app.services.mapper import _is_only_a_link
+    from app.parsing.mapper import _is_only_a_link
 
     assert _is_only_a_link("(github.com/jordan/visprobe)")
     assert _is_only_a_link("https://cvlinter.com")
@@ -201,7 +201,7 @@ def test_project_links_are_recovered_from_the_raw_text():
     projectDescription: 51 of 53 corpus entries came back with no link while
     the text sat in the extraction next to the name. Dropping it means the
     exported CV loses the reader's only way to see the work. Live 2026-09-02."""
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     projects = map_resume(_projects_doc()).projects
     assert [p.url for p in projects] == [
@@ -212,7 +212,7 @@ def test_project_links_are_recovered_from_the_raw_text():
 
 
 def test_no_link_is_invented_for_a_project_that_has_none():
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     doc = _projects_doc()
     doc["data"]["rawText"] = (
@@ -225,7 +225,7 @@ def test_no_link_is_invented_for_a_project_that_has_none():
 def test_a_link_is_not_borrowed_from_a_neighbouring_project():
     """The window stops at the first bullet, so the second project cannot
     inherit the first one's link."""
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     doc = _projects_doc()
     doc["data"]["rawText"] = (
@@ -272,7 +272,7 @@ def test_a_merged_projects_section_is_resegmented_from_the_cv_text():
     """The parser lost the second project's heading and filed its work under
     the first. When the CV's own text lists more projects than the parser
     returned, re-segment from the text."""
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     projects = map_resume(_merged_doc()).projects
     assert [p.name for p in projects] == ["VisProbe", "CVLinter"]
@@ -287,8 +287,8 @@ def test_a_merged_projects_section_is_resegmented_from_the_cv_text():
 def test_the_repair_still_reports_that_the_cv_runs_them_together():
     """Repairing the parse must not hide the problem: any other ATS reads the
     file, not our repair, and will merge them the same way."""
-    from app.services.findings import detect_signals
-    from app.services.mapper import map_resume
+    from app.checks.parse_signals import detect_signals
+    from app.parsing.mapper import map_resume
 
     doc = _merged_doc()
     parsed = map_resume(doc)
@@ -300,7 +300,7 @@ def test_the_repair_still_reports_that_the_cv_runs_them_together():
 def test_a_correctly_parsed_projects_section_is_left_alone():
     """Zero of the 24 corpus CVs with projects trip the re-split. The parser's
     own structure wins whenever it is not demonstrably short."""
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     doc = _merged_doc()
     doc["data"]["project"].append(
@@ -328,7 +328,7 @@ def test_education_keeps_the_candidates_own_words():
     """Gluing Affinda's degree and major fragments back together reworded 46
     of 80 corpus entries. One CV's "MS in AI and Computer Science | Distinction"
     exported as "MS in Computer Science, AI" with the distinction gone."""
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     doc = _edu_doc(
         "Northeastern University London – MS in AI and Computer Science | "
@@ -347,7 +347,7 @@ def test_education_keeps_the_candidates_own_words():
 
 
 def test_education_line_stops_at_detail_bullets_and_skips_coursework_runs():
-    from app.services.mapper import map_resume
+    from app.parsing.mapper import map_resume
 
     doc = _edu_doc(
         "Bilkent University B.S. in Physics Ankara, Turkey ◦ GPA: 3.76/4.00",

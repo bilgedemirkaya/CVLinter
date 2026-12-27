@@ -2,8 +2,8 @@
 
 import pytest
 
-from app.services.findings import detect_signals
-from app.services.mapper import map_resume
+from app.checks.parse_signals import detect_signals
+from app.parsing.mapper import map_resume
 
 
 def _signals(doc):
@@ -201,8 +201,8 @@ def test_a_project_linking_to_something_else_reads_as_two_merged():
     one project, so one name was lost and its bullet was filed under the
     other. A project links to itself; a link to anything else inside its
     text means it swallowed a neighbour."""
-    from app.services.findings import _project_signals
-    from app.services.mapper import map_resume
+    from app.checks.parse_signals import _project_signals
+    from app.parsing.mapper import map_resume
 
     doc = _project_doc(
         "VisProbe",
@@ -223,8 +223,8 @@ def test_a_project_linking_to_something_else_reads_as_two_merged():
 def test_a_project_that_only_links_to_itself_is_fine():
     """Zero false positives across the 23 corpus CVs with projects; this is
     the shape that must stay quiet."""
-    from app.services.findings import _project_signals
-    from app.services.mapper import map_resume
+    from app.checks.parse_signals import _project_signals
+    from app.parsing.mapper import map_resume
 
     doc = _project_doc(
         "Meshpad",
@@ -236,8 +236,8 @@ def test_a_project_that_only_links_to_itself_is_fine():
 
 
 def test_a_project_with_content_but_no_name_is_flagged():
-    from app.services.findings import _project_signals
-    from app.services.mapper import map_resume
+    from app.checks.parse_signals import _project_signals
+    from app.parsing.mapper import map_resume
 
     doc = _project_doc(None, "Shipped a thing that worked")
     parsed = map_resume({"data": doc})

@@ -2,10 +2,10 @@
 
 import logging
 
-from app.services.findings import detect_signals
-from app.services.mapper import map_resume
-from app.services.score import compute_score
-from app.services.telemetry import log_parse_metrics
+from app.checks.parse_signals import detect_signals
+from app.checks.score import compute_score
+from app.parsing.mapper import map_resume
+from app.telemetry import log_parse_metrics
 
 
 def test_metrics_line_is_aggregate_only(sample_doc, caplog):

@@ -5,8 +5,9 @@ import io
 
 from pypdf import PdfReader
 
+from app.export.edits import apply_bullet_order
+from app.export.pdf import render_pdf
 from app.models import ApprovedFix, ParseResponse, Project
-from app.services.export_pdf import apply_bullet_order, render_pdf
 
 
 def _cv(raw=None):
@@ -56,10 +57,11 @@ def _text(pdf_bytes: bytes) -> str:
 
 def _document_for(cv, fixes):
     """The PDF's own HTML (no editing handles), for asserting on real links."""
-    from app.services.export_pdf import _document, apply_fixes
-    from app.services.text_match import fix_map
+    from app.checks.text_match import fix_map
+    from app.export.document import document_html
+    from app.export.edits import apply_fixes
 
-    return _document(apply_fixes(cv, fixes), frozenset(), overrides=fix_map(fixes))
+    return document_html(apply_fixes(cv, fixes), frozenset(), overrides=fix_map(fixes))
 
 
 def test_export_renders_selectable_text():
@@ -110,9 +112,9 @@ def test_skills_categories_split_into_lines():
     """Line breaks between categories are load-bearing: rendered inline, a
     parser reads '…CSS, Tailwind Backend: FastAPI…' as a term called
     'Tailwind Backend' (verified against the live engine)."""
-    from app.services.export_pdf import _split_before_labels
+    from app.export.document import split_before_labels
 
-    lines = _split_before_labels(
+    lines = split_before_labels(
         "Languages: Python, C++ Frontend: Vue, Tailwind ML & Data: PyTorch"
     )
     assert lines == [
@@ -162,7 +164,7 @@ def test_unicode_names_survive():
 
 
 def test_preview_is_the_same_document_with_fixes_marked():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [
         ApprovedFix(
@@ -181,7 +183,7 @@ def test_preview_is_the_same_document_with_fixes_marked():
 
 
 def test_preview_escapes_cv_content():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv()
     cv.contact.name = "<img src=x onerror=alert(1)> Doe"
@@ -194,7 +196,8 @@ def test_preview_lines_carry_their_source_for_inline_editing():
     """Every editable line carries the pre-fix original apply_fixes keys on,
     so a manual edit of an already-revised line replaces its fix instead of
     stacking a second one. The PDF path carries no editing handles."""
-    from app.services.export_pdf import _document, render_preview
+    from app.export.document import document_html
+    from app.export.pdf import render_preview
 
     fixes = [
         ApprovedFix(
@@ -211,7 +214,7 @@ def test_preview_lines_carry_their_source_for_inline_editing():
     assert 'data-where="VisProbe"' in html
     assert 'data-where="summary"' in html
     # the PDF document has none of this
-    pdf_html, _ = _document(_cv(), frozenset())
+    pdf_html, _ = document_html(_cv(), frozenset())
     assert "data-source" not in pdf_html
     assert "sec-controls" not in pdf_html
 
@@ -282,7 +285,7 @@ def test_rendered_string_edits_apply_to_the_pdf():
 
 
 def test_section_order_applies_and_never_loses_a_section():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     preview = render_preview(
         _cv(), [], section_order=["education", "experience", "nonsense"]
@@ -298,7 +301,7 @@ def test_missing_contact_fields_can_be_added_via_fixes():
     """A missing phone shows as a preview-only add slot; a fix keyed on the
     sentinel supplies the value, which then renders in the contact line of
     both preview and PDF. Neither slot nor sentinel ever reaches the PDF."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv()
     cv.contact.phone = None
@@ -326,7 +329,7 @@ def test_skills_lines_are_editable_and_overridable():
     """Skills category lines edit like any rendered string: the preview
     tags each line with its own text, and an override lands in the PDF
     with the label re-bolded from the edited line."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     raw = {
         "data": {
@@ -366,7 +369,7 @@ def test_deleting_a_bullet_removes_it():
 
 
 def test_deleting_the_summary_drops_the_section():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [_deleted("Senior engineer with 5+ years at consumer scale.")]
     text = _text(render_pdf(_cv(), fixes))
@@ -379,7 +382,7 @@ def test_deleting_the_summary_drops_the_section():
 def test_deleting_a_heading_removes_its_whole_section():
     """A body with no heading extracts worse than no section at all, so
     clearing the heading is how you drop a section."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [_deleted("EDUCATION")]
     text = _text(render_pdf(_cv(), fixes))
@@ -420,7 +423,7 @@ def test_deleting_a_contact_field_removes_it_from_the_line():
 
 
 def test_deleting_the_name_offers_the_add_slot_again():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [_deleted("Jordan Reyes")]
     html = render_preview(_cv(), fixes).html
@@ -430,7 +433,7 @@ def test_deleting_the_name_offers_the_add_slot_again():
 
 
 def test_deleting_every_skills_line_drops_the_skills_section():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     raw = {
         "data": {
@@ -448,7 +451,7 @@ def test_deleting_every_skills_line_drops_the_skills_section():
 def test_a_deletion_carries_no_edit_handles_into_the_preview():
     """The wash and the data-source handles describe replacement text. An
     empty revision has none, and must not tag unrelated lines."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     html = render_preview(_cv(), [_deleted("+44 1234")]).html
     assert 'data-source=""' not in html
@@ -457,7 +460,7 @@ def test_a_deletion_carries_no_edit_handles_into_the_preview():
 def test_project_link_is_editable_and_lands_in_the_pdf():
     """A project's link edits like any other field: plain text in the preview
     so the editor gets the click, a real anchor in the download."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     html = render_preview(_cv(), []).html
     assert 'data-source="github.com/jordan/visprobe"' in html
@@ -474,7 +477,7 @@ def test_project_link_is_editable_and_lands_in_the_pdf():
 
 
 def test_project_without_a_link_offers_an_add_slot():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv()
     cv.projects[0].url = None
@@ -495,7 +498,7 @@ def test_project_without_a_link_offers_an_add_slot():
 
 
 def test_each_project_gets_its_own_link_slot():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv()
     cv.projects[0].url = None
@@ -515,7 +518,7 @@ def test_deleting_a_project_link_removes_it():
 def test_bold_markers_become_real_bold_in_both_renderings():
     """Bold travels as **markers** in the fix text, so it survives a plain
     string pipeline and lands as <strong> in the preview AND the PDF."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [
         ApprovedFix(
@@ -538,7 +541,7 @@ def test_a_bolded_line_still_keys_on_its_pre_fix_original():
     """Bolding is an edit like any other, so the line keeps keying on the
     text the CV started with. Editing it again replaces that fix instead of
     stacking a second one."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [
         ApprovedFix(original="Senior Frontend Engineer", revised="**Staff** Engineer")
@@ -551,7 +554,7 @@ def test_a_bolded_line_still_keys_on_its_pre_fix_original():
 def test_bold_markers_cannot_smuggle_markup():
     """The whole security argument: escaping runs before the markers are
     converted, so the only tag that can appear is the one we write."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     fixes = [
         ApprovedFix(
@@ -582,7 +585,7 @@ _SKILLS_RAW = {
 
 
 def test_skills_section_offers_an_empty_row_to_add_one():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     html = render_preview(_cv(raw=_SKILLS_RAW), []).html
     assert 'class="add-slot" data-source="__add-skills-0__"' in html
@@ -592,7 +595,7 @@ def test_skills_section_offers_an_empty_row_to_add_one():
 
 
 def test_an_added_skills_row_renders_and_exports():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [
@@ -610,7 +613,7 @@ def test_an_added_skills_row_renders_and_exports():
 
 
 def test_added_skills_rows_keep_their_order_and_can_be_deleted():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [
@@ -631,7 +634,7 @@ def test_added_skills_rows_keep_their_order_and_can_be_deleted():
 
 
 def test_explicit_bold_wins_over_the_inferred_category_label():
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [
@@ -649,7 +652,7 @@ def test_explicit_bold_wins_over_the_inferred_category_label():
 def test_deleting_every_skills_row_removes_the_section_from_the_preview_too():
     """The preview and the download must agree on whether a section exists,
     so the empty add row cannot keep an emptied section alive."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [_deleted("Languages: Python, TypeScript"), _deleted("Frontend: Tailwind")]
@@ -662,7 +665,7 @@ def test_the_skills_label_bold_is_not_marked_as_the_users_own():
     """The editor turns <strong class="bold"> back into markers when a line
     is reopened. The inferred category label must not carry that class, or
     editing a skills line would silently make the label an explicit fix."""
-    from app.services.export_pdf import render_preview
+    from app.export.pdf import render_preview
 
     html = render_preview(_cv(raw=_SKILLS_RAW), []).html
     assert "<strong>Languages:</strong>" in html
@@ -737,9 +740,9 @@ def test_the_ladder_spends_spacing_before_type_size():
     edge and rot the moment the template's density changed."""
     from itertools import pairwise
 
-    from app.services.export_pdf import _FIT_LADDER, BASE_FONT_PT
+    from app.export.style import BASE_FONT_PT, FIT_LADDER
 
-    sizes = [pt for pt, _, _, _ in _FIT_LADDER]
+    sizes = [pt for pt, _, _, _ in FIT_LADDER]
     assert sizes[0] == BASE_FONT_PT, "the first attempt must be full size"
     assert sizes == sorted(sizes, reverse=True), "type size only ever shrinks"
     assert sizes.count(BASE_FONT_PT) > 1, (
@@ -748,7 +751,7 @@ def test_the_ladder_spends_spacing_before_type_size():
     # Every step is denser than the last. Measured on the absolute line box
     # (pt x leading), not the ratio: dropping to 9.5pt can carry slightly
     # more relative leading and still take less room on the page.
-    for (pt_a, lh_a, vm_a, hm_a), (pt_b, lh_b, vm_b, hm_b) in pairwise(_FIT_LADDER):
+    for (pt_a, lh_a, vm_a, hm_a), (pt_b, lh_b, vm_b, hm_b) in pairwise(FIT_LADDER):
         assert pt_b * lh_b < pt_a * lh_a, f"line box grew at {pt_b}pt"
         assert vm_b <= vm_a and hm_b <= hm_a, f"margins grew at {pt_b}pt"
 
@@ -778,7 +781,7 @@ def test_education_prints_as_written_and_leaves_out_fragments():
 
 
 def test_an_education_fragment_gets_one_honest_finding():
-    from app.services.findings import _education_signals
+    from app.checks.parse_signals import _education_signals
 
     cv = ParseResponse(
         contact={"name": "B"}, education=[{"degree": "Master of Science"}]

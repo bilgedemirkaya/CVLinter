@@ -265,3 +265,32 @@ class ParseResponse(BaseModel):
         """Does the raw extracted text show a heading for this section?"""
         raw_text = (self.raw.get("data") or {}).get("rawText") or ""
         return bool(heading_spans(raw_text, SECTION_HEADING_MARKERS.get(section, ())))
+
+
+# --- request bodies -----------------------------------------------------------
+# The CV travels with every request because nothing is stored server side.
+
+
+class RecheckRequest(BaseModel):
+    result: ParseResponse
+    profile: Profile
+
+
+class LintLineRequest(BaseModel):
+    text: str
+
+
+class MatchRequest(BaseModel):
+    jd_text: str
+    result: ParseResponse
+    # the user's edits so far, so "calculate again" compares the CV as fixed
+    fixes: list[ApprovedFix] = []
+
+
+class FeedbackRequest(BaseModel):
+    name: str
+    email: str
+    message: str
+    # Bots fill hidden fields; humans don't. Cheaper and kinder than a
+    # captcha, and it never blocks a real person.
+    trap: str = ""

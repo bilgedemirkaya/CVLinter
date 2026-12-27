@@ -17,9 +17,9 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.services.mapper import map_resume
-from app.services.report import deterministic_findings
-from app.services.score import compute_score
+from app.checks.report import deterministic_findings
+from app.checks.score import compute_score
+from app.parsing.mapper import map_resume
 
 OUT_PATH = (
     Path(__file__).resolve().parent.parent.parent

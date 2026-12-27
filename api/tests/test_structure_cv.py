@@ -1,8 +1,8 @@
-"""Our own reader's code checks (structure_cv.py): offline, no model call."""
+"""Our own reader's code checks (parsing/structure.py): offline, no model call."""
 
-from app.services.extract import Extracted
-from app.services.mapper import map_resume
-from app.services.structure_cv import (
+from app.parsing.extract import Extracted
+from app.parsing.mapper import map_resume
+from app.parsing.structure import (
     CVEducation,
     CVJob,
     CVStructure,

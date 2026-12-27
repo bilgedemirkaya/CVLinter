@@ -1,10 +1,10 @@
 """Content lint: findings tally, never a grade; content lane, never scored."""
 
+from app.checks.content import detect_content
+from app.checks.parse_signals import detect_signals
+from app.checks.profile import detect_profile
 from app.models import Profile
-from app.services.content_lint import detect_content
-from app.services.findings import detect_signals
-from app.services.mapper import map_resume
-from app.services.profile_lint import detect_profile
+from app.parsing.mapper import map_resume
 
 
 def _lint(doc):
@@ -294,7 +294,7 @@ def test_scanned_cv_is_a_parse_lane_warning():
 def test_lint_line_reevaluates_a_rewrite():
     """The inline-rewrite loop: same deterministic rules, one line at a
     time, so 'is it better now?' has an honest answer."""
-    from app.services.content_lint import lint_line
+    from app.checks.content import lint_line
 
     before = lint_line("Responsible for maintaining the ingestion pipeline")
     assert [h.rule for h in before.hits] == ["weak-opener"]
@@ -319,7 +319,7 @@ def test_lint_line_endpoint(client):
 def test_bold_markers_do_not_hide_a_rule_from_the_recheck():
     """Bolding is formatting. Wrapping the opener in the editor's markers
     must not make weak-opener stop firing on the rewrite."""
-    from app.services.content_lint import lint_line
+    from app.checks.content import lint_line
 
     hits = lint_line("**Responsible for** the ingestion pipeline and on-call")
     assert [h.rule for h in hits.hits] == ["weak-opener"]
@@ -360,7 +360,7 @@ def test_writing_rules_without_one_right_answer_get_no_quick_fix():
 
 
 def test_summary_first_person_can_be_dropped_in_one_click():
-    from app.services.content_lint import drop_sentence_i
+    from app.checks.content import drop_sentence_i
 
     text = "I'm a backend engineer. I have built payment systems for 6 years."
     fix = drop_sentence_i(text)
@@ -370,7 +370,7 @@ def test_summary_first_person_can_be_dropped_in_one_click():
 
 
 def test_no_summary_quick_fix_when_my_would_remain():
-    from app.services.content_lint import drop_sentence_i
+    from app.checks.content import drop_sentence_i
 
     assert drop_sentence_i("I lead my team's platform work.") is None
 

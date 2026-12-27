@@ -10,8 +10,8 @@ export const metadata: Metadata = {
 
 /* The one public explanation of every number and check this tool shows.
    Built to be read in a minute: the overview table first, details below.
-   Every number here is the one in the code (api/app/services/score.py,
-   api/app/services/jd_match.py, web/src/lib/pay.ts). When that code
+   Every number here is the one in the code (api/app/checks/score.py,
+   api/app/match/readiness.py, web/src/lib/pay.ts). When that code
    changes, this page changes in the same release.
 
    Plain words only: say "read", not "parse"; "problem", not "finding". */

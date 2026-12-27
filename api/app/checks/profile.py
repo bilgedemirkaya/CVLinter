@@ -11,8 +11,8 @@ Content lane only: none of this ever touches the parse score.
 import re
 from typing import Any
 
+from app.checks.content import HAS_METRIC, content_finding
 from app.models import Finding, ParseResponse, Profile, Severity, TargetRole
-from app.services.content_lint import HAS_METRIC, content_finding
 
 # Every rule this module emits. /recheck drops these from a report and
 # recomputes them; any other finding passes through untouched.

@@ -6,9 +6,11 @@ import logging
 import pytest
 from fastapi import HTTPException
 
-import main
-from app.services import read_cv as read_cv_module
-from app.services.affinda_parser import PARSER_UNAVAILABLE, AffindaParser
+from app.parsing import affinda
+from app.parsing import read as read_cv_module
+from app.parsing.affinda import PARSER_UNAVAILABLE
+from app.routes import limits
+from app.routes.parse import MAX_FILE_SIZE
 
 
 def test_health(client):
@@ -28,7 +30,7 @@ def test_rejects_empty_file(client):
 
 
 def test_rejects_oversized_file(client):
-    big = b"x" * (main.MAX_FILE_SIZE + 1)
+    big = b"x" * (MAX_FILE_SIZE + 1)
     r = client.post("/parse", files={"file": ("cv.pdf", big, "application/pdf")})
     assert r.status_code == 413
 
@@ -52,21 +54,18 @@ def test_missing_credentials_is_a_plain_503_with_the_detail_in_the_log(client, c
 
 
 def test_rate_limit(client, monkeypatch):
-    monkeypatch.setattr(main, "RATE_LIMIT_PER_HOUR", 2)
-    main._parse_times.clear()
+    monkeypatch.setitem(limits.LIMITS, "parse", 2)
     payload = {"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
     assert client.post("/parse", files=payload).status_code == 503  # 1
     assert client.post("/parse", files=payload).status_code == 503  # 2
     r = client.post("/parse", files=payload)
     assert r.status_code == 429
-    main._parse_times.clear()
 
 
 def test_rate_limit_keys_on_proxy_forwarded_ip(client, monkeypatch):
     """Behind Fly's proxy every request has the same socket address — the
     limiter must key on the forwarded client IP or all users share a bucket."""
-    monkeypatch.setattr(main, "RATE_LIMIT_PER_HOUR", 1)
-    main._parse_times.clear()
+    monkeypatch.setitem(limits.LIMITS, "parse", 1)
     payload = {"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
     first = client.post(
         "/parse", files=payload, headers={"Fly-Client-IP": "203.0.113.7"}
@@ -80,17 +79,14 @@ def test_rate_limit_keys_on_proxy_forwarded_ip(client, monkeypatch):
         "/parse", files=payload, headers={"Fly-Client-IP": "198.51.100.9"}
     )
     assert other_user.status_code == 503  # a different user is not throttled
-    main._parse_times.clear()
 
 
-def test_rate_limiter_evicts_idle_clients(monkeypatch):
-    main._parse_times.clear()
-    main._check_rate_limit("1.1.1.1", main._parse_times, 10, "parses")
+def test_rate_limiter_evicts_idle_clients():
+    limits.take_slot("parse", "1.1.1.1")
     # age the entry past the window, then let any other request evict it
-    main._parse_times["1.1.1.1"][0] -= main.RATE_WINDOW_SECONDS + 1
-    main._check_rate_limit("2.2.2.2", main._parse_times, 10, "parses")
-    assert "1.1.1.1" not in main._parse_times
-    main._parse_times.clear()
+    limits._times["parse"]["1.1.1.1"][0] -= limits.RATE_WINDOW_SECONDS + 1
+    limits.take_slot("parse", "2.2.2.2")
+    assert "1.1.1.1" not in limits._times["parse"]
 
 
 def test_disk_cache_off_keeps_cvs_off_disk(monkeypatch, tmp_path):
@@ -100,13 +96,18 @@ def test_disk_cache_off_keeps_cvs_off_disk(monkeypatch, tmp_path):
     monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
     monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
     monkeypatch.setenv("DISK_CACHE", "false")
-    parser = AffindaParser()
-    parser._create_document = lambda b, f: {"data": {}, "meta": {"failed": False}}
-    asyncio.run(parser.parse_cv(b"private cv bytes", "cv.pdf"))
+    monkeypatch.setattr(
+        affinda,
+        "_create_document",
+        lambda b, f: {"data": {}, "meta": {"failed": False}},
+    )
+    asyncio.run(affinda.parse_cv(b"private cv bytes", "cv.pdf"))
     assert list(tmp_path.rglob("*")) == []
     # the bounded memory cache still prevents a paid re-parse
-    parser._create_document = lambda b, f: pytest.fail("re-parsed cached bytes")
-    asyncio.run(parser.parse_cv(b"private cv bytes", "cv.pdf"))
+    monkeypatch.setattr(
+        affinda, "_create_document", lambda b, f: pytest.fail("re-parsed cached bytes")
+    )
+    asyncio.run(affinda.parse_cv(b"private cv bytes", "cv.pdf"))
 
 
 def test_cache_prevents_repeat_parses(monkeypatch, tmp_path):
@@ -114,17 +115,16 @@ def test_cache_prevents_repeat_parses(monkeypatch, tmp_path):
     monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
     # keep test parses out of the real .cache/ (it survives on disk)
     monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
-    parser = AffindaParser()
     calls = {"n": 0}
 
     def fake_create(file_bytes, filename):
         calls["n"] += 1
         return {"data": {"summary": "hi"}, "meta": {"failed": False}}
 
-    parser._create_document = fake_create
-    first = asyncio.run(parser.parse_cv(b"same bytes", "a.pdf"))
-    second = asyncio.run(parser.parse_cv(b"same bytes", "b.pdf"))
-    asyncio.run(parser.parse_cv(b"other bytes", "c.pdf"))
+    monkeypatch.setattr(affinda, "_create_document", fake_create)
+    first = asyncio.run(affinda.parse_cv(b"same bytes", "a.pdf"))
+    second = asyncio.run(affinda.parse_cv(b"same bytes", "b.pdf"))
+    asyncio.run(affinda.parse_cv(b"other bytes", "c.pdf"))
 
     assert calls["n"] == 2  # same bytes hit the cache, new bytes don't
     assert first == second
@@ -145,19 +145,18 @@ def test_a_refused_parse_says_so_plainly_and_logs_where_to_look(
     monkeypatch.setenv("AFFINDA_DOC_TYPE_ID", "test-doctype")
     monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
     monkeypatch.setenv("DISK_CACHE", "false")
-    parser = AffindaParser()
 
     def refuse(_bytes, _name):
         error = HttpResponseError(message="Operation returned 'Forbidden'")
         error.status_code = 403
         raise error
 
-    parser._create_document = refuse
+    monkeypatch.setattr(affinda, "_create_document", refuse)
     with (
         caplog.at_level(logging.ERROR, logger="cvlinter.parser"),
-        pytest.raises(main.HTTPException) as raised,
+        pytest.raises(HTTPException) as raised,
     ):
-        asyncio.run(parser.parse_cv(b"%PDF-1.4 refused", "cv.pdf"))
+        asyncio.run(affinda.parse_cv(b"%PDF-1.4 refused", "cv.pdf"))
 
     assert raised.value.status_code == 503
     assert raised.value.detail == PARSER_UNAVAILABLE
@@ -170,22 +169,25 @@ def _affinda(monkeypatch, tmp_path):
     monkeypatch.setenv("AFFINDA_API_KEY", "test-key")
     monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
     monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
-    return AffindaParser()
+    monkeypatch.setattr(
+        affinda,
+        "_create_document",
+        lambda b, f: {"data": {}, "meta": {"failed": False}},
+    )
 
 
 def test_daily_cap_counts_real_calls_only(monkeypatch, tmp_path):
     """A busy launch day must not drain the Affinda account: past the cap,
     uploads go to the backup reader. Re-uploads are free, so they don't
     count."""
-    monkeypatch.setattr("app.services.affinda_parser.DAILY_CAP", 2)
-    parser = _affinda(monkeypatch, tmp_path)
-    parser._create_document = lambda b, f: {"data": {}, "meta": {"failed": False}}
+    monkeypatch.setattr("app.parsing.affinda.DAILY_CAP", 2)
+    _affinda(monkeypatch, tmp_path)
 
-    asyncio.run(parser.parse_cv(b"one", "a.pdf"))
-    asyncio.run(parser.parse_cv(b"one", "a.pdf"))  # cache hit
-    asyncio.run(parser.parse_cv(b"two", "b.pdf"))
+    asyncio.run(affinda.parse_cv(b"one", "a.pdf"))
+    asyncio.run(affinda.parse_cv(b"one", "a.pdf"))  # cache hit
+    asyncio.run(affinda.parse_cv(b"two", "b.pdf"))
     with pytest.raises(HTTPException) as refused:
-        asyncio.run(parser.parse_cv(b"three", "c.pdf"))
+        asyncio.run(affinda.parse_cv(b"three", "c.pdf"))
     assert refused.value.status_code == 503
 
 
@@ -195,19 +197,17 @@ def test_backup_reader_answers_when_affinda_cannot(monkeypatch, env_parser):
     a report from our own reader instead of an error."""
     calls: list[str] = []
 
-    class Down:
-        async def parse_cv(self, content, filename):
-            calls.append("affinda")
-            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+    async def down(content, filename):
+        calls.append("affinda")
+        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
 
-    class Own:
-        async def parse_cv(self, content, filename):
-            calls.append("own")
-            return {"data": {"rawText": "x"}}
+    async def own(content, filename):
+        calls.append("own")
+        return {"data": {"rawText": "x"}}
 
     monkeypatch.setenv("PARSER", env_parser)
-    monkeypatch.setattr(read_cv_module, "get_parser", Down)
-    monkeypatch.setattr(read_cv_module, "get_own_parser", Own)
+    monkeypatch.setattr(read_cv_module.affinda, "parse_cv", down)
+    monkeypatch.setattr(read_cv_module.own, "parse_cv", own)
     doc, used = asyncio.run(read_cv_module.read_cv(b"cv", "cv.pdf"))
 
     assert used == "own"

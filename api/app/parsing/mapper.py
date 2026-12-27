@@ -10,6 +10,7 @@ and quick to fix.
 import re
 from typing import Any
 
+from app.checks.text_match import URL_PATTERN, URL_TRAILING
 from app.models import (
     SECTION_HEADING_MARKERS,
     ContactInfo,
@@ -22,7 +23,6 @@ from app.models import (
     WorkExperience,
     heading_spans,
 )
-from app.services.text_match import URL_PATTERN, URL_TRAILING
 
 
 def _unwrap(value: Any) -> Any:

@@ -4,14 +4,14 @@ import asyncio
 
 import pytest
 
-import app.services.llm_lint as llm_lint
-from app.models import ParseResponse
-from app.services.llm_lint import (
+import app.checks.llm as llm_lint
+from app.checks.llm import (
     BulletClassification,
     LintClassifications,
     detect_llm_content,
     llm_lint_enabled,
 )
+from app.models import ParseResponse
 
 
 def _parsed(bullets=None, end_date="Present"):

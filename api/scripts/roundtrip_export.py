@@ -19,12 +19,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from app.checks.parse_signals import detect_signals
+from app.checks.score import compute_score
+from app.export.pdf import render_pdf
 from app.models import ParseResponse
-from app.services.affinda_parser import get_parser
-from app.services.export_pdf import render_pdf
-from app.services.findings import detect_signals
-from app.services.mapper import map_resume
-from app.services.score import compute_score
+from app.parsing import affinda
+from app.parsing.mapper import map_resume
 
 
 def field_rows(cv: ParseResponse) -> list[tuple[str, str]]:
@@ -57,7 +57,7 @@ async def main() -> int:
     pdf = render_pdf(before, [])
     print(f"exported {len(pdf)} bytes; sending it back through Affinda...")
 
-    reparsed_doc = await get_parser().parse_cv(pdf, "cvlinter-export.pdf")
+    reparsed_doc = await affinda.parse_cv(pdf, "cvlinter-export.pdf")
     after = map_resume(reparsed_doc)
     after.findings = detect_signals(reparsed_doc, after)
     after.score = compute_score(after)

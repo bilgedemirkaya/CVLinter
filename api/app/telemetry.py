@@ -10,8 +10,8 @@ anyone's CV. Disclosed on /guide.
 import logging
 from collections import Counter
 
+from app.match.models import JDMatchResult
 from app.models import ParseResponse
-from app.services.jd_match import JDMatchResult
 
 logger = logging.getLogger("cvlinter.telemetry")
 

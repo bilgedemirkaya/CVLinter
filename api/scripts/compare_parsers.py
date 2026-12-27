@@ -24,11 +24,11 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env")
 
+from app.checks.report import deterministic_findings  # noqa: E402
+from app.export.pdf import render_pdf  # noqa: E402
 from app.models import ParseResponse  # noqa: E402
-from app.services.export_pdf import render_pdf  # noqa: E402
-from app.services.mapper import map_resume  # noqa: E402
-from app.services.own_parser import OwnParser  # noqa: E402
-from app.services.report import deterministic_findings  # noqa: E402
+from app.parsing import own  # noqa: E402
+from app.parsing.mapper import map_resume  # noqa: E402
 from scripts.report_signals import iter_corpus  # noqa: E402
 
 
@@ -80,16 +80,14 @@ def compare(theirs: ParseResponse, ours: ParseResponse) -> dict[str, Any]:
 
 async def main() -> None:
     os.environ.setdefault("DISK_CACHE", "1")
-    parser = OwnParser()
     totals: dict[str, list[int]] = {}
     files = [Path(p) for p in sys.argv[1:]]
     cases: list[tuple[str, dict[str, Any], Path | None]]
     if files:
-        from app.services.affinda_parser import get_parser
+        from app.parsing import affinda
 
         cases = [
-            (f.name, await get_parser().parse_cv(f.read_bytes(), f.name), f)
-            for f in files
+            (f.name, await affinda.parse_cv(f.read_bytes(), f.name), f) for f in files
         ]
     else:
         cases = [(label, doc, None) for label, doc in iter_corpus()]
@@ -100,7 +98,7 @@ async def main() -> None:
             content, name = render_pdf(theirs, []), "cv.pdf"
         else:
             content, name = path.read_bytes(), path.name
-        ours_doc = await parser.parse_cv(content, name)
+        ours_doc = await own.parse_cv(content, name)
         ours = map_resume(ours_doc)
         checks = compare(theirs, ours)
         rules_theirs = sorted(
