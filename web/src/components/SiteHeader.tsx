@@ -16,7 +16,7 @@ function goHome(event: React.MouseEvent) {
 export function SiteHeader() {
   return (
     <header className="border-b border-line">
-      <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-6 py-4">
         <Link
           href="/"
           onClick={goHome}
@@ -24,7 +24,7 @@ export function SiteHeader() {
         >
           cvlinter<span className="text-accent">_</span>
         </Link>
-        <nav className="flex items-center gap-6 font-mono text-xs tracking-[0.02em]">
+        <nav className="flex items-center gap-3 font-mono text-xs tracking-[0.02em] sm:gap-6">
           <Link
             href="/guide"
             className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -37,6 +37,14 @@ export function SiteHeader() {
           >
             contact
           </Link>
+          <a
+            href="https://github.com/bilgedemirkaya/CVLinter"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            github
+          </a>
           <ThemeToggle />
         </nav>
       </div>
