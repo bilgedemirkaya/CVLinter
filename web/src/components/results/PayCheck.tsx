@@ -5,9 +5,9 @@ import Link from "next/link";
 import type { Level, PayInputs } from "@/lib/api";
 import {
   PAY_COUNTRIES,
-  PAY_SOURCE,
   countryInSentence,
   countryName,
+  paySource,
   currencyOf,
   estimatePay,
   formatPay,
@@ -191,8 +191,8 @@ export function PayCheck({
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
         The top of the market plus a job-switch raise. A rough goal, not an
-        offer. Your current pay stays in your browser. Data: {PAY_SOURCE}{" "}
-        (ODbL).{" "}
+        offer. Your current pay stays in your browser. Data:{" "}
+        {paySource(country)}.{" "}
         <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
           How
         </Link>

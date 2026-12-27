@@ -44,6 +44,7 @@ from app.services.jd_match import (  # noqa: E402
 )
 from app.services.llm_lint import detect_llm_content  # noqa: E402
 from app.services.mapper import map_resume  # noqa: E402
+from app.services.own_parser import get_own_parser  # noqa: E402
 from app.services.profile_lint import PROFILE_RULES, detect_profile  # noqa: E402
 from app.services.report import deterministic_findings  # noqa: E402
 from app.services.score import compute_score  # noqa: E402
@@ -173,7 +174,9 @@ async def parse_cv(request: Request, file: UploadFile) -> ParseResponse:
         )
 
     started = time.perf_counter()
-    raw = await get_parser().parse_cv(content, file.filename or f"cv{extension}")
+    # PARSER=own switches to our own reader (ROADMAP 6m); Affinda otherwise
+    parser = get_own_parser() if os.environ.get("PARSER") == "own" else get_parser()
+    raw = await parser.parse_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
     response.findings = deterministic_findings(raw, response)
     response.findings += await detect_llm_content(response)  # no-op unless CONTENT_LLM

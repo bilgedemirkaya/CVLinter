@@ -373,3 +373,21 @@ def test_no_summary_quick_fix_when_my_would_remain():
     from app.services.content_lint import drop_sentence_i
 
     assert drop_sentence_i("I lead my team's platform work.") is None
+
+
+def test_unlisted_skips_platforms_and_sentence_phrases():
+    """Misfires on real CVs (2026-12-27): a profile site, a phrase from a
+    sentence, a long product name and a list were each suggested as a tool
+    to add to the skills section."""
+    raws = ["LinkedIn", "AI chatbot", "Intel Math Kernel Library", "REST, RESTful"]
+    annotations = [
+        {"raw": raw, "parsed": {"name": raw, "isSoftware": True}} for raw in raws
+    ]
+    findings, _ = _lint(
+        _doc(
+            ["Shipped an AI chatbot on REST, RESTful APIs, shared on LinkedIn"],
+            raw_skill_annotations=annotations,
+            raw_text="EXPERIENCE\nAcme\nSKILLS\nLanguages: Python",
+        )
+    )
+    assert [f for f in findings if f.rule == "skill-unlisted"] == []

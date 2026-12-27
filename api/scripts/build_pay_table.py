@@ -30,8 +30,8 @@ MIN_ANSWERS = 30
 BANDS = [(0, 2), (3, 5), (6, 9), (10, 14), (15, 50)]
 
 # ISO code -> (survey country name, local currency). Only countries with
-# enough answers in their own currency. Left out on purpose: Turkey,
-# Argentina (inflation makes two survey years disagree) and Ukraine (answers
+# enough answers in their own currency. Left out on purpose: Turkey (see
+# published_scales), Argentina (inflation makes two survey years disagree) and Ukraine (answers
 # split between UAH and USD).
 COUNTRIES = {
     "US": ("United States of America", "USD"),
@@ -125,6 +125,41 @@ def _band_label(i: int) -> str:
     return f"{lo}+" if i == len(BANDS) - 1 else f"{lo}-{hi}"
 
 
+# Countries the survey can't cover, from a published pay scale instead.
+# Turkey: ASELSAN's 2026 engineer scale (monthly pay, 16 salaries a year),
+# supplied by the team on 2026-12-27. The scale is the middle of each band;
+# the top quarter is set 20% above it for private companies, which pay more.
+# An estimate, and the pay card says where it comes from.
+TR_SOURCE = (
+    "ASELSAN 2026 engineer pay scale, 16 salaries a year. "
+    "Private companies assumed 20% higher"
+)
+_TR_MONTHLY = {
+    "0-2": 85_400,
+    "3-5": 97_900,
+    "6-9": 126_500,
+    "10-14": 159_000,
+    "15+": 171_000,
+}
+SALARIES_A_YEAR = 16
+PRIVATE_PREMIUM = 0.2
+
+
+def published_scales() -> dict:
+    bands = {}
+    for band, monthly in _TR_MONTHLY.items():
+        middle = monthly * SALARIES_A_YEAR
+        bands[band] = {
+            "range": [
+                int(round(middle * 0.9, -3)),
+                int(round(middle, -3)),
+                int(round(middle * (1 + PRIVATE_PREMIUM), -3)),
+            ],
+            "answers": 0,
+        }
+    return {"TR": {"currency": "TRY", "bands": bands, "source": TR_SOURCE}}
+
+
 def build(paths: list[str]) -> dict:
     countries = {}
     for code, bands in _answers(paths).items():
@@ -142,7 +177,7 @@ def build(paths: list[str]) -> dict:
     return {
         "source": "Stack Overflow Developer Survey 2025 and 2026",
         "license": "ODbL 1.0",
-        "countries": countries,
+        "countries": countries | published_scales(),
     }
 
 

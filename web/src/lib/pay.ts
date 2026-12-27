@@ -20,10 +20,19 @@ export const SWITCH_RAISE = [0.1, 0.4] as const;
 export const AIM_FROM_OWN_PAY = 0.25;
 
 type Band = { range: number[]; answers: number };
-type Country = { currency: string; bands: Record<string, Band> };
+// `source` is set for a country the survey can't cover (Turkey).
+type Country = {
+  currency: string;
+  bands: Record<string, Band>;
+  source?: string;
+};
 
 const COUNTRIES = payTable.countries as Record<string, Country>;
-export const PAY_SOURCE = payTable.source;
+
+// Where a country's numbers come from, for the credit under the range.
+export function paySource(code: string): string {
+  return COUNTRIES[code]?.source ?? `${payTable.source} (ODbL)`;
+}
 export const PAY_COUNTRIES = Object.keys(COUNTRIES);
 
 // Where developer pay runs clearly above the rest of the country. Matched
@@ -46,6 +55,7 @@ const BIG_CITIES: Record<string, string[]> = {
   ES: ["madrid", "barcelona"],
   IT: ["milan", "milano"],
   PL: ["warsaw", "warszawa", "krakow", "kraków"],
+  TR: ["istanbul", "İstanbul"],
   SE: ["stockholm"],
   CH: ["zurich", "zürich", "geneva"],
   IN: ["bangalore", "bengaluru", "mumbai", "hyderabad", "pune"],
@@ -152,6 +162,9 @@ export function formatPay(amount: number, currency: string): string {
     style: "currency",
     currency,
     notation: "compact",
+    // "₺" rather than "TRY"; other currencies keep the symbol that tells
+    // them apart ("CA$", not "$")
+    currencyDisplay: currency === "TRY" ? "narrowSymbol" : "symbol",
     maximumFractionDigits: amount >= 1_000_000 ? 1 : 0,
   }).format(amount);
 }

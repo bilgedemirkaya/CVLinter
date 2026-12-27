@@ -79,7 +79,21 @@ SUSPECT_SKILL_CATEGORIES = {"Health Care", "Administration", "Energy and Utiliti
 
 # Words the parser files as skills that are concepts or file formats, not
 # tools anyone lists. Grown from the corpus only.
-_NOT_A_TOOL = {"api", "apis", "framework", "frameworks", "pdf"}
+_NOT_A_TOOL = {
+    "api",
+    "apis",
+    "framework",
+    "frameworks",
+    "pdf",
+    # where people post, not what they build with
+    "github",
+    "gitlab",
+    "linkedin",
+    "kaggle",
+    "medium",
+    "stack overflow",
+    "youtube",
+}
 
 HAS_METRIC = re.compile(r"\d|%|\$")
 _FIRST_PERSON = re.compile(r"\b(I|my|My)\b")
@@ -581,6 +595,13 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
         if parsed_skill.get("type") == "Common Skill":
             continue
         if raw_clean.lower() in _NOT_A_TOOL:
+            continue
+        # a run of words ("AI chatbot", "Intel Math Kernel Library") or a
+        # list ("REST, RESTful") is a phrase from a sentence, not one tool
+        words = raw_clean.split()
+        if "," in raw_clean or len(words) > 3:
+            continue
+        if len(words) > 1 and any(w.islower() for w in words):
             continue
         raw_tokens, name_tokens = tokens(raw_clean), tokens(name)
         if not tokens_overlap(raw_tokens, name_tokens) and not is_acronym_of(
