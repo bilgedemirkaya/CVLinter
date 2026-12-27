@@ -40,28 +40,24 @@ export function ScoreCard({ score }: { score: ParseScore }) {
   }
 
   return (
-    <section className="mb-8 rounded-lg border border-line bg-surface p-6">
+    <section className="rounded-lg border border-line bg-surface p-6">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="shrink-0 sm:w-44">
-          <h3 className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-            Read score
-          </h3>
           <p className="font-mono text-5xl font-semibold tabular-nums text-ink">
             {score.overall}
             <span className="ml-1 text-2xl font-normal text-ink-faint">
               /100
             </span>
           </p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-faint">
-            How much of your CV hiring software reads correctly. Not how good
-            your CV is.
+          <p className="mt-2 text-xs text-ink-faint">
+            read correctly ·{" "}
+            <Link
+              href="/guide#score"
+              className="text-accent hover:text-accent-hover"
+            >
+              how
+            </Link>
           </p>
-          <Link
-            href="/guide#score"
-            className="mt-3 inline-block font-mono text-xs text-accent hover:text-accent-hover"
-          >
-            how this is calculated →
-          </Link>
         </div>
 
         <div className="min-w-0 flex-1 space-y-3">
@@ -80,7 +76,7 @@ export function ScoreCard({ score }: { score: ParseScore }) {
                     onClick={() => toggle(section.section)}
                     className="w-24 shrink-0 text-left text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
-                    {expanded.has(section.section) ? "hide" : `why not 100? ▸`}
+                    {expanded.has(section.section) ? "hide" : "why?"}
                   </button>
                 ) : (
                   <span className="w-24 shrink-0" aria-hidden />

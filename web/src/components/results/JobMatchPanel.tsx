@@ -23,33 +23,24 @@ import type { LineRef } from "./ExportPreview";
    are decided by the server and checked against the cited lines, so a row
    never claims more than the CV shows. */
 
-const GROUPS: Record<
-  MatchStatus,
-  { label: string; meaning: string; tone: string }
-> = {
+const GROUPS: Record<MatchStatus, { label: string; tone: string }> = {
   have: {
     label: "You have it",
-    meaning: "A line from your work shows it.",
     tone: "border-good/40 bg-good/10 text-good",
   },
   close: {
     label: "Close match",
-    meaning: "You've used something similar.",
     tone: "border-info/40 bg-info/10 text-info",
   },
   listed: {
     label: "Listed, not shown",
-    meaning: "It's in your skills or summary, but no work line shows it.",
     tone: "border-warn/40 bg-warn/10 text-warn",
   },
   missing: {
     label: "Not in your CV",
-    meaning: "Nothing in your CV mentions it.",
     tone: "border-error/40 bg-error/10 text-error",
   },
 };
-
-const ORDER: MatchStatus[] = ["have", "close", "listed", "missing"];
 
 function Proof({ row }: { row: MatchedAsk }) {
   return (
@@ -92,15 +83,13 @@ function WhereToFocus({ match }: { match: JobMatch }) {
   if (focus.length === 0) {
     return (
       <p className="mt-4 text-sm text-ink-soft">
-        Your CV covers everything this job requires. Go apply.
+        You have everything it requires. Go apply.
       </p>
     );
   }
   return (
     <div className="mt-5 rounded-md border border-line bg-base px-4 py-3">
-      <p className="text-sm font-medium text-ink">
-        To become a stronger candidate for this role
-      </p>
+      <p className="text-sm font-medium text-ink">What to work on</p>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm leading-relaxed text-ink-soft">
         {focus.map((row) => (
           <li key={row.ask}>
@@ -118,20 +107,19 @@ const READINESS: Record<
 > = {
   apply: {
     label: "Apply",
-    meaning: "Your CV covers most of what this job asks for.",
+    meaning: "You fit most of it.",
     bar: "bg-good",
     text: "text-good",
   },
   stretch: {
     label: "Stretch",
-    meaning:
-      "You cover part of it. Worth applying if you can close a gap or two.",
+    meaning: "You fit some of it.",
     bar: "bg-warn",
     text: "text-warn",
   },
   mismatch: {
     label: "Mismatch",
-    meaning: "Most of what this job asks for isn't in your CV yet.",
+    meaning: "You fit little of it so far.",
     bar: "bg-error",
     text: "text-error",
   },
@@ -174,15 +162,17 @@ function ReadinessBar({
           />
         ))}
       </div>
-      <p className="mt-2 text-sm text-ink">{look.meaning}</p>
-      <p className="mt-1 text-xs text-ink-faint">
-        An estimate from the table below, not a prediction.{" "}
-        <a
-          href="/guide#job-match"
-          className="text-accent hover:text-accent-hover"
-        >
-          How it&rsquo;s worked out
-        </a>
+      <p className="mt-2 text-sm text-ink">
+        {look.meaning}{" "}
+        <span className="text-xs text-ink-faint">
+          An estimate.{" "}
+          <a
+            href="/guide#job-match"
+            className="text-accent hover:text-accent-hover"
+          >
+            How
+          </a>
+        </span>
       </p>
     </div>
   );
@@ -211,21 +201,23 @@ function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
         ? rolePay(job.country_code, job.years, job.city)
         : null;
     if (!typical) {
-      return <p className="text-sm text-ink-soft">This post lists no pay.</p>;
+      return <p className="text-sm text-ink-soft">No pay listed.</p>;
     }
     const [low, high] = typical.range;
     return (
       <p className="text-sm text-ink-soft">
-        This post lists no pay. Developers with {typical.band} years in{" "}
-        {job.city ?? countryInSentence(job.country_code!)} typically earn{" "}
+        No pay listed. Typical in{" "}
+        {job.city ?? countryInSentence(job.country_code!)}:{" "}
         <span className="text-ink">
           {money(low, typical.currency)} to {money(high, typical.currency)}
         </span>{" "}
-        a year (a rough estimate from the{" "}
-        <a href="/guide#pay" className="text-accent hover:text-accent-hover">
-          Stack Overflow survey
+        a year{" "}
+        <a
+          href="/guide#pay"
+          className="text-xs text-accent hover:text-accent-hover"
+        >
+          (estimate)
         </a>
-        ).
       </p>
     );
   }
@@ -235,12 +227,7 @@ function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
       : `${money(pay.low, pay.currency)} to ${money(pay.high, pay.currency)}`;
   return (
     <p className="text-sm text-ink-soft">
-      This post lists <span className="text-ink">{range}</span>{" "}
-      {PERIOD[pay.period]}. Compare it with{" "}
-      <a href="#pay" className="text-accent hover:text-accent-hover">
-        your range in step 2
-      </a>
-      .
+      Pay: <span className="text-ink">{range}</span> {PERIOD[pay.period]}
     </p>
   );
 }
@@ -281,18 +268,14 @@ function Tailoring({
   if (steps.length === 0) return null;
   return (
     <div className="mt-6">
-      <p className="text-sm font-medium text-ink">
-        Tailor your CV for this role
-      </p>
-      <p className="mt-1 text-xs text-ink-faint">
-        These only move, cut or point at your own lines. We never write for you.
-      </p>
+      <p className="text-sm font-medium text-ink">Tailor your CV</p>
       <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-base">
         {steps.map((step) => {
           const key = `${step.kind}|${step.where}|${step.title}|${step.source ?? ""}`;
           return (
             <li
               key={key}
+              title={step.reason}
               className="flex items-start justify-between gap-4 px-4 py-3"
             >
               <div className="min-w-0 text-sm">
@@ -302,7 +285,6 @@ function Tailoring({
                     &ldquo;{clip(step.source)}&rdquo;
                   </p>
                 )}
-                <p className="mt-1 text-xs text-ink-faint">{step.reason}</p>
               </div>
               <StepAction
                 step={step}
@@ -400,7 +382,7 @@ function StepAction({
       className={stepButton}
       onClick={() => onFocusLine({ where: step.where, source })}
     >
-      open the line
+      edit
     </button>
   );
 }
@@ -420,11 +402,7 @@ function PeopleToContact({ job }: { job: JobFacts }) {
   return (
     <div className="mt-6">
       <p className="text-sm font-medium text-ink">Reach out</p>
-      <p className="mt-1 text-xs text-ink-faint">
-        A short, specific message to someone on the team can get your
-        application read sooner.
-      </p>
-      <ul className="mt-3 space-y-1.5 text-sm text-ink-soft">
+      <ul className="mt-2 space-y-1.5 text-sm text-ink-soft">
         {job.contacts.map((person) => (
           <li key={person.name}>
             <span className="text-ink">{person.name}</span>
@@ -451,7 +429,6 @@ function PeopleToContact({ job }: { job: JobFacts }) {
         ))}
         {job.contacts.length === 0 && job.company && (
           <li>
-            The post names no one.{" "}
             <a
               href={linkedInSearch(`${job.company} recruiter`)}
               target="_blank"
@@ -469,12 +446,12 @@ function PeopleToContact({ job }: { job: JobFacts }) {
 
 function Summary({ match }: { match: JobMatch }) {
   const total = match.asks.length;
-  const parts = [
-    `You have ${match.have} of the ${total} things this job asks for.`,
-    match.close > 0 &&
-      `${match.close} more ${match.close === 1 ? "is a close match" : "are close matches"}.`,
-  ].filter(Boolean);
-  return <p className="text-sm text-ink">{parts.join(" ")}</p>;
+  const close = match.close > 0 ? `, plus ${match.close} close` : "";
+  return (
+    <p className="text-sm text-ink">
+      You have {match.have} of {total} things it asks for{close}.
+    </p>
+  );
 }
 
 export function JobMatchPanel({
@@ -531,8 +508,7 @@ export function JobMatchPanel({
     <section className="rounded-lg border border-line bg-surface p-6">
       {!match && (
         <p className="mb-4 text-sm text-ink-soft">
-          Paste a job post. We list what it asks for, show where your CV covers
-          it, and what to change for this role.
+          Paste a job post to see how you fit.
         </p>
       )}
 
@@ -546,7 +522,7 @@ export function JobMatchPanel({
             value={jdText}
             onChange={(e) => setJdText(e.target.value)}
             rows={8}
-            placeholder="Paste the whole job post here"
+            placeholder="Paste the job post"
             className="w-full rounded-md border border-line bg-base px-3 py-2 text-sm text-ink placeholder:text-ink-faint focus:border-accent focus:outline-none"
           />
           <div className="mt-3 flex items-center gap-4">
@@ -559,9 +535,7 @@ export function JobMatchPanel({
               {loading ? "comparing…" : "compare"}
             </button>
             {loading && (
-              <span className="text-sm text-ink-soft">
-                Reading the post. Usually under 20 seconds.
-              </span>
+              <span className="text-sm text-ink-soft">About 20 seconds.</span>
             )}
           </div>
         </>
@@ -573,7 +547,7 @@ export function JobMatchPanel({
         <>
           {fixesKey !== matchedFixes && (
             <div className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm text-ink">
-              <span>You&apos;ve changed your CV since this check.</span>
+              <span>Your CV changed.</span>
               <button
                 type="button"
                 onClick={compare}
@@ -600,19 +574,6 @@ export function JobMatchPanel({
           />
           <WhereToFocus match={match} />
           <PeopleToContact job={match.job} />
-
-          <ul className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-            {ORDER.map((status) => (
-              <li key={status} className="text-ink-soft">
-                <span
-                  className={`mr-2 inline-block rounded border px-1.5 py-0.5 font-mono text-xs ${GROUPS[status].tone}`}
-                >
-                  {GROUPS[status].label}
-                </span>
-                {GROUPS[status].meaning}
-              </li>
-            ))}
-          </ul>
 
           <table className="mt-6 w-full table-fixed border-collapse text-left text-sm">
             <thead>

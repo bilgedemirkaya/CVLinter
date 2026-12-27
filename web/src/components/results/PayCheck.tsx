@@ -6,8 +6,6 @@ import type { PayInputs } from "@/lib/api";
 import {
   PAY_COUNTRIES,
   PAY_SOURCE,
-  bandLabel,
-  countryInSentence,
   countryName,
   currencyOf,
   estimatePay,
@@ -51,28 +49,19 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
     : null;
 
   return (
-    <section className="mb-8 rounded-lg border border-line bg-surface p-6">
-      <h3 className="font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-        What you could ask for next
-      </h3>
-
-      <div className="mt-3 min-h-[4.5rem]">
+    <section className="rounded-lg border border-line bg-surface p-6">
+      <div className="min-h-[4rem]">
         {!country && (
-          <p className="text-sm text-ink-soft">
-            Pick your country to see a range.
-          </p>
+          <p className="text-sm text-ink-soft">Pick your country.</p>
         )}
         {estimate?.kind === "too-early" && (
           <p className="text-sm text-ink-soft">
-            Less than a year of work is too early for a range. Add your current
-            pay below, or check back after your first year.
+            Too early for a range. Add your pay below.
           </p>
         )}
         {estimate?.kind === "no-data" && (
           <p className="text-sm text-ink-soft">
-            Not enough survey answers for this country at {years}{" "}
-            {years === 1 ? "year" : "years"}. Add your current pay below to see
-            a range.
+            Not enough data here. Add your pay below.
           </p>
         )}
         {estimate?.kind === "estimate" && (
@@ -84,30 +73,12 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
                 a year
               </span>
             </p>
-            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              {estimate.basis.from === "own" ? (
-                <>
-                  Your {formatPay(estimate.basis.pay, estimate.currency)} plus
-                  the 10% to 40% raise people usually get when they change jobs.
-                </>
-              ) : (
-                <>
-                  Developers in {countryInSentence(country)} with{" "}
-                  {bandLabel(estimate.basis.band)} usually earn{" "}
-                  {formatPay(estimate.basis.range[0], estimate.currency)} to{" "}
-                  {formatPay(estimate.basis.range[1], estimate.currency)}
-                  {bigCity ? " in a big city" : ""}. Changing jobs usually
-                  brings a 10% to 40% raise on top.
-                </>
-              )}
+            <p className="mt-2 text-sm text-ink-soft">
+              {estimate.basis.from === "own"
+                ? `Your ${formatPay(estimate.basis.pay, estimate.currency)}`
+                : `Typical now: ${formatPay(estimate.basis.range[0], estimate.currency)} to ${formatPay(estimate.basis.range[1], estimate.currency)}`}
+              , plus the 10% to 40% people usually get for changing jobs.
             </p>
-            {estimate.later && (
-              <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                Keep going: with {bandLabel(estimate.later.band)}, it&apos;s{" "}
-                {formatPay(estimate.later.range[0], estimate.currency)} to{" "}
-                {formatPay(estimate.later.range[1], estimate.currency)} here.
-              </p>
-            )}
           </>
         )}
       </div>
@@ -133,7 +104,7 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
         </label>
 
         <div className="flex items-center gap-2">
-          <span id="pay-years">Years of experience</span>
+          <span id="pay-years">Years</span>
           <button
             onClick={() => setYears((y) => Math.max(0, y - 1))}
             disabled={years === 0}
@@ -168,7 +139,7 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
         </label>
 
         <label className="flex items-center gap-2">
-          Current pay{currency ? ` (${currency})` : ""}
+          Your pay{currency ? ` (${currency})` : ""}
           <input
             inputMode="numeric"
             value={payText}
@@ -180,11 +151,10 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        A rough guess, not an offer: the company and how you negotiate matter
-        more than any table. Your pay stays in your browser. Data: {PAY_SOURCE}{" "}
+        A rough guess. Your pay stays in your browser. Data: {PAY_SOURCE}{" "}
         (ODbL).{" "}
         <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
-          how this works →
+          How
         </Link>
       </p>
     </section>

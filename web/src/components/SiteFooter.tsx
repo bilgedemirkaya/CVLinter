@@ -5,8 +5,7 @@ export function SiteFooter() {
     <footer className="mt-auto border-t border-line">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-relaxed text-ink-faint">
-          Built by a fellow engineer who looks for jobs and a working tech
-          recruiter who hires engineers.
+          Built by an engineer and a tech recruiter.
         </p>
         <div className="flex shrink-0 items-center gap-4 font-mono text-xs tracking-[0.02em] text-ink-faint">
           <Link

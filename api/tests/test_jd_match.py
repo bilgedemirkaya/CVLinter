@@ -331,7 +331,7 @@ def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
     assert kinds["move-up"].order[0] == "Built payment APIs in Python"
     assert kinds["move-up"].source == "Built payment APIs in Python"
     assert kinds["ask"].source == "Moved the event pipeline to a queue"
-    assert kinds["ask"].title == "Did you use Kafka here?"
+    assert kinds["ask"].title == "Used Kafka here?"
     # the last bullet nothing cites; the cut never touches a cited one
     assert kinds["cut"].source == "Ran weekly demos for sales"
 

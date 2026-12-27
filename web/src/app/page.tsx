@@ -22,7 +22,6 @@ import {
   ExportPreview,
   type LineRef,
 } from "@/components/results/ExportPreview";
-import { VerdictLine } from "@/components/results/VerdictLine";
 import { JobMatchPanel } from "@/components/results/JobMatchPanel";
 import { PayCheck } from "@/components/results/PayCheck";
 import { HeroLint } from "@/components/HeroLint";
@@ -35,21 +34,6 @@ type State =
   | { status: "done"; filename: string; result: ParseResponse };
 
 // What happens after an upload, in the order the report shows it.
-const STEPS: [string, string][] = [
-  [
-    "Upload and fix",
-    "See what hiring software reads from your CV, and fix each problem in place.",
-  ],
-  [
-    "See what you could earn",
-    "A rough pay range for your next job, from your experience and where you live.",
-  ],
-  [
-    "Aim it at a job",
-    "Paste a job post. See how ready you are and what to change for that role.",
-  ],
-];
-
 // The report is one story told in four steps, top to bottom.
 function StepHeading({
   n,
@@ -63,9 +47,9 @@ function StepHeading({
   return (
     <h2
       id={id}
-      className="mb-4 mt-12 flex scroll-mt-6 items-baseline gap-3 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+      className="mb-4 mt-14 flex scroll-mt-6 items-baseline gap-3 text-lg font-semibold text-ink"
     >
-      <span className="text-accent">{n}</span>
+      <span className="font-mono text-sm font-normal text-ink-faint">{n}</span>
       {title}
     </h2>
   );
@@ -323,33 +307,16 @@ export default function Home() {
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-5xl" : "max-w-2xl"}`}
+      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-5xl" : "flex max-w-2xl flex-col justify-center pb-24"}`}
     >
       {!showReport && (
         <>
           <header className="mb-8">
             <HeroLint />
             <p className="mt-4 text-base text-ink-soft">
-              Built for software engineers. Free to use.
+              For software engineers. Free.
             </p>
           </header>
-
-          <ol className="mb-8 grid gap-3 sm:grid-cols-3">
-            {STEPS.map(([title, body], i) => (
-              <li
-                key={title}
-                className="rounded-lg border border-line bg-surface px-4 py-3"
-              >
-                <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
-                  {i + 1}
-                </p>
-                <p className="mt-1 text-sm font-medium text-ink">{title}</p>
-                <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-                  {body}
-                </p>
-              </li>
-            ))}
-          </ol>
 
           <UploadZone
             onFile={handleFile}
@@ -357,7 +324,7 @@ export default function Home() {
             disabled={state.status === "parsing" || done}
           />
           <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
-            Nothing is stored. Your CV is read in memory, then deleted.
+            Nothing is stored.
           </p>
           <p className="mt-2 text-center">
             <button
@@ -365,7 +332,7 @@ export default function Home() {
               disabled={state.status === "parsing"}
               className="font-mono text-xs tracking-[0.02em] text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
             >
-              no CV handy? see a sample report →
+              see a sample report →
             </button>
           </p>
 
@@ -375,15 +342,12 @@ export default function Home() {
                 <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
                 <p className="text-sm text-ink-soft">
                   Reading{" "}
-                  <span className="font-mono text-ink">{state.filename}</span>{" "}
-                  the way hiring software would. Usually under 30 seconds.
+                  <span className="font-mono text-ink">{state.filename}</span>.
+                  About 30 seconds.
                 </p>
               </div>
               <div className="mt-6 rounded-lg border border-line bg-surface p-5">
-                <p className="mb-4 text-sm text-ink-soft">
-                  While you wait: two optional questions. Your answers change
-                  which checks run.
-                </p>
+                <p className="mb-4 text-sm text-ink-soft">Optional:</p>
                 <ProfileQuestions value={profile} onChange={changeProfile} />
               </div>
             </div>
@@ -415,7 +379,7 @@ export default function Home() {
                     </span>
                   </>
                 ) : (
-                  "no level or role set"
+                  "level and role not set"
                 )}{" "}
                 <button
                   type="button"
@@ -446,28 +410,6 @@ export default function Home() {
             )}
           </header>
           <StepHeading n={1} title="What software reads" id="reads" />
-          <div className="mb-6">
-            <VerdictLine
-              signals={state.result.findings.filter((f) => f.lane === "parse")}
-            />
-            {/* Live progress: wording fixes land in the download, so the
-                  tally moves as they're approved (the parse score measures
-                  the uploaded file and doesn't). */}
-            <p className="mt-1 font-mono text-xs tracking-[0.02em] text-ink-faint">
-              <span className="tabular-nums">
-                {state.result.findings.length}
-              </span>{" "}
-              {state.result.findings.length === 1 ? "thing" : "things"} to look
-              at
-              {fixes.length > 0 && (
-                <span className="text-good">
-                  {" "}
-                  · <span className="tabular-nums">{fixes.length}</span> fixed
-                  in your download
-                </span>
-              )}
-            </p>
-          </div>
           {state.result.score && (
             <div id="score" className="scroll-mt-6">
               <ScoreCard score={state.result.score} />

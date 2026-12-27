@@ -83,9 +83,7 @@ function bandFor(country: Country, years: number) {
     const [lo, hi = Infinity] = k.replace("+", "").split("-").map(Number);
     return whole >= lo && whole <= hi;
   });
-  return key
-    ? { key, band: country.bands[key], index: keys.indexOf(key) }
-    : null;
+  return key ? { key, band: country.bands[key] } : null;
 }
 
 const round = (value: number) => Math.round(value / 1000) * 1000;
@@ -113,8 +111,6 @@ export type PayEstimate =
             answers: number;
             band: string;
           };
-      // the band above, for "keep going"
-      later: { band: string; range: [number, number] } | null;
     };
 
 function cityAdjusted(range: number[], bigCity: boolean): [number, number] {
@@ -133,14 +129,6 @@ export function estimatePay(input: PayInput): PayEstimate {
   ];
 
   const found = bandFor(country, input.years);
-  const keys = Object.keys(country.bands);
-  const above = found ? keys[found.index + 1] : undefined;
-  const later = above
-    ? {
-        band: above,
-        range: cityAdjusted(country.bands[above].range, input.bigCity),
-      }
-    : null;
 
   if (input.currentPay && input.currentPay > 0) {
     return {
@@ -148,7 +136,6 @@ export function estimatePay(input: PayInput): PayEstimate {
       currency: country.currency,
       next: raise([input.currentPay, input.currentPay]),
       basis: { from: "own", pay: input.currentPay },
-      later,
     };
   }
   if (input.years < 1) return { kind: "too-early" };
@@ -164,7 +151,6 @@ export function estimatePay(input: PayInput): PayEstimate {
       answers: found.band.answers,
       band: found.key,
     },
-    later,
   };
 }
 
@@ -196,10 +182,6 @@ export function parsePay(text: string): number | null {
   return amount > 0 ? amount : null;
 }
 
-export function bandLabel(band: string): string {
-  return band.endsWith("+") ? `${band.slice(0, -1)}+ years` : `${band} years`;
-}
-
 // Typical pay for a job, from the post's country, city and years: the
 // survey's middle half for that band. No raise on top: this is what the
 // role pays, not what to ask for. Null when the survey can't say.
@@ -207,7 +189,7 @@ export function rolePay(
   country: string,
   years: number,
   city: string | null,
-): { currency: string; range: [number, number]; band: string } | null {
+): { currency: string; range: [number, number] } | null {
   const data = COUNTRIES[country];
   if (!data) return null;
   const found = bandFor(data, Math.max(1, years));
@@ -215,6 +197,5 @@ export function rolePay(
   return {
     currency: data.currency,
     range: cityAdjusted(found.band.range, isBigCity(country, city)),
-    band: found.key,
   };
 }
