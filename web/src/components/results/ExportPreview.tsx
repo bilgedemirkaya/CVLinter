@@ -377,6 +377,21 @@ function leadingFixResolved(finding: Finding, fixes: ApprovedFix[]): boolean {
   );
 }
 
+// A contact detail the software couldn't find has an empty "+ phone" slot
+// in the document; its problem sits on that slot and its fix opens it.
+const ADD_SLOT_FOR: Record<string, string> = {
+  "missing-name": "__add-name__",
+  "missing-email": "__add-email__",
+  "missing-phone": "__add-phone__",
+  "missing-location": "__add-location__",
+};
+
+// Gone once the user has filled the slot in.
+function addedResolved(finding: Finding, fixes: ApprovedFix[]): boolean {
+  const slot = ADD_SLOT_FOR[finding.rule];
+  return !!slot && fixes.some((f) => f.original === slot && f.revised);
+}
+
 function quickFixLabel(fix: LineQuickFix): string {
   return fix.rule === "typo"
     ? `fix: ${fix.find} \u2192 ${fix.replace}`
@@ -402,6 +417,11 @@ function transformToProblems(
   const lines = [...doc.querySelectorAll<HTMLElement>("[data-source]")];
 
   const lineFor = (finding: Finding): HTMLElement | null => {
+    const slot = ADD_SLOT_FOR[finding.rule];
+    if (slot) {
+      const empty = lines.find((el) => el.dataset.source === slot);
+      if (empty) return empty;
+    }
     if (finding.detected_value) {
       const bySlice = lines.find(
         (el) =>
@@ -463,6 +483,9 @@ function transformToProblems(
       : finding.message;
     const rules = target.dataset.probRule;
     target.dataset.probRule = rules ? `${rules},${finding.rule}` : finding.rule;
+    if (ADD_SLOT_FOR[finding.rule] && target.classList.contains("add-slot")) {
+      target.dataset.probAdd = finding.rule.replace("missing-", "");
+    }
     if (finding.fix_hint && !target.dataset.probFix) {
       target.dataset.probFix = finding.fix_hint;
     }
@@ -622,6 +645,8 @@ export function ExportPreview({
   onEdit,
   onReorder,
   onToggleIgnore,
+  matchOpen,
+  onToggleMatch,
 }: {
   result: ParseResponse;
   fixes: ApprovedFix[];
@@ -637,6 +662,9 @@ export function ExportPreview({
   onEdit: (fix: ApprovedFix) => void;
   onReorder: (order: string[]) => void;
   onToggleIgnore: (key: string) => void;
+  // the job match panel beside the CV
+  matchOpen: boolean;
+  onToggleMatch: () => void;
 }) {
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -663,7 +691,8 @@ export function ExportPreview({
     (f) =>
       !deletedText.has(f.detected_value) &&
       !(f.rule === "typo" && typoResolved(f.detected_value, fixes)) &&
-      !leadingFixResolved(f, fixes),
+      !leadingFixResolved(f, fixes) &&
+      !addedResolved(f, fixes),
   );
   const visibleProblems = liveFindings.filter(
     (f) => !ignored.has(findingKey(f)),
@@ -783,6 +812,14 @@ export function ExportPreview({
           if (tipRef.current) tipRef.current.style.display = "none";
           return;
         }
+        // problems view: "add phone" opens the empty slot for typing
+        if (target?.closest?.("[data-add]")) {
+          event.preventDefault();
+          if (tipRef.current) tipRef.current.style.display = "none";
+          const slot = tipLineRef.current;
+          if (slot) beginEdit(slot);
+          return;
+        }
         // diff view: inline revert buttons on changed lines
         const revertBtn = target?.closest?.(
           "[data-revert]",
@@ -867,6 +904,14 @@ export function ExportPreview({
           button.textContent = quickFixLabel(fix);
           actions.appendChild(button);
         });
+        if (line.dataset.probAdd) {
+          const add = document.createElement("button");
+          add.type = "button";
+          add.className = "tip-quick";
+          add.setAttribute("data-add", "");
+          add.textContent = `add ${line.dataset.probAdd}`;
+          actions.appendChild(add);
+        }
         tipLineRef.current = line;
         const ignore = document.createElement("button");
         ignore.type = "button";
@@ -1198,6 +1243,14 @@ export function ExportPreview({
               hasChanges={fixes.length > 0}
               onChange={setViewMode}
             />
+            <button
+              type="button"
+              onClick={onToggleMatch}
+              aria-expanded={matchOpen}
+              className={`shrink-0 rounded-md px-4 py-2 font-mono text-sm font-medium transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base ${matchOpen ? "border border-accent bg-accent/10 text-accent" : "bg-accent text-white hover:bg-accent-hover"}`}
+            >
+              {matchOpen ? "close match" : "match a job"}
+            </button>
             <button
               onClick={onDownload}
               disabled={exporting}

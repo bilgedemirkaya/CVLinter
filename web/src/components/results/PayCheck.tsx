@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { PayInputs } from "@/lib/api";
+import type { Level, PayInputs } from "@/lib/api";
 import {
   PAY_COUNTRIES,
   PAY_SOURCE,
+  countryInSentence,
   countryName,
   currencyOf,
   estimatePay,
@@ -14,11 +15,10 @@ import {
   parsePay,
 } from "@/lib/pay";
 
-/* "What you could ask for next": a rough pay range from the CV's years of
-   experience and location, or from the user's own pay if they type it.
-   Everything here runs in the browser; the inputs start from what the CV
-   says and the user can change any of them. A rough guess for fun and
-   motivation, and the copy says so. */
+/* "Aim for": the upper bracket of what someone like you earns after a job
+   switch, from the CV's years and location, or from the user's own pay if
+   they type it. A goal to motivate, not a prediction, and the copy says
+   so. Everything runs in the browser; the user can change every input. */
 
 const FIELD =
   "rounded-md border border-line bg-base px-2 py-1 font-mono text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -26,11 +26,51 @@ const FIELD =
 const STEP =
   "h-7 w-7 rounded-md border border-line font-mono text-sm text-ink-soft transition-colors duration-120 ease-out hover:bg-elevated hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-40";
 
+const LEVEL_NAME: Record<Level, string> = {
+  junior: "Junior",
+  mid: "Mid-level",
+  senior: "Senior",
+  staff: "Staff",
+};
+
+// The level the user picked, or the one their years suggest.
+function levelFor(level: Level | null, years: number): Level {
+  if (level) return level;
+  if (years >= 10) return "staff";
+  if (years >= 6) return "senior";
+  if (years >= 3) return "mid";
+  return "junior";
+}
+
+// The hiring year a search starting now lands in: late in the year, that's
+// next year.
+function targetYear(): number {
+  const now = new Date();
+  return now.getFullYear() + (now.getMonth() >= 9 ? 1 : 0);
+}
+
+// The CV's city when it's in the chosen country and counts as big;
+// otherwise the country.
+function placeName(country: string, bigCity: boolean, inputs: PayInputs) {
+  const inCountry = countryInSentence(country);
+  if (!bigCity) return inCountry;
+  if (inputs.city && inputs.country_code === country) {
+    return inputs.city.split(",")[0].trim();
+  }
+  return `big cities in ${inCountry}`;
+}
+
 const SORTED_COUNTRIES = [...PAY_COUNTRIES].sort((a, b) =>
   countryName(a).localeCompare(countryName(b)),
 );
 
-export function PayCheck({ inputs }: { inputs: PayInputs }) {
+export function PayCheck({
+  inputs,
+  level,
+}: {
+  inputs: PayInputs;
+  level: Level | null;
+}) {
   const startCountry =
     inputs.country_code && PAY_COUNTRIES.includes(inputs.country_code)
       ? inputs.country_code
@@ -66,18 +106,17 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
         )}
         {estimate?.kind === "estimate" && (
           <>
+            <p className="text-sm text-ink-soft">Aim for</p>
             <p className="font-mono text-3xl font-semibold tabular-nums text-ink">
-              {formatPay(estimate.next[0], estimate.currency)} to{" "}
-              {formatPay(estimate.next[1], estimate.currency)}
+              {formatPay(estimate.aim[0], estimate.currency)} to{" "}
+              {formatPay(estimate.aim[1], estimate.currency)}
               <span className="ml-2 text-base font-normal text-ink-faint">
                 a year
               </span>
             </p>
-            <p className="mt-2 text-sm text-ink-soft">
-              {estimate.basis.from === "own"
-                ? `Your ${formatPay(estimate.basis.pay, estimate.currency)}`
-                : `Typical now: ${formatPay(estimate.basis.range[0], estimate.currency)} to ${formatPay(estimate.basis.range[1], estimate.currency)}`}
-              , plus the 10% to 40% people usually get for changing jobs.
+            <p className="mt-1 text-sm text-ink-soft">
+              {LEVEL_NAME[levelFor(level, years)]} roles in{" "}
+              {placeName(country, bigCity, inputs)}, {targetYear()}.
             </p>
           </>
         )}
@@ -151,8 +190,8 @@ export function PayCheck({ inputs }: { inputs: PayInputs }) {
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        A rough guess. Your pay stays in your browser. Data: {PAY_SOURCE}{" "}
-        (ODbL).{" "}
+        The top of the market plus a job-switch raise. A rough goal, not an
+        offer. Your pay stays in your browser. Data: {PAY_SOURCE} (ODbL).{" "}
         <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
           How
         </Link>

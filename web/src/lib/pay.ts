@@ -14,7 +14,10 @@ import payTable from "@/data/pay-table.json";
       the high end. That's our assumption, not data, and /guide says so. */
 
 export const CITY_BUMP = [0.1, 0.15] as const;
+// A job switch usually brings 10% to 40%. The aim is the upper part of
+// that: from 25% on your own pay, up to 40% on the market's top quarter.
 export const SWITCH_RAISE = [0.1, 0.4] as const;
+export const AIM_FROM_OWN_PAY = 0.25;
 
 type Band = { range: number[]; answers: number };
 type Country = { currency: string; bands: Record<string, Band> };
@@ -101,16 +104,11 @@ export type PayEstimate =
   | {
       kind: "estimate";
       currency: string;
-      next: [number, number];
-      // where the next range started from
+      // what to aim for in the next job: the upper bracket
+      aim: [number, number];
       basis:
         | { from: "own"; pay: number }
-        | {
-            from: "survey";
-            range: [number, number];
-            answers: number;
-            band: string;
-          };
+        | { from: "survey"; answers: number; band: string };
     };
 
 function cityAdjusted(range: number[], bigCity: boolean): [number, number] {
@@ -123,34 +121,29 @@ function cityAdjusted(range: number[], bigCity: boolean): [number, number] {
 export function estimatePay(input: PayInput): PayEstimate {
   const country = COUNTRIES[input.country];
   if (!country) return { kind: "no-data" };
-  const raise = (base: [number, number]): [number, number] => [
-    round(base[0] * (1 + SWITCH_RAISE[0])),
-    round(base[1] * (1 + SWITCH_RAISE[1])),
-  ];
-
   const found = bandFor(country, input.years);
 
   if (input.currentPay && input.currentPay > 0) {
     return {
       kind: "estimate",
       currency: country.currency,
-      next: raise([input.currentPay, input.currentPay]),
+      aim: [
+        round(input.currentPay * (1 + AIM_FROM_OWN_PAY)),
+        round(input.currentPay * (1 + SWITCH_RAISE[1])),
+      ],
       basis: { from: "own", pay: input.currentPay },
     };
   }
   if (input.years < 1) return { kind: "too-early" };
   if (!found) return { kind: "no-data" };
-  const base = cityAdjusted(found.band.range, input.bigCity);
+  // where the top quarter of developers like you starts, and that plus
+  // the top job-switch raise
+  const top = cityAdjusted(found.band.range, input.bigCity)[1];
   return {
     kind: "estimate",
     currency: country.currency,
-    next: raise(base),
-    basis: {
-      from: "survey",
-      range: base,
-      answers: found.band.answers,
-      band: found.key,
-    },
+    aim: [top, round(top * (1 + SWITCH_RAISE[1]))],
+    basis: { from: "survey", answers: found.band.answers, band: found.key },
   };
 }
 
