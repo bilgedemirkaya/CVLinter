@@ -7,6 +7,7 @@ during dev we upload the same files constantly.
 """
 
 import asyncio
+import datetime
 import hashlib
 import io
 import json
@@ -25,7 +26,12 @@ from fastapi import HTTPException
 
 from app.services.disk_cache import disk_cache_enabled
 
-PARSE_TIMEOUT_SECONDS = 180.0
+# Usually 10-30s. Past a minute the backup reader is the faster answer.
+PARSE_TIMEOUT_SECONDS = 60.0
+# Real Affinda calls a day (cache hits don't count), so a busy day can't
+# drain the account; past it, read_cv hands uploads to our own reader.
+# Counted per machine: prod runs one.
+DAILY_CAP = int(os.environ.get("AFFINDA_DAILY_CAP", "50"))
 
 logger = logging.getLogger("cvlinter.parser")
 
@@ -71,6 +77,16 @@ class AffindaParser:
         # Memory alone doesn't survive --reload restarts, and every lost cache
         # entry is a paid re-parse. A file per hash keeps dev credits intact.
         self._cache_dir = Path(os.environ.get("PARSE_CACHE_DIR", ".cache"))
+        self._calls_today: tuple[datetime.date, int] = (_today(), 0)
+
+    def _take_daily_slot(self) -> None:
+        day, calls = self._calls_today
+        if day != _today():
+            day, calls = _today(), 0
+        if calls >= DAILY_CAP:
+            logger.warning("affinda daily cap of %s reached", DAILY_CAP)
+            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+        self._calls_today = (day, calls + 1)
 
     def _cache_get(self, file_hash: str) -> dict[str, Any] | None:
         if file_hash in self._cache:
@@ -107,6 +123,7 @@ class AffindaParser:
         if (cached := self._cache_get(file_hash)) is not None:
             return cached
 
+        self._take_daily_slot()
         # The official client is sync (requests-based); keep it off the event loop.
         try:
             doc = await asyncio.wait_for(
@@ -210,6 +227,10 @@ def _document_to_dict(doc: Any) -> dict[str, Any]:
     if callable(serialize):
         return serialize(keep_readonly=True)
     return doc.as_dict()
+
+
+def _today() -> datetime.date:
+    return datetime.datetime.now(datetime.UTC).date()
 
 
 _parser: AffindaParser | None = None

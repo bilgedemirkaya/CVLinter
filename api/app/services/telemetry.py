@@ -16,7 +16,9 @@ from app.services.jd_match import JDMatchResult
 logger = logging.getLogger("cvlinter.telemetry")
 
 
-def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -> None:
+def log_parse_metrics(
+    parsed: ParseResponse, file_ext: str, parser: str, duration_s: float
+) -> None:
     try:
         score = parsed.score
         sections = (
@@ -30,9 +32,10 @@ def log_parse_metrics(parsed: ParseResponse, file_ext: str, duration_s: float) -
         )
         signals = ",".join(f"{k}:{v}" for k, v in sorted(signal_counts.items()))
         logger.info(
-            "parse_metrics file_type=%s score=%s grade=%s method=%s "
+            "parse_metrics file_type=%s parser=%s score=%s grade=%s method=%s "
             "sections=%s signals=%s advisories=%d duration=%.1fs",
             file_ext.lstrip("."),
+            parser,
             score.overall if score else "-",
             score.grade if score else "-",
             score.method_version if score else "-",

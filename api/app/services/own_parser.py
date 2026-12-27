@@ -2,8 +2,9 @@
 Haiku call and checked by code (structure_cv.py). Returns the same document
 shape as AffindaParser, so everything downstream is unchanged.
 
-Chosen with PARSER=own; Affinda stays the default until the side-by-side
-comparison (scripts/compare_parsers.py) says ours is as good. ROADMAP 6m.
+The backup when Affinda can't answer (read_cv.py), or the only reader with
+PARSER=own. Affinda stays first until the side-by-side comparison
+(scripts/compare_parsers.py) says ours is as good. ROADMAP 6m, 6n.
 """
 
 import asyncio
