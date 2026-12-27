@@ -7,7 +7,7 @@ A CV checker for software engineers. Like ESLint, but for your CV.
 1. **Upload your CV.** See what hiring software reads from it, and where it gets it wrong.
 2. **Fix it.** Problems are marked on the CV itself, the way a linter marks code. Typos and small things have a one-click fix. Everything else you edit in place.
 3. **See what you could earn.** A pay range for your level and city, from public survey data.
-4. **Match a job.** Paste a job post and get a table of what it asks for: what you have, what's close, what's missing, with the line from your CV that shows it.
+4. **Match a role.** Paste a job post and get a table of what it asks for: what you have, what's close, what's missing, with the line from your CV that shows it.
 5. **Download** a clean PDF that hiring software reads correctly.
 
 It never rewrites your CV with AI. The AI only classifies and points; every word on the CV is yours. Every check and every score is explained on the [guide](https://cvlinter.com/guide).

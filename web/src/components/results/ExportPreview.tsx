@@ -1252,7 +1252,7 @@ export function ExportPreview({
               aria-expanded={matchOpen}
               className={`shrink-0 rounded-md px-4 py-2 font-mono text-sm font-medium transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base ${matchOpen ? "border border-accent bg-accent/10 text-accent" : "bg-accent text-white hover:bg-accent-hover"}`}
             >
-              {matchOpen ? "close match" : "match a job"}
+              {matchOpen ? "close match" : "match a role"}
             </button>
             <button
               onClick={onDownload}
