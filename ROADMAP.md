@@ -430,6 +430,28 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6p — Haiku 4.5 to Haiku 5.5 (2026-12-27)
+
+- All three calls (job match, writing checks, backup reader) moved to
+  `claude-haiku-5-5`, a tenth of the per-token price. Thinking now counts
+  as output, so a call costs about a quarter to a fifth of before:
+  job match about $0.004, writing checks about $0.001, backup reader
+  about $0.002.
+- Measured on the 6 job-match pairs and the 33-CV corpus, against 4.5:
+  - Job match (medium effort): answers moved no more than a meaningless
+    prompt edit moves them. Where the two disagreed, 5.5 was usually the
+    stricter and right one (C++ isn't C; a Python daemon isn't systems
+    programming; research years aren't industry years).
+  - Writing checks (high effort): far fewer "no proof" flags on bullets
+    that do have a number. A new line in the prompt says present tense
+    describing what a system does is not a tense problem.
+  - Backup reader (medium effort): as good as 4.5 or better on every
+    field compared with Affinda.
+- Cost of the switch: slower. Job match about 26s (was 15s), writing
+  checks about 8s (was 2s), backup reader about 12s (was 8s).
+- 5.5 takes no temperature, so a rerun can differ slightly. Results are
+  cached by content, so the same visitor sees the same answer.
+
 ### 6o — Job-match prompt measured and trimmed (2026-12-27, jd-match/v15)
 
 - `scripts/eval_match.py`: runs fixed (CV, job post) pairs through the

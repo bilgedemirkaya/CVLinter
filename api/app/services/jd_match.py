@@ -13,7 +13,7 @@ model:
 - missing: nothing in the CV supports it
 
 Design, as in llm_lint: one structured Haiku call per (job post, CV) pair,
-temperature 0, cached by content hash + prompt version. The output schema
+medium effort, cached by content hash + prompt version. The output schema
 classifies and cites. It has no field for suggested wording or keywords, so
 the match can show a gap but can't paper over it.
 
@@ -47,10 +47,10 @@ from app.services.text_match import (
 
 logger = logging.getLogger("cvlinter.jd_match")
 
-MODEL = "claude-haiku-4-5-20251001"
-MATCH_TIMEOUT_SECONDS = 60.0
+MODEL = "claude-haiku-5-5"
+MATCH_TIMEOUT_SECONDS = 90.0
 PROMPT_VERSION = (
-    "jd-match/v15"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v16"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -447,8 +447,8 @@ def _classify(
     )
     response = client.messages.parse(
         model=MODEL,
-        max_tokens=4000,
-        temperature=0,
+        max_tokens=16000,  # thinking counts toward it
+        output_config={"effort": "medium"},
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": user_message}],
         output_format=MatchClassifications,

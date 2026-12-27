@@ -21,8 +21,8 @@ from app.services.extract import Extracted
 
 logger = logging.getLogger("cvlinter.structure_cv")
 
-MODEL = "claude-haiku-4-5-20251001"
-PROMPT_VERSION = "structure-cv/v3"  # cache key: bump when prompt OR checks change
+MODEL = "claude-haiku-5-5"
+PROMPT_VERSION = "structure-cv/v4"  # cache key: bump when prompt OR checks change
 MAX_TEXT_CHARS = 20_000  # a long CV is ~8k; this bounds a pasted novel
 
 
@@ -344,8 +344,8 @@ def classify(text: str) -> CVStructure:
     client = anthropic.Anthropic()
     response = client.messages.parse(
         model=MODEL,
-        max_tokens=8000,
-        temperature=0,
+        max_tokens=16000,  # thinking counts toward it
+        output_config={"effort": "medium"},
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": text[:MAX_TEXT_CHARS]}],
         output_format=CVStructure,
