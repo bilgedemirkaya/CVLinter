@@ -96,12 +96,12 @@ export function PayCheck({
         )}
         {estimate?.kind === "too-early" && (
           <p className="text-sm text-ink-soft">
-            Too early for a range. Add your pay below.
+            Too early for a range. Add your current pay below.
           </p>
         )}
         {estimate?.kind === "no-data" && (
           <p className="text-sm text-ink-soft">
-            Not enough data here. Add your pay below.
+            Not enough data here. Add your current pay below.
           </p>
         )}
         {estimate?.kind === "estimate" && (
@@ -178,7 +178,7 @@ export function PayCheck({
         </label>
 
         <label className="flex items-center gap-2">
-          Your pay{currency ? ` (${currency})` : ""}
+          Current pay{currency ? ` (${currency})` : ""}
           <input
             inputMode="numeric"
             value={payText}
@@ -191,7 +191,8 @@ export function PayCheck({
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
         The top of the market plus a job-switch raise. A rough goal, not an
-        offer. Your pay stays in your browser. Data: {PAY_SOURCE} (ODbL).{" "}
+        offer. Your current pay stays in your browser. Data: {PAY_SOURCE}{" "}
+        (ODbL).{" "}
         <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
           How
         </Link>

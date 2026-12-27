@@ -357,3 +357,19 @@ def test_writing_rules_without_one_right_answer_get_no_quick_fix():
         _doc(["Responsible for maintaining the payments dashboard every day"])
     )
     assert all(f.quick_fix is None for f in findings if f.rule != "typo")
+
+
+def test_summary_first_person_can_be_dropped_in_one_click():
+    from app.services.content_lint import drop_sentence_i
+
+    text = "I'm a backend engineer. I have built payment systems for 6 years."
+    fix = drop_sentence_i(text)
+    assert fix is not None
+    assert fix.find == text
+    assert fix.replace == "A backend engineer. Built payment systems for 6 years."
+
+
+def test_no_summary_quick_fix_when_my_would_remain():
+    from app.services.content_lint import drop_sentence_i
+
+    assert drop_sentence_i("I lead my team's platform work.") is None

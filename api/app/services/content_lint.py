@@ -135,6 +135,18 @@ def drop_leading_i(text: str) -> QuickFix | None:
     return QuickFix(find=match.group(0), replace=match.group(1).upper())
 
 
+_SENTENCE_I = re.compile(r"(^|[.!?]\s+)(?:I am|I'm|I've|I have|I)\s+(\w)")
+
+
+def drop_sentence_i(text: str) -> QuickFix | None:
+    """For a summary: drop "I", "I'm", "I am", "I've", "I have" where a
+    sentence starts, and only when that leaves no first person behind."""
+    fixed = _SENTENCE_I.sub(lambda m: m.group(1) + m.group(2).upper(), text)
+    if fixed == text or _FIRST_PERSON.search(fixed):
+        return None
+    return QuickFix(find=text, replace=fixed)
+
+
 class LineHit(BaseModel):
     """One deterministic rule firing on a single line of text."""
 
@@ -367,7 +379,7 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 summary[:60],
                 'Your summary uses "I" or "my".',
                 'CVs leave out "I" by convention. Writing it reads as unedited.',
-                quick_fix=drop_leading_i(summary),
+                quick_fix=drop_sentence_i(summary),
             )
         )
     return findings

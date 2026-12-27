@@ -351,7 +351,6 @@ export default function Home() {
                 </p>
               </div>
               <div className="mt-6 rounded-lg border border-line bg-surface p-5">
-                <p className="mb-4 text-sm text-ink-soft">Optional:</p>
                 <ProfileQuestions value={profile} onChange={changeProfile} />
               </div>
             </div>

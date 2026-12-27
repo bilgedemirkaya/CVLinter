@@ -476,8 +476,8 @@ export default function GuidePage() {
           answered.
         </li>
         <li>
-          <span className="text-ink">From your pay.</span> If you type it, the
-          range is your pay plus 25% to 40%.
+          <span className="text-ink">From your current pay.</span> If you type
+          it, the range is that plus 25% to 40%.
         </li>
         <li>
           <span className="text-ink">Big cities.</span> London, Berlin, New York
