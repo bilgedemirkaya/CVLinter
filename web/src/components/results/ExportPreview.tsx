@@ -373,7 +373,9 @@ function leadingFixResolved(finding: Finding, fixes: ApprovedFix[]): boolean {
     (f) =>
       f.revised &&
       f.original.slice(0, 60) === finding.detected_value &&
-      !f.revised.startsWith(quick.find),
+      (finding.rule === "first-person"
+        ? !/\b(I|my|My)\b/.test(f.revised)
+        : !f.revised.startsWith(quick.find)),
   );
 }
 
@@ -449,8 +451,9 @@ function transformToProblems(
       return doc.querySelector<HTMLElement>(".contact");
     }
     if (finding.field_path.startsWith("skills")) {
+      // a real skills line, never the "+ add a line" placeholder
       const skillLines = doc.querySelectorAll<HTMLElement>(
-        ".skills [data-source]",
+        ".skills [data-source]:not(.add-slot)",
       );
       return skillLines[skillLines.length - 1] ?? null;
     }

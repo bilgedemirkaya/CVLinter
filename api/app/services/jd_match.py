@@ -49,7 +49,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
 PROMPT_VERSION = (
-    "jd-match/v11"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v12"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -190,6 +190,7 @@ class JobFacts(BaseModel):
     years: int | None = None  # stated, or implied by the title's level
     contacts: list[JobContact] = []
     emails: list[str] = []
+    work_mode: str | None = None  # "Remote", "Hybrid, 3 days a week in office"
 
 
 class JDMatchResult(BaseModel):
@@ -518,6 +519,26 @@ def _states_years(years: int, jd_text: str) -> bool:
     return bool(re.search(rf"\b{years}\s*\+?\s*(?:years|yrs)", jd_text, re.IGNORECASE))
 
 
+_HYBRID = re.compile(r"\bhybrid\b", re.I)
+_REMOTE = re.compile(r"\b(fully |100% )?remote\b", re.I)
+_NOT_REMOTE = re.compile(r"\b(not|no|non)[ -]remote\b", re.I)
+_ON_SITE = re.compile(r"\b(on[- ]?site|in[- ]office|in the office)\b", re.I)
+_OFFICE_DAYS = re.compile(r"\b([1-5])\s*(?:days?|x)\s*(?:a|per|/)\s*week\b", re.I)
+
+
+def work_mode(jd_text: str) -> str | None:
+    """Remote, hybrid or on-site, read from the post's own words by code.
+    Hybrid wins: a hybrid post often also says "in office" or "remote"."""
+    if _HYBRID.search(jd_text):
+        days = _OFFICE_DAYS.search(jd_text)
+        return f"Hybrid, {days.group(1)} days a week in office" if days else "Hybrid"
+    if _REMOTE.search(jd_text) and not _NOT_REMOTE.search(jd_text):
+        return "Remote"
+    if _ON_SITE.search(jd_text):
+        return "On-site"
+    return None
+
+
 def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobFacts:
     """The model's reading of the job, keeping only what the post really
     says: names and places must appear in it, years must be stated in it.
@@ -549,6 +570,7 @@ def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobF
         years=years,
         contacts=people[:MAX_CONTACTS],
         emails=list(dict.fromkeys(_EMAIL.findall(jd_text)))[:MAX_CONTACTS],
+        work_mode=work_mode(jd_text),
     )
 
 

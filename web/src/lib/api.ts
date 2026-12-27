@@ -326,6 +326,7 @@ export interface JobFacts {
   years: number | null; // stated, or implied by the title's level
   contacts: JobContact[];
   emails: string[];
+  work_mode: string | null; // "Remote", "Hybrid, 3 days a week in office"
 }
 
 export interface JobMatch {

@@ -103,23 +103,20 @@ function WhereToFocus({ match }: { match: JobMatch }) {
 
 const READINESS: Record<
   Readiness["label"],
-  { label: string; meaning: string; bar: string; text: string }
+  { label: string; bar: string; text: string }
 > = {
   apply: {
     label: "Apply",
-    meaning: "You fit most of it.",
     bar: "bg-good",
     text: "text-good",
   },
   stretch: {
     label: "Stretch",
-    meaning: "You fit some of it.",
     bar: "bg-warn",
     text: "text-warn",
   },
   mismatch: {
     label: "Mismatch",
-    meaning: "You fit little of it so far.",
     bar: "bg-error",
     text: "text-error",
   },
@@ -162,18 +159,6 @@ function ReadinessBar({
           />
         ))}
       </div>
-      <p className="mt-2 text-sm text-ink">
-        {look.meaning}{" "}
-        <span className="text-xs text-ink-faint">
-          An estimate.{" "}
-          <a
-            href="/guide#job-match"
-            className="text-accent hover:text-accent-hover"
-          >
-            How
-          </a>
-        </span>
-      </p>
     </div>
   );
 }
@@ -444,12 +429,25 @@ function PeopleToContact({ job }: { job: JobFacts }) {
   );
 }
 
+// Where and how the job is done, from the post's own words.
+function WorkMode({ job }: { job: JobFacts }) {
+  const parts = [job.work_mode, job.city].filter(Boolean);
+  if (parts.length === 0) return null;
+  return <p className="text-sm text-ink">{parts.join(" · ")}</p>;
+}
+
 function Summary({ match }: { match: JobMatch }) {
   const total = match.asks.length;
   const close = match.close > 0 ? `, plus ${match.close} close` : "";
   return (
     <p className="text-sm text-ink">
-      You have {match.have} of {total} things it asks for{close}.
+      You have {match.have} of {total} things it asks for{close}.{" "}
+      <a
+        href="/guide#job-match"
+        className="text-xs text-accent hover:text-accent-hover"
+      >
+        how
+      </a>
     </p>
   );
 }
@@ -557,6 +555,7 @@ export function JobMatchPanel({
           <ReadinessBar readiness={match.readiness} previous={previous} />
           <div className="mt-5 space-y-1">
             <Summary match={match} />
+            <WorkMode job={match.job} />
             <PostedPayLine pay={match.posted_pay} job={match.job} />
           </div>
           <Tailoring
