@@ -1,6 +1,7 @@
 """Shared test setup.
 
-Tests must never reach the live Affinda API (a test once did, silently).
+Tests must never reach the live Affinda or Anthropic API (a test once did,
+silently; the parse fallback would reach Anthropic when Affinda fails).
 Importing `main` autoloads the repo-root .env, but load_dotenv never
 overrides variables that already exist — so the credentials are pinned to
 empty BEFORE the import, and no import ordering is load-bearing.
@@ -14,7 +15,7 @@ import pytest
 
 os.environ["PARSE_RATE_LIMIT_PER_HOUR"] = "10000"  # read at main import time
 os.environ["DISK_CACHE"] = "true"  # cache tests point it at tmp_path
-for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID"):
+for _var in ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID", "ANTHROPIC_API_KEY"):
     os.environ[_var] = ""
 
 from fastapi.testclient import TestClient  # noqa: E402

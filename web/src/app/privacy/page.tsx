@@ -72,19 +72,23 @@ export default function PrivacyPage() {
             Commercial CV-reading software, the same kind real hiring systems
             use. We send your CV file to Affinda&apos;s EU servers and ask them
             to delete it as soon as they&apos;ve read it. We keep what they read
-            in memory only.
+            in memory only. If Affinda is down or busy, our own reader takes
+            over: the text of your CV goes to Anthropic (below) to be sorted
+            into fields.
           </p>
         </Service>
 
         <Service name="Anthropic" role="AI checks">
           <p>
-            Two features send text to Anthropic&apos;s Claude AI. The writing
-            checks send your bullets and summary, and the AI only labels them
-            (for example &quot;describes a duty, not a result&quot;). Job match
-            sends the job post you paste along with your CV&apos;s lines, and
-            the AI only sorts the post&apos;s asks and points at your lines.
-            Neither can send back rewritten text. Anthropic does not train its
-            models on this data.
+            Three things send text to Anthropic&apos;s Claude AI. Our backup
+            reader, only when Affinda can&apos;t answer, sends your CV&apos;s
+            text to be sorted into fields. The writing checks send your bullets
+            and summary, and the AI only labels them (for example
+            &quot;describes a duty, not a result&quot;). Job match sends the job
+            post you paste along with your CV&apos;s lines, and the AI only
+            sorts the post&apos;s asks and points at your lines. Neither can
+            send back rewritten text. Anthropic does not train its models on
+            this data.
           </p>
         </Service>
 

@@ -430,6 +430,17 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6n — Our reader as Affinda's backup (2026-12-27)
+
+- Affinda reads first. When it can't answer (out of credits, refused,
+  unreachable, over 60s, or past `AFFINDA_DAILY_CAP` real calls today,
+  default 50, cache hits free) our own reader takes the upload.
+- `parse_metrics` logs which reader answered (`parser=affinda|own`), so
+  launch day shows how often the backup ran.
+- Privacy page: the backup sends the CV's text to Anthropic.
+- Tests pin `ANTHROPIC_API_KEY` empty too: the fallback would otherwise
+  reach Anthropic from a test.
+
 ### 6m — Own parser (behind a switch), Türkiye pay, four-CV check (2026-12-27)
 
 - Own parser: pdfplumber / python-docx pull the text, one Haiku call sorts

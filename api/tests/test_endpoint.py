@@ -4,8 +4,10 @@ import asyncio
 import logging
 
 import pytest
+from fastapi import HTTPException
 
 import main
+from app.services import read_cv as read_cv_module
 from app.services.affinda_parser import PARSER_UNAVAILABLE, AffindaParser
 
 
@@ -36,7 +38,7 @@ def test_missing_credentials_is_a_plain_503_with_the_detail_in_the_log(client, c
     belongs to a different organization") and could do nothing with them; on
     2026-12-22 that text also guessed the cause wrong. The visitor gets one
     plain sentence; the operator gets the specifics in the server log."""
-    with caplog.at_level(logging.ERROR, logger="cvlinter.parser"):
+    with caplog.at_level(logging.ERROR):
         r = client.post(
             "/parse", files={"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
         )
@@ -45,6 +47,8 @@ def test_missing_credentials_is_a_plain_503_with_the_detail_in_the_log(client, c
     assert detail == PARSER_UNAVAILABLE
     assert "AFFINDA" not in detail
     assert "AFFINDA_API_KEY" in caplog.text
+    # the backup reader was tried and isn't configured in tests either
+    assert "ANTHROPIC_API_KEY" in caplog.text
 
 
 def test_rate_limit(client, monkeypatch):
@@ -160,3 +164,53 @@ def test_a_refused_parse_says_so_plainly_and_logs_where_to_look(
     assert "test-ws" in caplog.text and "test-doctype" in caplog.text
     assert "trial" in caplog.text and "check_affinda.py" in caplog.text
     assert "secret-key-value" not in caplog.text
+
+
+def _affinda(monkeypatch, tmp_path):
+    monkeypatch.setenv("AFFINDA_API_KEY", "test-key")
+    monkeypatch.setenv("AFFINDA_WORKSPACE_ID", "test-ws")
+    monkeypatch.setenv("PARSE_CACHE_DIR", str(tmp_path))
+    return AffindaParser()
+
+
+def test_daily_cap_counts_real_calls_only(monkeypatch, tmp_path):
+    """A busy launch day must not drain the Affinda account: past the cap,
+    uploads go to the backup reader. Re-uploads are free, so they don't
+    count."""
+    monkeypatch.setattr("app.services.affinda_parser.DAILY_CAP", 2)
+    parser = _affinda(monkeypatch, tmp_path)
+    parser._create_document = lambda b, f: {"data": {}, "meta": {"failed": False}}
+
+    asyncio.run(parser.parse_cv(b"one", "a.pdf"))
+    asyncio.run(parser.parse_cv(b"one", "a.pdf"))  # cache hit
+    asyncio.run(parser.parse_cv(b"two", "b.pdf"))
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(parser.parse_cv(b"three", "c.pdf"))
+    assert refused.value.status_code == 503
+
+
+@pytest.mark.parametrize("env_parser", ["", "own"])
+def test_backup_reader_answers_when_affinda_cannot(monkeypatch, env_parser):
+    """Out of credits, refused, unreachable or over the cap: the visitor gets
+    a report from our own reader instead of an error."""
+    calls: list[str] = []
+
+    class Down:
+        async def parse_cv(self, content, filename):
+            calls.append("affinda")
+            raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+
+    class Own:
+        async def parse_cv(self, content, filename):
+            calls.append("own")
+            return {"data": {"rawText": "x"}}
+
+    monkeypatch.setenv("PARSER", env_parser)
+    monkeypatch.setattr(read_cv_module, "get_parser", Down)
+    monkeypatch.setattr(read_cv_module, "get_own_parser", Own)
+    doc, used = asyncio.run(read_cv_module.read_cv(b"cv", "cv.pdf"))
+
+    assert used == "own"
+    assert doc == {"data": {"rawText": "x"}}
+    # PARSER=own skips Affinda entirely
+    assert calls == (["own"] if env_parser == "own" else ["affinda", "own"])
