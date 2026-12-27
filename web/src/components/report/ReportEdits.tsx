@@ -4,8 +4,8 @@ import { createContext, useContext, useState } from "react";
 import type { ApprovedFix, BulletOrder, Level } from "@/lib/api";
 
 /* Everything the user changes about a report: fixes to lines, the order of
-   sections and bullets, problems they dismissed, and the line a job-match
-   step asked to open. The CV editor and the job match both read and change
+   sections and bullets, problems they dismissed, the line a job-match
+   step asked to open, and the line a job-match row points at. The CV editor and the job match both read and change
    it, so it lives in one place and reaches them through context. Nothing
    here is saved: a reset or a new upload throws it away. */
 
@@ -34,6 +34,9 @@ export function useReportEditsState(level: Level | null) {
   const [ignored, setIgnored] = useState<Set<string>>(new Set());
   // A new object each time, so asking about the same line twice reopens it.
   const [focusLine, setFocusLine] = useState<LineRef | null>(null);
+  // The text of the CV line the pointer is on in the job match, lit up in
+  // the CV beside it. Wide screens only: on a phone the CV is out of view.
+  const [highlight, setHighlight] = useState<string | null>(null);
 
   const shownSectionOrder =
     sectionOrder.length > 0
@@ -48,6 +51,7 @@ export function useReportEditsState(level: Level | null) {
     bulletOrder,
     ignored,
     focusLine,
+    highlight,
     hasUnsavedWork:
       fixes.length > 0 ||
       sectionOrder.length > 0 ||
@@ -86,6 +90,10 @@ export function useReportEditsState(level: Level | null) {
     openLine(line: LineRef) {
       document.getElementById("fix")?.scrollIntoView({ block: "start" });
       setFocusLine({ ...line });
+    },
+    highlightLine(text: string | null) {
+      if (text && !window.matchMedia("(min-width: 1024px)").matches) return;
+      setHighlight(text);
     },
     reset() {
       setFixes([]);

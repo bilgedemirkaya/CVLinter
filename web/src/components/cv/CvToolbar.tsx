@@ -7,31 +7,16 @@ import {
 
 export type ViewMode = "preview" | "problems" | "diff";
 
-/* The three views are the core of the tool, so the switch reads as the
-   primary control: colour-coded per mode (the same colours the annotations
-   and diff use), tinted and underlined when active. */
-const MODES: { id: ViewMode; label: string; dot: string; on: string }[] = [
-  {
-    id: "preview",
-    label: "preview",
-    dot: "bg-info",
-    on: "bg-info/10 text-info border-info",
-  },
-  {
-    id: "problems",
-    label: "problems",
-    dot: "bg-warn",
-    on: "bg-warn/10 text-warn border-warn",
-  },
-  {
-    id: "diff",
-    label: "changes",
-    dot: "bg-good",
-    on: "bg-good/10 text-good border-good",
-  },
+const MODES: { id: ViewMode; label: string }[] = [
+  { id: "preview", label: "preview" },
+  { id: "problems", label: "problems" },
+  { id: "diff", label: "changes" },
 ];
 
-function ModeSwitch({
+/* Editor tabs on the pane's top edge, the active one underlined in the
+   accent. Only "problems" carries a dot, because only it asks for
+   something. On a phone the tabs share the width in three columns. */
+function ModeTabs({
   mode,
   problemCount,
   hasChanges,
@@ -46,9 +31,9 @@ function ModeSwitch({
     <div
       role="tablist"
       aria-label="Preview mode"
-      className="flex shrink-0 divide-x divide-line overflow-hidden rounded-md border border-line-strong"
+      className="grid grid-cols-3 border-b border-line sm:flex sm:flex-1"
     >
-      {MODES.map(({ id, label, dot, on }) => {
+      {MODES.map(({ id, label }) => {
         const active = mode === id;
         return (
           <button
@@ -57,16 +42,18 @@ function ModeSwitch({
             aria-selected={active}
             disabled={id === "diff" && !hasChanges}
             onClick={() => onChange(id)}
-            className={`flex items-center gap-2 border-b-2 px-4 py-2 font-mono text-sm transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 ${
+            className={`-mb-px flex items-center justify-center gap-2 border-b-2 px-4 py-2 font-mono text-sm transition-colors duration-120 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40 ${
               active
-                ? `${on} font-medium`
-                : "border-transparent text-ink-faint hover:bg-elevated hover:text-ink-soft"
+                ? "border-accent font-medium text-ink"
+                : "border-transparent text-ink-faint hover:text-ink-soft"
             }`}
           >
-            <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
+            {id === "problems" && problemCount > 0 && (
+              <span className="h-1.5 w-1.5 rounded-full bg-warn" aria-hidden />
+            )}
             {label}
             {id === "problems" && (
-              <span className="tabular-nums">({problemCount})</span>
+              <span className="tabular-nums">{problemCount}</span>
             )}
           </button>
         );
@@ -75,41 +62,52 @@ function ModeSwitch({
   );
 }
 
-const CHIP = "shrink-0 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
-
-// Page count of the download, warned when it runs longer than the CV did.
-function StatusChip({
+// The page count of the download, warned when it runs longer than the CV.
+function PageCount({
   preview,
   updating,
 }: {
   preview: PreviewResponse | null;
   updating: boolean;
 }) {
-  if (updating) {
-    return (
-      <span className={`${CHIP} border-line text-ink-soft`}>updating…</span>
-    );
-  }
+  if (updating) return <>updating…</>;
   if (!preview) return null;
   const pages = `${preview.pages} ${preview.pages === 1 ? "page" : "pages"}`;
   if (preview.pages > preview.target_pages) {
     return (
-      <span className={`${CHIP} border-warn/40 text-warn`}>
-        {pages} · your CV is {preview.target_pages}
+      <span className="text-warn">
+        {pages}, your CV is {preview.target_pages}
       </span>
     );
   }
-  return <span className={`${CHIP} border-line text-ink-faint`}>{pages}</span>;
+  return <>{pages}</>;
 }
 
-/* One row: page fit on the left; the mode switch and the actions on the
-   right. It sticks while the document scrolls past it. */
+// What the squiggle colours mean, drawn in the squiggles themselves.
+function Legend() {
+  return (
+    <>
+      <span className="underline decoration-warn decoration-wavy underline-offset-4">
+        fix
+      </span>
+      <span className="underline decoration-info decoration-wavy underline-offset-4">
+        consider
+      </span>
+    </>
+  );
+}
+
+/* Tabs and the two buttons on one row that never changes width, then one
+   muted line: pages, where you are in the problems, what the colours mean,
+   and how to edit. It sticks while the document scrolls past it. */
 export function CvToolbar({
   preview,
   updating,
   mode,
   onModeChange,
   problemCount,
+  clean,
+  position,
   hasChanges,
   ignoredCount,
   onRestoreIgnored,
@@ -123,6 +121,10 @@ export function CvToolbar({
   mode: ViewMode;
   onModeChange: (mode: ViewMode) => void;
   problemCount: number;
+  // no problems at all, not just none left after ignoring
+  clean: boolean;
+  // "3 of 6" once n or p has moved through the flagged lines
+  position: string | null;
   hasChanges: boolean;
   ignoredCount: number;
   onRestoreIgnored: () => void;
@@ -131,54 +133,80 @@ export function CvToolbar({
   exporting: boolean;
   onDownload: () => void;
 }) {
+  // wide: only where there's a keyboard to press n or p on
+  const notes: { key: string; node: React.ReactNode; wide?: boolean }[] = [
+    {
+      key: "pages",
+      node: <PageCount preview={preview} updating={updating} />,
+    },
+  ];
+  if (mode === "problems" && problemCount > 0) {
+    notes.push({
+      key: "nav",
+      node: position ?? "press n or p to step through",
+      wide: true,
+    });
+    notes.push({ key: "legend", node: <Legend /> });
+  }
+  if (clean && mode !== "diff") {
+    notes.push({
+      key: "clean",
+      node: "Cleanly parsed. Your formatting is doing its job.",
+    });
+  }
+  if (mode === "problems" && ignoredCount > 0) {
+    notes.push({
+      key: "ignored",
+      node: (
+        <button onClick={onRestoreIgnored} className={quietAction}>
+          {ignoredCount} ignored · restore
+        </button>
+      ),
+    });
+  }
+  // the editing affordance, until the first change proves it landed
+  if (!hasChanges && mode !== "diff") {
+    notes.push({ key: "edit", node: "click any line to edit it" });
+  }
+
   return (
     <div className="mb-3 shrink-0 lg:sticky lg:top-0 lg:z-20 lg:bg-base lg:pb-3 lg:pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        {/* a wrapper even when empty, so the actions stay on the right */}
-        <div className="flex min-w-0 items-center gap-2">
-          <StatusChip preview={preview} updating={updating} />
-        </div>
-        {/* wraps rather than shrinking: on a phone the download button
-            used to sit off the right edge of the screen */}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          {mode === "problems" && ignoredCount > 0 && (
-            <button onClick={onRestoreIgnored} className={quietAction}>
-              {ignoredCount} ignored · restore
-            </button>
-          )}
-          <ModeSwitch
-            mode={mode}
-            problemCount={problemCount}
-            hasChanges={hasChanges}
-            onChange={onModeChange}
-          />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-4">
+        <ModeTabs
+          mode={mode}
+          problemCount={problemCount}
+          hasChanges={hasChanges}
+          onChange={onModeChange}
+        />
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:pb-1">
           <button
             type="button"
             onClick={onToggleMatch}
-            aria-expanded={matchOpen}
-            className={
-              matchOpen
-                ? `${outlineButton} bg-accent/10 hover:bg-accent/10`
-                : primaryButton
-            }
+            aria-pressed={matchOpen}
+            className={`${outlineButton} ${matchOpen ? "bg-accent/10" : ""}`}
           >
-            {matchOpen ? "close match" : "match a role"}
+            match a role
           </button>
           <button
             onClick={onDownload}
             disabled={exporting}
-            className={outlineButton}
+            className={primaryButton}
           >
             {exporting ? "making PDF…" : "download"}
           </button>
         </div>
       </div>
-      {/* the editing affordance, until the first change proves it landed */}
-      {!hasChanges && mode !== "diff" && (
-        <p className="mt-2 font-mono text-xs text-ink-faint">
-          click any line to edit it
-        </p>
-      )}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-xs text-ink-faint">
+        {notes.map(({ key, node, wide }, i) => (
+          <span
+            key={key}
+            className={`items-center gap-2 ${wide ? "hidden sm:flex" : "flex"}`}
+          >
+            {i > 0 && <span aria-hidden>·</span>}
+            {node}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { inlineAction } from "@/components/ui/styles";
 import type { Level, PayInputs } from "@/lib/api";
 import {
   PAY_COUNTRIES,
@@ -18,7 +19,8 @@ import {
 /* "Aim for": the upper bracket of what someone like you earns after a job
    switch, from the CV's years and location, or from the user's own pay if
    they type it. A goal to motivate, not a prediction, and the copy says
-   so. Everything runs in the browser; the user can change every input. */
+   so. One line under the CV; "adjust" opens the inputs, the way "details"
+   opens the read score. Everything runs in the browser. */
 
 const FIELD =
   "rounded-md border border-line bg-base px-2 py-1 font-mono text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -88,115 +90,118 @@ export function PayCheck({
     ? estimatePay({ country, years, bigCity, currentPay })
     : null;
 
+  // the inputs open by themselves when there is nothing to show yet
+  const [open, setOpen] = useState(estimate?.kind !== "estimate");
+
   return (
-    <section className="rounded-lg border border-line bg-surface p-6">
-      <div className="min-h-[4rem]">
-        {!country && (
-          <p className="text-sm text-ink-soft">Pick your country.</p>
-        )}
-        {estimate?.kind === "too-early" && (
-          <p className="text-sm text-ink-soft">
-            Too early for a range. Add your current pay below.
-          </p>
-        )}
-        {estimate?.kind === "no-data" && (
-          <p className="text-sm text-ink-soft">
-            Not enough data here. Add your current pay below.
-          </p>
-        )}
+    <section>
+      <p className="text-sm text-ink-soft">
+        {!country && "Pick your country to see a pay range. "}
+        {estimate?.kind === "too-early" &&
+          "Too early for a pay range. Add your current pay. "}
+        {estimate?.kind === "no-data" &&
+          "Not enough pay data here. Add your current pay. "}
         {estimate?.kind === "estimate" && (
           <>
-            <p className="text-sm text-ink-soft">Aim for</p>
-            <p className="font-mono text-3xl font-semibold tabular-nums text-ink">
+            Aim for{" "}
+            <span className="font-mono font-semibold tabular-nums text-ink">
               {formatPay(estimate.aim[0], estimate.currency)} to{" "}
               {formatPay(estimate.aim[1], estimate.currency)}
-              <span className="ml-2 text-base font-normal text-ink-faint">
-                a year
-              </span>
-            </p>
-            <p className="mt-1 text-sm text-ink-soft">
-              {LEVEL_NAME[levelFor(level, years)]} roles in{" "}
-              {placeName(country, bigCity, inputs)}, {targetYear()}.
-            </p>
+            </span>{" "}
+            a year ({LEVEL_NAME[levelFor(level, years)].toLowerCase()},{" "}
+            {placeName(country, bigCity, inputs)}, {targetYear()}).{" "}
           </>
         )}
-      </div>
-
-      <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-soft">
-        <label className="flex items-center gap-2">
-          Country
-          <select
-            value={country}
-            onChange={(e) => {
-              setCountry(e.target.value);
-              setBigCity(isBigCity(e.target.value, inputs.city));
-            }}
-            className={FIELD}
-          >
-            <option value="">choose</option>
-            {SORTED_COUNTRIES.map((code) => (
-              <option key={code} value={code}>
-                {countryName(code)}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div className="flex items-center gap-2">
-          <span id="pay-years">Years</span>
-          <button
-            onClick={() => setYears((y) => Math.max(0, y - 1))}
-            disabled={years === 0}
-            aria-label="One year less"
-            className={STEP}
-          >
-            −
-          </button>
-          <span
-            aria-labelledby="pay-years"
-            className="w-6 text-center font-mono tabular-nums text-ink"
-          >
-            {years}
-          </span>
-          <button
-            onClick={() => setYears((y) => Math.min(40, y + 1))}
-            aria-label="One year more"
-            className={STEP}
-          >
-            +
-          </button>
-        </div>
-
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={bigCity}
-            onChange={(e) => setBigCity(e.target.checked)}
-            className="accent-accent"
-          />
-          Big city
-        </label>
-
-        <label className="flex items-center gap-2">
-          Current pay{currency ? ` (${currency})` : ""}
-          <input
-            inputMode="numeric"
-            value={payText}
-            onChange={(e) => setPayText(e.target.value)}
-            placeholder="optional"
-            className={`${FIELD} w-28`}
-          />
-        </label>
-      </div>
-
-      <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        The top of the market plus a job-switch raise. A rough goal, not an
-        offer. Your current pay stays in your browser. Data:{" "}
-        {paySource(country)}.{" "}
-        <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
-          How
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={inlineAction}
+        >
+          {open ? "done" : "adjust"}
+        </button>
+        {" · "}
+        <Link href="/guide#pay" className={inlineAction}>
+          how
         </Link>
       </p>
+
+      {open && (
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-soft">
+            <label className="flex items-center gap-2">
+              Country
+              <select
+                value={country}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  setBigCity(isBigCity(e.target.value, inputs.city));
+                }}
+                className={FIELD}
+              >
+                <option value="">choose</option>
+                {SORTED_COUNTRIES.map((code) => (
+                  <option key={code} value={code}>
+                    {countryName(code)}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <span id="pay-years">Years</span>
+              <button
+                onClick={() => setYears((y) => Math.max(0, y - 1))}
+                disabled={years === 0}
+                aria-label="One year less"
+                className={STEP}
+              >
+                −
+              </button>
+              <span
+                aria-labelledby="pay-years"
+                className="w-6 text-center font-mono tabular-nums text-ink"
+              >
+                {years}
+              </span>
+              <button
+                onClick={() => setYears((y) => Math.min(40, y + 1))}
+                aria-label="One year more"
+                className={STEP}
+              >
+                +
+              </button>
+            </div>
+
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={bigCity}
+                onChange={(e) => setBigCity(e.target.checked)}
+                className="accent-accent"
+              />
+              Big city
+            </label>
+
+            <label className="flex items-center gap-2">
+              Current pay{currency ? ` (${currency})` : ""}
+              <input
+                inputMode="numeric"
+                value={payText}
+                onChange={(e) => setPayText(e.target.value)}
+                placeholder="optional"
+                className={`${FIELD} w-28`}
+              />
+            </label>
+          </div>
+
+          <p className="mt-3 text-xs leading-relaxed text-ink-faint">
+            The top of the market plus a job-switch raise. A rough goal, not an
+            offer. Your current pay stays in your browser. Data:{" "}
+            {paySource(country)}.
+          </p>
+        </>
+      )}
     </section>
   );
 }

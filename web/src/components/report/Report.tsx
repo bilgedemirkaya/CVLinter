@@ -19,7 +19,8 @@ import { useReportEdits } from "./ReportEdits";
 import { ScoreCard } from "./ScoreCard";
 
 /* The report, top to bottom: what was read and how, the read score, the
-   pay range, then the CV with the job match beside it. */
+   CV with the job match beside it, then the pay range. The CV is why
+   people came, so nothing big sits above it. */
 export function Report({
   filename,
   result,
@@ -119,24 +120,21 @@ export function Report({
       </header>
 
       {result.score && (
-        <div id="score" className="mt-4 scroll-mt-6">
+        <div className="mt-4">
           <ScoreCard score={result.score} />
         </div>
       )}
 
-      <SectionHeading id="pay">What you could earn next</SectionHeading>
-      <PayCheck inputs={result.pay_inputs} level={profile.level} />
-
-      <SectionHeading id="fix">Your CV</SectionHeading>
-      {exportError && <p className="mb-3 text-sm text-error">{exportError}</p>}
+      {exportError && <p className="mt-3 text-sm text-error">{exportError}</p>}
       {/* The job match sits beside the CV, so tailoring steps and the
           lines they touch are on screen together. */}
       <div
-        className={
+        id="fix"
+        className={`mt-4 scroll-mt-4 ${
           matchOpen
             ? "lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8"
             : ""
-        }
+        }`}
       >
         <CvEditor
           result={result}
@@ -152,26 +150,13 @@ export function Report({
           hidden={!matchOpen}
           className="mt-8 lg:sticky lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
         >
-          <JobMatchPanel result={result} />
+          <JobMatchPanel result={result} onClose={toggleMatch} />
         </div>
       </div>
-    </div>
-  );
-}
 
-function SectionHeading({
-  id,
-  children,
-}: {
-  id: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <h2
-      id={id}
-      className="mb-4 mt-12 scroll-mt-6 text-lg font-semibold text-ink"
-    >
-      {children}
-    </h2>
+      <div className="mt-6">
+        <PayCheck inputs={result.pay_inputs} level={profile.level} />
+      </div>
+    </div>
   );
 }

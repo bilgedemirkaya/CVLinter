@@ -1,19 +1,25 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { footerLink } from "@/components/ui/styles";
 
 const SHORTCUTS: [string, string][] = [
   ["u", "upload a CV"],
+  ["n", "next problem"],
+  ["p", "previous problem"],
   ["?", "toggle this panel"],
 ];
 
-/* A keycap in the corner instead of a row in the flow: the landing page
-   has to fit a laptop screen unscrolled. "u" clicks whatever is marked
-   data-kbd="upload". */
+/* "? keys" at the end of the footer, on the one page the keys work on.
+   A floating keycap used to cover the footer's own links. "u" clicks
+   whatever is marked data-kbd="upload"; n and p belong to the CV editor. */
 export function KeyboardShortcuts() {
+  const onHome = usePathname() === "/";
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (!onHome) return;
     function onKeyDown(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       if (
@@ -33,20 +39,21 @@ export function KeyboardShortcuts() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [onHome]);
 
+  if (!onHome) return null;
   return (
     <>
+      <span aria-hidden>·</span>
       <button
         onClick={() => setOpen((v) => !v)}
-        aria-label="Keyboard shortcuts"
-        title="keyboard shortcuts (?)"
-        className="fixed bottom-3 right-3 z-30 rounded-sm border border-line bg-surface px-1.5 py-0.5 font-mono text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        aria-expanded={open}
+        className={footerLink}
       >
-        ?
+        ? keys
       </button>
       {open && (
-        <div className="fixed bottom-10 right-3 z-30 rounded-lg border border-line bg-surface p-4">
+        <div className="fixed bottom-12 right-3 z-30 rounded-lg border border-line bg-surface p-4">
           <p className="mb-2 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
             Shortcuts
           </p>

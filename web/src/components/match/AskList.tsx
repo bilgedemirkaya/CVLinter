@@ -1,56 +1,74 @@
+"use client";
+
 import type { MatchStatus, MatchedAsk } from "@/lib/api";
+import { useReportEdits } from "@/components/report/ReportEdits";
+import { eyebrow } from "@/components/ui/styles";
 import { clip } from "./clip";
 
 /* Each thing the post asks for, its group, and the CV lines behind it. The
    server decides the group and checks it against the cited lines, so a row
-   never claims more than the CV shows. */
+   never claims more than the CV shows. Gaps come first, so the top of the
+   list is the work to do; each gap carries its own next step. */
 
-const GROUPS: Record<MatchStatus, { label: string; tone: string }> = {
-  have: { label: "You have it", tone: "border-good/40 bg-good/10 text-good" },
-  close: { label: "Close match", tone: "border-info/40 bg-info/10 text-info" },
-  listed: {
-    label: "Listed, not shown",
-    tone: "border-warn/40 bg-warn/10 text-warn",
-  },
-  missing: {
-    label: "Not in your CV",
-    tone: "border-error/40 bg-error/10 text-error",
-  },
+// A mark and a word for each group: the colour is never the only signal.
+const GROUPS: Record<
+  MatchStatus,
+  { mark: string; label: string; tone: string }
+> = {
+  missing: { mark: "✗", label: "not in your CV", tone: "text-error" },
+  listed: { mark: "~", label: "listed, not shown", tone: "text-warn" },
+  close: { mark: "~", label: "close match", tone: "text-info" },
+  have: { mark: "✓", label: "you have it", tone: "text-good" },
 };
+
+const ORDER = Object.keys(GROUPS) as MatchStatus[];
+
+// Gaps first; within a group, what the job requires before nice-to-haves.
+function byGap(a: MatchedAsk, b: MatchedAsk): number {
+  return (
+    ORDER.indexOf(a.status) - ORDER.indexOf(b.status) ||
+    Number(b.required) - Number(a.required)
+  );
+}
 
 export function AskList({ asks }: { asks: MatchedAsk[] }) {
   return (
-    <>
-      <p className="mt-6 text-sm font-medium text-ink">What it asks for</p>
+    <div className="mt-6">
+      <p className={eyebrow}>What it asks for</p>
       <ul className="mt-2 divide-y divide-line border-y border-line text-sm">
-        {asks.map((row) => (
-          <li key={row.ask} className="py-3">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-ink">
-                {row.ask}
-                {!row.required && (
-                  <span className="ml-2 font-mono text-xs text-ink-faint">
-                    nice to have
+        {[...asks].sort(byGap).map((row) => {
+          const group = GROUPS[row.status];
+          return (
+            <li key={row.ask} className="py-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="text-ink">
+                  {row.ask}
+                  {!row.required && (
+                    <span className="ml-2 font-mono text-xs text-ink-faint">
+                      nice to have
+                    </span>
+                  )}
+                </p>
+                <span className="shrink-0 whitespace-nowrap font-mono text-xs text-ink-soft">
+                  <span className={`mr-1.5 ${group.tone}`} aria-hidden>
+                    {group.mark}
                   </span>
-                )}
-              </p>
-              <span
-                className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-xs ${GROUPS[row.status].tone}`}
-              >
-                {GROUPS[row.status].label}
-              </span>
-            </div>
-            <div className="mt-1.5">
-              <Proof row={row} />
-            </div>
-          </li>
-        ))}
+                  {group.label}
+                </span>
+              </div>
+              <div className="mt-1.5">
+                <Proof row={row} />
+              </div>
+            </li>
+          );
+        })}
       </ul>
-    </>
+    </div>
   );
 }
 
 function Proof({ row }: { row: MatchedAsk }) {
+  const { highlightLine } = useReportEdits();
   return (
     <div className="space-y-2">
       {row.status === "close" && row.similar && (
@@ -58,8 +76,18 @@ function Proof({ row }: { row: MatchedAsk }) {
           You used <span className="font-medium">{row.similar}</span>.
         </p>
       )}
+      {/* pointing at a quoted line lights it up in the CV beside the
+          panel */}
       {row.lines.map((line) => (
-        <p key={line.index} className="text-ink-soft">
+        <p
+          key={line.index}
+          tabIndex={0}
+          onMouseEnter={() => highlightLine(line.text)}
+          onMouseLeave={() => highlightLine(null)}
+          onFocus={() => highlightLine(line.text)}
+          onBlur={() => highlightLine(null)}
+          className="rounded-sm text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
           &ldquo;{clip(line.text, 140)}&rdquo;{" "}
           <span className="font-mono text-xs text-ink-faint">{line.where}</span>
         </p>

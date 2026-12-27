@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import type { ParseScore } from "@/lib/api";
+import { inlineAction } from "@/components/ui/styles";
 
 /* The read score: one line, with the per-section bars behind "details".
    It isn't the main event: the problems it counts are flagged on the CV
@@ -45,9 +46,6 @@ export function ScoreCard({ score }: { score: ParseScore }) {
     });
   }
 
-  const quiet =
-    "text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
-
   return (
     <section>
       <p className="text-sm text-ink-soft">
@@ -62,12 +60,12 @@ export function ScoreCard({ score }: { score: ParseScore }) {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={quiet}
+          className={inlineAction}
         >
           {open ? "hide" : "details"}
         </button>
         {" · "}
-        <Link href="/guide#score" className={quiet}>
+        <Link href="/guide#score" className={inlineAction}>
           how
         </Link>
       </p>

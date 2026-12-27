@@ -9,7 +9,9 @@ import {
 } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
 import {
+  eyebrow,
   outlineButton,
+  quietAction,
   smallOutlineButton,
   textAction,
 } from "@/components/ui/styles";
@@ -18,11 +20,17 @@ import { MatchFacts } from "./MatchFacts";
 import { PeopleToContact } from "./PeopleToContact";
 import { ReadinessBar } from "./ReadinessBar";
 import { Tailoring } from "./Tailoring";
-import { WhereToFocus } from "./WhereToFocus";
 
 /* Paste a job post, see how the CV fits it: a readiness score, the facts of
-   the post, ways to aim the CV at it, and what it asks for, row by row. */
-export function JobMatchPanel({ result }: { result: ParseResponse }) {
+   the post, what it asks for row by row (gaps first, each with its next
+   step), ways to aim the CV at it, and who to write to. */
+export function JobMatchPanel({
+  result,
+  onClose,
+}: {
+  result: ParseResponse;
+  onClose: () => void;
+}) {
   const { fixes } = useReportEdits();
   const [jdText, setJdText] = useState("");
   const [match, setMatch] = useState<JobMatch | null>(null);
@@ -60,6 +68,14 @@ export function JobMatchPanel({ result }: { result: ParseResponse }) {
 
   return (
     <section className="rounded-lg border border-line bg-surface p-6">
+      {/* closing lives here, so opening the panel never changes the CV
+          toolbar */}
+      <div className="mb-4 flex items-center justify-between">
+        <p className={eyebrow}>Match a role</p>
+        <button type="button" onClick={onClose} className={quietAction}>
+          close
+        </button>
+      </div>
       {match ? (
         <>
           {fixesKey !== matchedFixes && (
@@ -77,10 +93,9 @@ export function JobMatchPanel({ result }: { result: ParseResponse }) {
           )}
           <ReadinessBar readiness={match.readiness} previous={previous} />
           <MatchFacts match={match} />
-          <Tailoring steps={match.tailoring} />
-          <WhereToFocus match={match} />
-          <PeopleToContact job={match.job} />
           <AskList asks={match.asks} />
+          <Tailoring steps={match.tailoring} />
+          <PeopleToContact job={match.job} />
           <button
             type="button"
             onClick={startAgain}

@@ -15,11 +15,13 @@ import { CvToolbar, type ViewMode } from "./CvToolbar";
 import { markerText, placeBoldBar, toggleBold } from "./document/bold";
 import { DIFF_CSS, transformToDiff } from "./document/diff";
 import {
+  HIGHLIGHT_CSS,
   KEY_SEPARATOR,
   PROBLEMS_CSS,
   applyQuickFix,
   fillTooltip,
   hasWord,
+  lineForText,
   liveFindings,
   transformToProblems,
   verdictFor,
@@ -35,7 +37,8 @@ import {
      sections, missing contact fields show add slots.
    - problems: every finding annotated in place, on the line it concerns;
      what has no line lands in a dismissible strip under the pane, never in
-     the document. Rewriting a flagged line re-runs the deterministic rules
+     the document. The CV opens here when it has problems, and n / p step
+     through the flagged lines. Rewriting a flagged line re-runs the deterministic rules
      on it and answers "is it better now?" right under the line.
    - diff: GitHub-PR-style review of every change, with inline revert.
 
@@ -49,6 +52,25 @@ import {
    isolation, but it paints and scrolls like normal content. All CV content
    is escaped server side (test-pinned), innerHTML never executes script
    elements, and typed text travels as data for the server to escape. */
+
+// The view a CV opens in: its problems, when it has any.
+function startMode(result: ParseResponse): ViewMode {
+  return result.findings.length > 0 ? "problems" : "preview";
+}
+
+// n and p belong to the page, not to text being typed.
+function isTyping(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null;
+  return (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    target?.tagName === "INPUT" ||
+    target?.tagName === "TEXTAREA" ||
+    target?.tagName === "SELECT" ||
+    !!target?.isContentEditable
+  );
+}
 
 // A4 at 96dpi is 1123px; +2 for the pane's borders. The pane grows with the
 // document up to this, then scrolls, so one page is never taller than a page.
@@ -69,11 +91,16 @@ export function CvEditor({
   onToggleMatch: () => void;
 }) {
   const edits = useReportEdits();
-  const { fixes, sectionOrder, bulletOrder, ignored, focusLine } = edits;
+  const { fixes, sectionOrder, bulletOrder, ignored, focusLine, highlight } =
+    edits;
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updating, setUpdating] = useState(false);
-  const [viewMode, setViewMode] = useState<ViewMode>("preview");
+  const [viewMode, setViewMode] = useState<ViewMode>(() => startMode(result));
+  // which flagged line n / p last moved to, and how many there are
+  const [navAt, setNavAt] = useState<{ at: number; of: number } | null>(null);
+  const navAtRef = useRef(navAt);
+  navAtRef.current = navAt;
   // rewrites re-checked this session, keyed by the line's original text;
   // bumping the tick re-projects the document with fresh verdicts
   const feedbackRef = useRef<Map<string, string>>(new Map());
@@ -108,6 +135,8 @@ export function CvEditor({
   // the line whose problems the tooltip is showing, for its quick fixes
   const tipLineRef = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
+  // shows the tooltip under a flagged line; set per projection
+  const showTipRef = useRef<((line: HTMLElement) => void) | null>(null);
   // The one line being edited right now: starting an edit elsewhere commits
   // it first, so an edit can never be left dangling (blur alone isn't a
   // reliable signal when the window loses focus).
@@ -128,7 +157,7 @@ export function CvEditor({
   // verdicts describe lines of THIS parse; a new CV starts clean
   useEffect(() => {
     feedbackRef.current = new Map();
-    setViewMode("preview");
+    setViewMode(startMode(result));
   }, [result]);
 
   useEffect(() => {
@@ -373,16 +402,10 @@ export function CvEditor({
     /* Diagnostic tooltips: one floating element, shown for whichever
        flagged line the pointer is over. Hovering the tooltip itself keeps
        it open so its buttons are reachable. */
-    function onMouseOver(event: Event) {
+    function showTip(line: HTMLElement) {
       const tip = tipRef.current;
-      const target = event.target as Element | null;
-      if (!tip || target?.closest?.(".prob-tip")) return;
-      const line = target?.closest?.("[data-prob-msg]") as HTMLElement | null;
-      const sheet = tip.parentElement;
-      if (!line || !sheet) {
-        tip.style.display = "none";
-        return;
-      }
+      const sheet = tip?.parentElement;
+      if (!tip || !sheet) return;
       fillTooltip(tip, line);
       tipLineRef.current = line;
       const zoom = parseFloat(sheet.style.zoom) || 1;
@@ -391,6 +414,15 @@ export function CvEditor({
       tip.style.display = "block";
       tip.style.top = `${(lineBox.bottom - sheetBox.top) / zoom + 3}px`;
       tip.style.left = `${Math.max(0, (lineBox.left - sheetBox.left) / zoom)}px`;
+    }
+    showTipRef.current = showTip;
+
+    function onMouseOver(event: Event) {
+      const target = event.target as Element | null;
+      if (!tipRef.current || target?.closest?.(".prob-tip")) return;
+      const line = target?.closest?.("[data-prob-msg]") as HTMLElement | null;
+      if (line) showTip(line);
+      else hideTip();
     }
 
     if (!editWiredRef.current) {
@@ -435,7 +467,7 @@ export function CvEditor({
       );
       extraCss = PROBLEMS_CSS;
     }
-    root.innerHTML = `<style>${style}${extraCss}</style><div class="sheet">${doc.body.innerHTML}</div>`;
+    root.innerHTML = `<style>${style}${extraCss}${HIGHLIGHT_CSS}</style><div class="sheet">${doc.body.innerHTML}</div>`;
     const sheet = root.querySelector(".sheet") as HTMLElement;
 
     tipRef.current = null;
@@ -507,6 +539,50 @@ export function CvEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preview, mode, lintTick, ignored]);
 
+  // A new projection or mode starts n / p from the top again.
+  useEffect(() => {
+    setNavAt(null);
+  }, [preview, mode, lintTick, ignored]);
+
+  // n / p: the next or previous flagged line, scrolled into view with its
+  // tooltip open, as an editor's "next problem" does.
+  useEffect(() => {
+    if (mode !== "problems") return;
+    function onKeyDown(event: KeyboardEvent) {
+      if ((event.key !== "n" && event.key !== "p") || isTyping(event)) return;
+      const root = hostRef.current?.shadowRoot;
+      if (!root) return;
+      const flagged = [
+        ...root.querySelectorAll<HTMLElement>("[data-prob-msg]"),
+      ];
+      if (flagged.length === 0) return;
+      event.preventDefault();
+      const step = event.key === "n" ? 1 : -1;
+      const prev = navAtRef.current;
+      const from = prev ? prev.at : step === 1 ? -1 : flagged.length;
+      const at = (from + step + flagged.length) % flagged.length;
+      const line = flagged[at];
+      setNavAt({ at, of: flagged.length });
+      line.scrollIntoView({ block: "center" });
+      // after the scroll, so the tooltip lands under the line
+      requestAnimationFrame(() => showTipRef.current?.(line));
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mode]);
+
+  // The job match's pointer: light up the line it's on. Runs after every
+  // projection, which replaces the document the light was on.
+  useEffect(() => {
+    const root = hostRef.current?.shadowRoot;
+    if (!root) return;
+    root
+      .querySelectorAll(".line-highlight")
+      .forEach((el) => el.classList.remove("line-highlight"));
+    if (highlight)
+      lineForText(root, highlight)?.classList.add("line-highlight");
+  }, [highlight, preview, mode, lintTick, ignored]);
+
   useEffect(() => {
     if (!focusLine) return;
     pendingFocusRef.current = focusLine;
@@ -523,6 +599,8 @@ export function CvEditor({
         mode={mode}
         onModeChange={setViewMode}
         problemCount={visibleProblems}
+        clean={findings.length === 0}
+        position={navAt ? `${navAt.at + 1} of ${navAt.of}` : null}
         hasChanges={fixes.length > 0}
         ignoredCount={ignored.size}
         onRestoreIgnored={() =>

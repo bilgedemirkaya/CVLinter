@@ -2,23 +2,33 @@
 
 import type { TailorStep } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
-import { quietAction, smallOutlineButton } from "@/components/ui/styles";
+import {
+  eyebrow,
+  quietAction,
+  smallOutlineButton,
+} from "@/components/ui/styles";
 import { clip } from "./clip";
 
 /* Changes that aim the CV at this job using only its own lines: move the
    bullets the job cares about up, cut one it doesn't, or open a line the
-   user might add something to. Nothing here writes words. */
+   user might add something to. Nothing here writes words. Pointing at a
+   step lights up its line in the CV beside the panel. */
 export function Tailoring({ steps }: { steps: TailorStep[] }) {
+  const { highlightLine } = useReportEdits();
   if (steps.length === 0) return null;
   return (
     <div className="mt-6">
-      <p className="text-sm font-medium text-ink">Tailor your CV</p>
-      <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-base">
+      <p className={eyebrow}>Tailor your CV</p>
+      <ul className="mt-2 divide-y divide-line border-y border-line">
         {steps.map((step) => (
           <li
             key={`${step.kind}|${step.where}|${step.title}|${step.source ?? ""}`}
             title={step.reason}
-            className="flex items-start justify-between gap-4 px-4 py-3"
+            onMouseEnter={() => highlightLine(step.source)}
+            onMouseLeave={() => highlightLine(null)}
+            onFocus={() => highlightLine(step.source)}
+            onBlur={() => highlightLine(null)}
+            className="flex items-start justify-between gap-4 py-3"
           >
             <div className="min-w-0 text-sm">
               <p className="text-ink">{step.title}</p>
