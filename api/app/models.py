@@ -16,12 +16,23 @@ class ContactInfo(BaseModel):
     websites: list[str] = []
 
 
+_CREDIT_TITLE = re.compile(r"\b(contributor|maintainer)\b", re.IGNORECASE)
+
+
 class WorkExperience(BaseModel):
     employer: str | None = None
     title: str | None = None
     start_date: str | None = None
     end_date: str | None = None  # "Present" for current roles
     bullets: list[str] = []
+
+    @property
+    def is_open_source_credit(self) -> bool:
+        """An open-source credit the parser filed as a job ("Contributor,
+        scrcpy"). Undated, often no bullets, and its lines describe the
+        project, not the candidate's duties: job rules don't apply. One CV
+        got 13 job findings from these (2026-12-27)."""
+        return bool(self.title and _CREDIT_TITLE.search(self.title))
 
 
 class Education(BaseModel):
@@ -94,11 +105,9 @@ class Finding(BaseModel):
     detected_value: str  # what Affinda pulled
     message: str  # user-facing: what likely went wrong
     why_it_matters: str  # why an ATS handling this poorly hurts them
-    # Scoring inputs: whether this signal concerns one item of its section
-    # (one role of five) or the section as a whole, and the parser's own
-    # confidence when that's what triggered the signal.
+    # Scoring input: whether this signal concerns one item of its section
+    # (one role of five) or the section as a whole.
     affects_single_item: bool = False
-    confidence: float | None = None
     # From the rule catalog (app/rules.py), not from this CV: what a good
     # version of this line looks like. The catalog also ranks rules by fix
     # order, but that stays in the catalog (it orders the public list on

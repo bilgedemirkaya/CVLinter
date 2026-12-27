@@ -270,16 +270,6 @@
     "status": "stable"
   },
   {
-    "id": "low-confidence-field",
-    "lane": "parse",
-    "title": "Software wasn't sure",
-    "why": "When the software isn't sure about a part of your CV, it's the part hiring systems most often get wrong.",
-    "bad": null,
-    "good": "Simplify that line: plain text, one fact per line, no decorative separators.",
-    "priority": 35,
-    "status": "stable"
-  },
-  {
     "id": "fragment-bullet",
     "lane": "content",
     "title": "Bullet is a fragment",

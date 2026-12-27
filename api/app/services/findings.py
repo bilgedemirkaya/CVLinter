@@ -1,10 +1,10 @@
 """Mis-parse detection: inspect the raw Affinda output and flag fields that
 were likely read wrong.
 
-Confidence metadata comes first (Affinda tells us when it's unsure), then
-heuristics for the failure modes that confidence misses — swapped fields,
-missing essentials, and skill normalizations that landed in the wrong domain
-(e.g. "GCP" read as "Good Clinical Practices").
+Heuristics for what the parser gets wrong: swapped fields, missing
+essentials, merged or split entries. The parser's own confidence is not
+used: across 31 CVs it flagged 33 fields, nearly all read correctly
+("Computer Science" at 53%), so it was noise the user couldn't act on.
 
 Messages are user-facing: plain, precise, non-alarming.
 """
@@ -16,21 +16,6 @@ from app.models import Finding, ParseResponse, Project, Severity
 from app.rules import fix_hint
 from app.services.mapper import projects_listed_vs_returned
 from app.services.text_match import URL_PATTERN, URL_TRAILING
-
-LOW_CONFIDENCE = 0.75
-
-# Fields worth a low-confidence flag. Inferred enums (workExperienceType,
-# educationLevel) are Affinda's own guesses, not CV content — skip those.
-_CONFIDENCE_CHECKED_FIELDS = {
-    "workExperienceJobTitle": "title",
-    "workExperienceOrganization": "employer",
-    "workExperienceDates": "dates",
-    "educationOrganization": "institution",
-    "educationAccreditation": "degree",
-    "educationMajor": "field_of_study",
-    "educationDates": "dates",
-    "projectTitle": "name",
-}
 
 _TITLE_WORDS = re.compile(
     r"\b(engineer|developer|manager|architect|analyst|designer|scientist|"
@@ -51,7 +36,6 @@ def parse_finding(
     why: str,
     *,
     per_item: bool = False,
-    confidence: float | None = None,
 ) -> Finding:
     return Finding(
         rule=rule,
@@ -62,7 +46,6 @@ def parse_finding(
         message=message,
         why_it_matters=why,
         affects_single_item=per_item,
-        confidence=confidence,
     )
 
 
@@ -155,7 +138,8 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     per_item=True,
                 )
             )
-        if not job.start_date and not job.end_date:
+        credit = job.is_open_source_credit  # undated and bulletless by nature
+        if not credit and not job.start_date and not job.end_date:
             signals.append(
                 parse_finding(
                     "missing-role-dates",
@@ -168,7 +152,7 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     per_item=True,
                 )
             )
-        if not job.bullets:
+        if not job.bullets and not credit:
             signals.append(
                 parse_finding(
                     "empty-role",
@@ -312,56 +296,6 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
     return signals
 
 
-def _iter_entry_annotations(data: dict[str, Any]) -> list[tuple[str, str, dict]]:
-    """Yield (field_path, our_field_name, annotation) for entry sub-fields."""
-    out = []
-    for key, path_prefix in (
-        ("workExperience", "work_experience"),
-        ("education", "education"),
-        ("project", "projects"),
-    ):
-        entries = data.get(key)
-        if not isinstance(entries, list):
-            continue
-        for i, entry in enumerate(entries):
-            parsed = entry.get("parsed") if isinstance(entry, dict) else None
-            if not isinstance(parsed, dict):
-                continue
-            for affinda_field, our_field in _CONFIDENCE_CHECKED_FIELDS.items():
-                annotations = parsed.get(affinda_field)
-                if isinstance(annotations, dict):
-                    annotations = [annotations]
-                if not isinstance(annotations, list):
-                    continue
-                for ann in annotations:
-                    if isinstance(ann, dict):
-                        out.append((f"{path_prefix}[{i}].{our_field}", our_field, ann))
-    return out
-
-
-def _confidence_signals(data: dict[str, Any]) -> list[Finding]:
-    signals = []
-    for field_path, _field, ann in _iter_entry_annotations(data):
-        confidence = ann.get("confidence")
-        raw = ann.get("raw")
-        if isinstance(confidence, (int, float)) and confidence < LOW_CONFIDENCE:
-            signals.append(
-                parse_finding(
-                    "low-confidence-field",
-                    field_path,
-                    "warning",
-                    raw,
-                    f'The software read "{raw}" here but was only '
-                    f"{int(confidence * 100)}% confident.",
-                    "Parts the software isn't sure about are the ones hiring "
-                    "systems most often get wrong. Check it against your CV.",
-                    per_item=True,
-                    confidence=float(confidence),
-                )
-            )
-    return signals
-
-
 _SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 
 
@@ -463,6 +397,5 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _education_signals(parsed)
         + _project_signals(data, parsed)
         + _duplicate_signals(parsed)
-        + _confidence_signals(data)
     )
     return sorted(signals, key=lambda s: _SEVERITY_ORDER[s.severity])

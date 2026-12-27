@@ -66,7 +66,6 @@ export interface Finding {
   message: string;
   why_it_matters: string;
   affects_single_item: boolean;
-  confidence: number | null;
   // From the server's rule catalog (api/app/rules.py): what a good version
   // of this line looks like.
   fix_hint: string | null;
@@ -284,7 +283,7 @@ export interface MatchedAsk {
   lines: CVLine[];
   similar: string | null;
   note: string;
-  next_step: string | null; // null when they already have it
+  next_step: string | null; // null when they have it or no step fits
 }
 
 // How ready the CV looks for this job, 0 to 10, worked out from the table.

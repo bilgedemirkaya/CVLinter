@@ -222,6 +222,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
     for i, job in enumerate(parsed.work_experience):
         label = job.employer or job.title or f"role {i + 1}"
         path = f"work_experience[{i}].bullets"
+        if job.is_open_source_credit:
+            continue
 
         for bullet in job.bullets:
             lowered = bullet.lower()

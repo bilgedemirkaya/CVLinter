@@ -430,6 +430,23 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6l — Match accuracy and report noise (2026-12-27, jd-match/v13, parse-score/v5)
+
+From running 6 cached CVs against 6 real job posts:
+
+- One thing per ask, and the model lists each ask's tool names (`terms`).
+  Code searches the work lines for them: a name a work line contains lifts
+  the row to have; half of "Python and PyTorch" is close, not missing.
+- No generic next step. A row with no fitting step shows none ("take a
+  short course" was offered for a degree and for mentoring).
+- Tailoring: at most 2 moves, 2 questions, 2 cuts. Questions only for
+  named tools ("Used PyTorch here?").
+- Removed `low-confidence-field`: 33 flags over 31 CVs, nearly all on
+  correct reads. Score method v5.
+- Open-source credits the parser files as jobs (title Contributor or
+  Maintainer) skip the job rules: dates, bullets, numbers, writing checks.
+- Names wrapped onto two lines in the PDF are joined.
+
 ### 6k — CV first, job match beside it (2026-12-27)
 
 - The read score is one line ("Software reads 96/100 of your CV
