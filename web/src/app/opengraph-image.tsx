@@ -127,7 +127,7 @@ export default async function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex" }}>
-          See your CV the way hiring software sees it. Nothing stored.
+          For software engineers. Free. Nothing stored.
         </div>
         <div style={{ display: "flex", color: INK_SOFT }}>cvlinter.com</div>
       </div>
