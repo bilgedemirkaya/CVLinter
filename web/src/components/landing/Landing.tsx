@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import type { Profile } from "@/lib/api";
 import { ProfileQuestions } from "@/components/ProfileQuestions";
-import { textAction } from "@/components/ui/styles";
+import { inlineAction, outlineButton } from "@/components/ui/styles";
 import { HeroLint } from "./HeroLint";
 import { UploadZone } from "./UploadZone";
 
-/* The first screen: the headline, the upload box, and while a CV is being
-   read, the two optional questions. */
+/* The first screen: the headline, what you get, the upload box or the
+   sample, and while a CV is being read, the two optional questions. */
 export function Landing({
   parsing,
   error,
@@ -16,7 +17,6 @@ export function Landing({
   onProfileChange,
   onFile,
   onReject,
-  onSample,
 }: {
   parsing: string | null; // the file being read
   error: string | null;
@@ -24,7 +24,6 @@ export function Landing({
   onProfileChange: (next: Profile) => void;
   onFile: (file: File) => void;
   onReject: (message: string) => void;
-  onSample: () => void;
 }) {
   // The questions sit below the upload box, under the fold on a laptop,
   // so they're brought into view when reading starts.
@@ -47,14 +46,24 @@ export function Landing({
           It is built by a fellow engineer, for engineers. Read in memory,
           nothing is stored.
         </p>
+        <p className="mt-2 text-sm text-ink-faint">
+          See what software reads, what to fix, and what you could earn. Free
+          and open source (MIT).{" "}
+          <Link href="/privacy#register" className={inlineAction}>
+            who sees your CV
+          </Link>
+        </p>
       </header>
 
       <UploadZone onFile={onFile} onReject={onReject} disabled={!!parsing} />
-      <p className="mt-4">
-        <button onClick={onSample} disabled={!!parsing} className={textAction}>
-          see a sample report →
-        </button>
-      </p>
+      {!parsing && (
+        <p className="mt-4 flex flex-wrap items-center gap-3 text-sm text-ink-faint">
+          <Link href="/sample" className={outlineButton}>
+            see a sample report
+          </Link>
+          no upload needed
+        </p>
+      )}
 
       {parsing && (
         <div ref={parsingRef} className="mt-8 scroll-mb-6">

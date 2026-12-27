@@ -6,7 +6,12 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 
 from app.match.cv_lines import build_cv_lines
-from app.match.jd_match import JDMatchError, jd_match_enabled, match_jd
+from app.match.jd_match import (
+    JDMatchError,
+    MatchPausedError,
+    jd_match_enabled,
+    match_jd,
+)
 from app.match.models import JDMatchResult
 from app.models import MatchRequest
 from app.routes.limits import rate_limit
@@ -47,6 +52,8 @@ async def match_cv_to_job(body: MatchRequest) -> JDMatchResult:
     started = time.perf_counter()
     try:
         result = await match_jd(jd_text, body.result, body.fixes)
+    except MatchPausedError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except JDMatchError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     log_match_metrics(result, time.perf_counter() - started)

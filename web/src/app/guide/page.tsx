@@ -230,6 +230,13 @@ export default function GuidePage() {
           found, nothing read under it) costs 95%. A section you don&apos;t have
           isn&apos;t scored.
         </li>
+        <li>
+          <span className="font-medium text-ink">Which reader:</span> Affinda,
+          CV-reading software of the kind hiring systems use, reads your file.
+          When it&apos;s busy or down, our own AI reader stands in and the
+          report says so. It likely reads better than hiring software, so the
+          score may flatter you.
+        </li>
       </ul>
 
       <h2 id="writing" className={h2}>
@@ -265,7 +272,8 @@ export default function GuidePage() {
       </h2>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">&quot;Aim for&quot;</span> is a
-        goal for your next job, not an offer.
+        goal for your next job, not an offer. Base salary only: no bonus or
+        stock.
       </p>
       <Table head={["Based on", "Range"]} rows={PAY} />
       <p className="mt-4 text-sm leading-relaxed text-ink-soft">
@@ -274,8 +282,8 @@ export default function GuidePage() {
           Stack Overflow Developer Survey
         </a>{" "}
         2025 and 2026 (Open Database License), shown only when at least{" "}
-        {MIN_PAY_ANSWERS} people answered. The switch raise is our rule of
-        thumb.{" "}
+        {MIN_PAY_ANSWERS} people answered. The card shows how many answers its
+        range rests on. The switch raise is our rule of thumb.{" "}
         <span className="font-medium text-ink">
           Your pay stays in your browser.
         </span>
@@ -293,12 +301,13 @@ export default function GuidePage() {
       </p>
       <Table head={["Group", "Means", "Readiness credit"]} rows={GROUPS} />
       <p className="mt-4 text-sm leading-relaxed text-ink-soft">
-        <span className="font-medium text-ink">Ready to apply, 0 to 10:</span>{" "}
-        required asks count twice as much as nice-to-haves.{" "}
-        <span className="font-medium text-ink">7+</span> apply,{" "}
-        <span className="font-medium text-ink">4 to 6</span> stretch,{" "}
-        <span className="font-medium text-ink">0 to 3</span> mismatch. An
-        estimate: it can&apos;t see the company or the person reading.
+        <span className="font-medium text-ink">The count comes first:</span> how
+        many asks you have, and how many are close. Behind &quot;details&quot;,
+        the same table as a number from 0 to 10, with each ask earning the
+        credit above and must-haves counting double. Both are estimates: the AI
+        decides what the asks are and which group each lands in, so the same
+        post can come out a little differently twice. Neither can see the
+        company or the person reading.
       </p>
       <Table head={["Tailoring", "What it does"]} rows={TAILORING} />
       <ul className="mt-4 space-y-1.5 text-sm leading-relaxed text-ink-soft">
@@ -313,16 +322,12 @@ export default function GuidePage() {
         </li>
         <li>
           <span className="font-medium text-ink">Calculate again:</span> after
-          you edit, see your new score next to the old one.
+          you edit, see your new count next to the old one.
         </li>
         <li>
           <span className="font-medium text-ink">Latest title:</span> recruiter
           tools often filter on your latest job title only. If yours is a
           different kind of role, or more junior, than the job, we say so.
-        </li>
-        <li>
-          <span className="font-medium text-ink">Reach out:</span> names in the
-          post get a LinkedIn search link. We never write the message.
         </li>
       </ul>
 

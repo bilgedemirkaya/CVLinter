@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/guide", "/privacy", "/contact"].map((path) => ({
+  return ["", "/sample", "/guide", "/privacy", "/contact"].map((path) => ({
     url: `https://cvlinter.com${path}`,
     changeFrequency: "monthly",
   }));

@@ -30,6 +30,7 @@ from pydantic import BaseModel
 from app.cache import cache_key, cached, store
 from app.checks.content import WEAK_OPENERS, content_finding
 from app.models import Finding, ParseResponse, Severity
+from app.spend import ai_budget_left, record_spend
 
 logger = logging.getLogger("cvlinter.llm_lint")
 
@@ -144,6 +145,7 @@ def _classify(payload: list[dict]) -> LintClassifications:
         messages=[{"role": "user", "content": json.dumps(payload)}],
         output_format=LintClassifications,
     )
+    record_spend(response.usage)
     if response.parsed_output is None:
         raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
     return response.parsed_output
@@ -210,6 +212,9 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
     key = cache_key([PROMPT_VERSION, MODEL, payload])
     if (hit := cached("llm", key)) is not None:
         return [Finding(**f) for f in hit]
+    if not ai_budget_left():
+        logger.warning("ai daily limit reached; skipping llm lint")
+        return []
 
     try:
         result = await asyncio.wait_for(

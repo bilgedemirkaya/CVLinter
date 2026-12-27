@@ -4,12 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import {
   ApiError,
   findingKey,
+  flagFinding,
   lintLine,
   previewCV,
   type ParseResponse,
   type PreviewResponse,
 } from "@/lib/api";
-import { quietAction } from "@/components/ui/styles";
+import { inlineAction, quietAction } from "@/components/ui/styles";
 import { useReportEdits, type LineRef } from "@/components/report/ReportEdits";
 import { CvToolbar, type ViewMode } from "./CvToolbar";
 import { markerText, placeBoldBar, toggleBold } from "./document/bold";
@@ -19,7 +20,9 @@ import {
   KEY_SEPARATOR,
   PROBLEMS_CSS,
   applyQuickFix,
+  byPriority,
   fillTooltip,
+  firstMessage,
   hasWord,
   lineForText,
   liveFindings,
@@ -112,6 +115,8 @@ export function CvEditor({
   // problems with no line to sit under, shown under the pane instead of
   // inside the document
   const [offPageNotes, setOffPageNotes] = useState<string[]>([]);
+  // the most urgent problem's message, for "Start with"
+  const [startWith, setStartWith] = useState<string | null>(null);
   // no changes left = nothing to diff
   const mode = viewMode === "diff" && fixes.length === 0 ? "preview" : viewMode;
   const deletions = fixes.filter((f) => !f.revised);
@@ -365,6 +370,22 @@ export function CvEditor({
         hideTip();
         return;
       }
+      // problems view: tell us the check misfired. The rule ids and the
+      // reader only, never the line.
+      const flagBtn = hit("[data-flag]");
+      if (flagBtn) {
+        event.preventDefault();
+        const reader = resultRef.current.reader;
+        for (const rule of (flagBtn.getAttribute("data-flag") ?? "").split(
+          ",",
+        )) {
+          if (rule) flagFinding(rule, reader).catch(() => {});
+        }
+        flagBtn.textContent = "thanks";
+        flagBtn.setAttribute("disabled", "");
+        setTimeout(hideTip, 800);
+        return;
+      }
       // problems view: "add phone" opens the empty slot for typing
       if (hit("[data-add]")) {
         event.preventDefault();
@@ -501,6 +522,13 @@ export function CvEditor({
       extraCss = PROBLEMS_CSS;
     }
     root.innerHTML = `<style>${style}${extraCss}${HIGHLIGHT_CSS}</style><div class="sheet">${doc.body.innerHTML}</div>`;
+    if (mode === "problems") {
+      const [top] = byPriority([
+        ...root.querySelectorAll<HTMLElement>("[data-prob-msg]"),
+      ]);
+      const message = top ? firstMessage(top) : null;
+      setStartWith((prev) => (prev === message ? prev : message));
+    }
     const sheet = root.querySelector(".sheet") as HTMLElement;
 
     tipRef.current = null;
@@ -577,28 +605,36 @@ export function CvEditor({
     setNavAt(null);
   }, [preview, mode, lintTick, ignored]);
 
-  // n / p: the next or previous flagged line, scrolled into view with its
-  // tooltip open, as an editor's "next problem" does.
+  // The next or previous flagged line, most urgent first, scrolled into
+  // view with its tooltip open, as an editor's "next problem" does.
+  // Returns false when there's nothing to go to.
+  function goToProblem(step: 1 | -1, fromStart = false): boolean {
+    const root = hostRef.current?.shadowRoot;
+    if (!root) return false;
+    const flagged = byPriority([
+      ...root.querySelectorAll<HTMLElement>("[data-prob-msg]"),
+    ]);
+    if (flagged.length === 0) return false;
+    const prev = fromStart ? null : navAtRef.current;
+    const from = prev ? prev.at : step === 1 ? -1 : flagged.length;
+    const at = (from + step + flagged.length) % flagged.length;
+    const line = flagged[at];
+    setNavAt({ at, of: flagged.length });
+    line.scrollIntoView({ block: "center" });
+    // after the scroll, so the tooltip lands under the line
+    requestAnimationFrame(() => showTipRef.current?.(line));
+    return true;
+  }
+  const goToProblemRef = useRef(goToProblem);
+  goToProblemRef.current = goToProblem;
+
+  // n / p step through the problems
   useEffect(() => {
     if (mode !== "problems") return;
     function onKeyDown(event: KeyboardEvent) {
       if ((event.key !== "n" && event.key !== "p") || isTyping(event)) return;
-      const root = hostRef.current?.shadowRoot;
-      if (!root) return;
-      const flagged = [
-        ...root.querySelectorAll<HTMLElement>("[data-prob-msg]"),
-      ];
-      if (flagged.length === 0) return;
-      event.preventDefault();
-      const step = event.key === "n" ? 1 : -1;
-      const prev = navAtRef.current;
-      const from = prev ? prev.at : step === 1 ? -1 : flagged.length;
-      const at = (from + step + flagged.length) % flagged.length;
-      const line = flagged[at];
-      setNavAt({ at, of: flagged.length });
-      line.scrollIntoView({ block: "center" });
-      // after the scroll, so the tooltip lands under the line
-      requestAnimationFrame(() => showTipRef.current?.(line));
+      if (goToProblemRef.current(event.key === "n" ? 1 : -1))
+        event.preventDefault();
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -644,6 +680,19 @@ export function CvEditor({
         exporting={exporting}
         onDownload={onDownload}
       />
+
+      {mode === "problems" && startWith && !error && (
+        <p className="mb-2 text-sm text-ink-soft">
+          Start with: <span className="text-ink">{startWith}</span>{" "}
+          <button
+            type="button"
+            onClick={() => goToProblem(1, true)}
+            className={inlineAction}
+          >
+            show me
+          </button>
+        </p>
+      )}
 
       {error ? (
         <div className="rounded-md border border-line bg-surface px-4 py-6 text-center text-sm text-ink-soft">

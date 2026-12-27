@@ -247,6 +247,10 @@ class PayInputs(BaseModel):
     city: str | None = None
 
 
+# which parser read the uploaded file
+Reader = Literal["affinda", "own"]
+
+
 class ParseResponse(BaseModel):
     contact: ContactInfo
     summary: str | None = None
@@ -259,6 +263,9 @@ class ParseResponse(BaseModel):
     findings: list[Finding] = []  # both lanes; see Finding.lane
     pay_inputs: PayInputs = PayInputs()
     score: ParseScore | None = None  # computed from parse-lane findings
+    # which parser read the file: Affinda, or our own backup reader when
+    # Affinda was unavailable. The read score means less on the backup.
+    reader: Reader = "affinda"
     raw: dict[str, Any] = {}
 
     def raw_text_has_section(self, section: str) -> bool:
@@ -269,6 +276,14 @@ class ParseResponse(BaseModel):
 
 # --- request bodies -----------------------------------------------------------
 # The CV travels with every request because nothing is stored server side.
+
+
+class FlagRequest(BaseModel):
+    """A user saying one problem was wrong: the check's id and the reader,
+    never the line it was on."""
+
+    rule: str
+    reader: Reader
 
 
 class RecheckRequest(BaseModel):

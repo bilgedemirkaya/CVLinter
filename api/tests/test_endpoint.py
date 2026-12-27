@@ -214,3 +214,19 @@ def test_backup_reader_answers_when_affinda_cannot(monkeypatch, env_parser):
     assert doc == {"data": {"rawText": "x"}}
     # PARSER=own skips Affinda entirely
     assert calls == (["own"] if env_parser == "own" else ["affinda", "own"])
+
+
+def test_the_report_says_which_reader_read_the_cv(client, monkeypatch):
+    """The read score means less when our backup reader stood in for
+    Affinda, so the report has to say which one it was."""
+    from app.routes import parse as parse_route
+
+    async def backup_read(content, filename):
+        return {"data": {"rawText": "Jane Doe"}, "meta": {}}, "own"
+
+    monkeypatch.setattr(parse_route, "read_cv", backup_read)
+    r = client.post(
+        "/parse", files={"file": ("cv.pdf", b"%PDF-1.4", "application/pdf")}
+    )
+    assert r.status_code == 200
+    assert r.json()["reader"] == "own"

@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { ParseScore } from "@/lib/api";
+import type { ParseScore, Reader } from "@/lib/api";
 import { inlineAction } from "@/components/ui/styles";
 
 /* The read score: one line, with the per-section bars behind "details".
    It isn't the main event: the problems it counts are flagged on the CV
    itself. The breakdown stays one click away, so the number is never a
-   black box. */
+   black box. When our backup reader stood in for Affinda, the line says so:
+   it likely reads better than hiring software, so the score flatters. */
 
 function textColor(value: number) {
   if (value >= 90) return "text-good";
@@ -33,7 +34,13 @@ function Bar({ value }: { value: number }) {
   );
 }
 
-export function ScoreCard({ score }: { score: ParseScore }) {
+export function ScoreCard({
+  score,
+  reader,
+}: {
+  score: ParseScore;
+  reader: Reader;
+}) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -69,6 +76,11 @@ export function ScoreCard({ score }: { score: ParseScore }) {
           how
         </Link>
       </p>
+      {reader === "own" && (
+        <p className="mt-1 text-xs text-ink-faint">
+          Read by our backup reader. Hiring software may read this CV worse.
+        </p>
+      )}
 
       {open && (
         <div className="mt-3 max-w-xl space-y-2">

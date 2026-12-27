@@ -58,7 +58,6 @@ def run_pair(system_prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, A
         "required": sum(r.required for r in result.asks),
         "steps": sum(r.next_step is not None for r in result.asks),
         "facts": {f: getattr(result.job, f) for f in FACTS},
-        "contacts": len(result.job.contacts),
         "pay": bool(result.posted_pay),
         "dashes": sum("\u2014" in n for n in notes),
         # steps the code throws away for talking about the CV
@@ -81,7 +80,7 @@ def distance(a: dict, b: dict) -> float:
     one point per changed fact and per shifted group share."""
     d = abs(a["readiness"] - b["readiness"])
     d += sum(a["facts"][f] != b["facts"][f] for f in FACTS)
-    d += (a["contacts"] != b["contacts"]) + (a["pay"] != b["pay"])
+    d += a["pay"] != b["pay"]
     na, nb = max(a["asks"], 1), max(b["asks"], 1)
     d += sum(abs(a["status"][s] / na - b["status"][s] / nb) for s in a["status"]) * 5
     return round(d, 2)

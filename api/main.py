@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Secrets live in the repo-root .env; load it so `uvicorn main:app` just works.
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-from app.routes import export, feedback, match, parse  # noqa: E402
+from app.routes import export, feedback, flag, match, parse  # noqa: E402
 
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure app
 # loggers, so give the root logger a handler.
@@ -36,7 +36,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for module in (parse, export, match, feedback):
+for module in (parse, export, match, feedback, flag):
     app.include_router(module.router)
 
 

@@ -50,6 +50,7 @@ from app.match.prompt import (
 from app.match.readiness import readiness
 from app.match.tailoring import tailoring_steps
 from app.models import ApprovedFix, ParseResponse
+from app.spend import ai_budget_left, record_spend
 
 logger = logging.getLogger("cvlinter.jd_match")
 
@@ -104,6 +105,13 @@ class JDMatchError(Exception):
     """The match couldn't run; the endpoint turns this into an HTTP error."""
 
 
+class MatchPausedError(JDMatchError):
+    """Today's AI spending limit is reached; matches start again tomorrow."""
+
+
+MATCH_PAUSED = "Job match is paused for today. It's back tomorrow."
+
+
 def jd_match_enabled() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
@@ -127,6 +135,7 @@ def classify(jd_text: str, lines: list[CVLine], timeline: dict) -> MatchClassifi
         messages=[{"role": "user", "content": user_message}],
         output_format=MatchClassifications,
     )
+    record_spend(response.usage)
     if response.parsed_output is None:
         raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
     return response.parsed_output
@@ -267,7 +276,7 @@ def resolve(
         readiness=readiness(rows),
         posted_pay=checked_pay(result.posted_pay, jd_text),
         tailoring=tailoring_steps(rows, lines),
-        job=job_facts(result.place, result.contacts, jd_text),
+        job=job_facts(result.place, jd_text),
     )
 
 
@@ -307,6 +316,8 @@ async def match_jd(
     )
     if (hit := cached("jd", key)) is not None:
         return _with_title_check(JDMatchResult(**hit), parsed, fixes)
+    if not ai_budget_left():
+        raise MatchPausedError(MATCH_PAUSED)
 
     try:
         result = await asyncio.wait_for(

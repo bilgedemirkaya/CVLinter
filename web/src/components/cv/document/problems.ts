@@ -5,6 +5,7 @@ import {
   type LineLintResponse,
   type QuickFix,
 } from "@/lib/api";
+import rules from "@/data/rules.json";
 import { markerText } from "./bold";
 
 // findingKey() is pipe-delimited, so a line carrying several findings needs
@@ -379,9 +380,30 @@ function tipButton(
   return button;
 }
 
+// low = fix first, from the rule catalog (api/app/rules.py)
+const PRIORITY = new Map(rules.map((rule) => [rule.id, rule.priority]));
+
+function linePriority(line: HTMLElement): number {
+  const ids = (line.dataset.probRule ?? "").split(",");
+  return Math.min(...ids.map((id) => PRIORITY.get(id) ?? Infinity));
+}
+
+/* The flagged lines in the order to fix them: most urgent rule first, then
+   top to bottom. */
+export function byPriority(lines: HTMLElement[]): HTMLElement[] {
+  return lines
+    .map((line, i) => ({ line, i, p: linePriority(line) }))
+    .sort((a, b) => a.p - b.p || a.i - b.i)
+    .map(({ line }) => line);
+}
+
+export function firstMessage(line: HTMLElement): string {
+  return (line.dataset.probMsg ?? "").split("\n")[0];
+}
+
 /* Fills the diagnostic tooltip for a flagged line: its messages, the better
    pattern, the rule ids, then the actions (quick fixes, "add phone",
-   ignore). The buttons carry data attributes the editor's one click handler
+   ignore, and "wrong?" to tell us the check misfired). The buttons carry data attributes the editor's one click handler
    reads. */
 export function fillTooltip(tip: HTMLElement, line: HTMLElement) {
   tip.replaceChildren();
@@ -427,6 +449,9 @@ export function fillTooltip(tip: HTMLElement, line: HTMLElement) {
   }
   actions.appendChild(
     tipButton("ignore", "data-ignore", line.dataset.probKey ?? "", false),
+  );
+  actions.appendChild(
+    tipButton("wrong?", "data-flag", line.dataset.probRule ?? "", false),
   );
   const hint = document.createElement("span");
   hint.className = "tip-rule";

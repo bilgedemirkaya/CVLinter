@@ -1,31 +1,18 @@
 import type { JobFacts, JobMatch, PostedPay, TitleCheck } from "@/lib/api";
 import { countryInSentence, formatPay, rolePay } from "@/lib/pay";
 
-/* The short lines under the readiness score: how much of the post the CV
-   covers, where the job is, whether the latest title fits, and the pay. */
+/* The short lines under the summary: where the job is, whether the latest
+   title fits, and the pay. */
 
 const link = "text-xs text-accent hover:text-accent-hover";
 
 export function MatchFacts({ match }: { match: JobMatch }) {
   return (
-    <div className="mt-5 space-y-1">
-      <Coverage match={match} />
+    <div className="mt-4 space-y-1">
       <WorkMode job={match.job} />
       <LatestTitle check={match.title_check} />
       <PostedPayLine pay={match.posted_pay} job={match.job} />
     </div>
-  );
-}
-
-function Coverage({ match }: { match: JobMatch }) {
-  const close = match.close > 0 ? `, plus ${match.close} close` : "";
-  return (
-    <p className="text-sm text-ink">
-      You have {match.have} of {match.asks.length} things it asks for{close}.{" "}
-      <a href="/guide#job-match" className={link}>
-        how
-      </a>
-    </p>
   );
 }
 

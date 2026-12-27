@@ -430,6 +430,37 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6q — Launch list (2026-12-27, jd-match/v17)
+
+From the product debate (VP of Product and Growth Manager agents, three
+rounds; the log stays out of git). Both signed one list:
+
+- A daily ceiling on what job match and the AI writing checks spend
+  (`AI_DAILY_LIMIT_USD`, default $5, worked out from each response's
+  tokens). The backup reader is never counted or stopped, so uploads keep
+  working when the AI budget runs out. Job match says it's paused; the
+  writing checks quietly fall back to the rules.
+- The report says which reader read the CV. On the backup reader the
+  score likely flatters, and the line under it says so.
+- A warning before leaving the page, or following a link off it, with
+  unsaved edits.
+- Landing: the headline drops "before an ATS does" (coverage now calls
+  auto-reject a myth), says what you get and "open source (MIT)", links
+  to who sees your CV, and the sample report is a button with its own
+  page, /sample.
+- Problems: "Start with" names the most urgent one, and n / p step in
+  priority order. Each tooltip has "wrong?", which logs the rule id and
+  the reader only (`flag_metrics`), so misfiring checks show up.
+- Job match leads with the count. The 0-10 moved behind "details" with
+  its sum spelled out, and the apply / stretch / mismatch word is gone:
+  both numbers come from groups the model sorts, so neither is a verdict.
+- The pay caption says base salary only and how many survey answers the
+  range rests on.
+- "People to contact" removed, model field and prompt line included.
+
+Not for launch: a /pay page with no upload (waits for US city bands), a
+/report route, save-in-browser.
+
 ### 6p — Haiku 4.5 to Haiku 5.5 (2026-12-27)
 
 - All three calls (job match, writing checks, backup reader) moved to

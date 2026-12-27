@@ -125,7 +125,7 @@ export function Report({
 
       {result.score && (
         <div className="mt-6">
-          <ScoreCard score={result.score} />
+          <ScoreCard score={result.score} reader={result.reader} />
         </div>
       )}
 

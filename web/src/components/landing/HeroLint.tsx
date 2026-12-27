@@ -13,7 +13,7 @@ import { useEffect, useRef, useState } from "react";
 const BEFORE = "Find and fix ";
 const TYPO = "problms";
 const FIXED = "problems";
-const AFTER = " in your CV before an ATS does.";
+const AFTER = " in your CV.";
 const FULL = BEFORE + TYPO + AFTER;
 
 const TYPE_MS = 45;

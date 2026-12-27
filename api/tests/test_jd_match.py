@@ -48,8 +48,7 @@ NO_PLACE = JobPlace(
 
 def _classes(asks, **fields):
     return MatchClassifications(
-        **{"asks": asks, "posted_pay": NO_PAY, "contacts": [], "place": NO_PLACE}
-        | fields
+        **{"asks": asks, "posted_pay": NO_PAY, "place": NO_PLACE} | fields
     )
 
 
@@ -245,6 +244,19 @@ def test_match_endpoint(client, monkeypatch, caplog):
         assert content not in caplog.text
 
 
+def test_match_endpoint_pauses_at_the_daily_limit(client, monkeypatch):
+    from app import spend
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setattr(spend, "_spent", (spend._today(), spend.DAILY_LIMIT_USD))
+    monkeypatch.setattr(
+        jd_match, "classify", lambda *a: pytest.fail("called past the limit")
+    )
+    r = client.post("/match", json={"jd_text": JOB_POST, "result": _cv().model_dump()})
+    assert r.status_code == 503
+    assert r.json()["detail"] == jd_match.MATCH_PAUSED
+
+
 def test_match_endpoint_rejects_a_too_short_post(client, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     r = client.post("/match", json={"jd_text": "Python", "result": _cv().model_dump()})
@@ -309,13 +321,10 @@ def _rows(*statuses, required=True):
 
 
 def test_readiness_is_the_share_of_asks_the_cv_shows():
-    assert readiness.readiness(_rows("have", "have")).model_dump() == {
-        "score": 10,
-        "label": "apply",
-    }
+    assert readiness.readiness(_rows("have", "have")).model_dump() == {"score": 10}
     # 1 + 0.6 + 0.4 + 0 of 4
     assert readiness.readiness(_rows("have", "close", "listed", "missing")).score == 5
-    assert readiness.readiness(_rows("missing", "missing")).label == "mismatch"
+    assert readiness.readiness(_rows("missing", "missing")).score == 0
 
 
 def test_must_haves_count_double():
@@ -512,27 +521,17 @@ def _place(**kw):
 def test_job_facts_keep_only_what_the_post_says():
     facts = match_facts.job_facts(
         _place(company="Lumen Pay", country_code="de", city="Berlin", years_asked=5),
-        [
-            models.JobContact(name="Dana Kowalski", role="hiring manager"),
-            # a first name can't be searched for; an invented name isn't shown
-            models.JobContact(name="Dana", role=""),
-            models.JobContact(name="Sam Lee", role="recruiter"),
-        ],
         POST,
     )
     assert facts.company == "Lumen Pay"
     assert facts.country_code == "DE"
     assert facts.city == "Berlin"
     assert facts.years == 5
-    assert [c.name for c in facts.contacts] == ["Dana Kowalski"]
-    # emails come from the text itself, not the model
-    assert facts.emails == ["jobs@lumenpay.io"]
 
 
 def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
     facts = match_facts.job_facts(
         _place(company="Stripe", city="Munich", country_code="Germany", years_asked=8),
-        [],
         POST,
     )
     assert facts.company is None
@@ -543,7 +542,7 @@ def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
 
 
 def test_a_title_level_stands_in_for_unstated_years():
-    facts = match_facts.job_facts(_place(level="senior"), [], "Senior engineer, Berlin")
+    facts = match_facts.job_facts(_place(level="senior"), "Senior engineer, Berlin")
     assert facts.years == match_facts.LEVEL_YEARS["senior"]
 
 

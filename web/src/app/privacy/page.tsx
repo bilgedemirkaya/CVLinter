@@ -10,9 +10,12 @@ export const metadata: Metadata = {
    receives, and what persists. This page changes in the same release as
    the behavior it describes, same rule as the guide. */
 
-function Eyebrow({ children }: { children: React.ReactNode }) {
+function Eyebrow({ id, children }: { id?: string; children: React.ReactNode }) {
   return (
-    <h2 className="mb-3 mt-12 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
+    <h2
+      id={id}
+      className="mb-3 mt-12 scroll-mt-6 font-mono text-xs uppercase tracking-[0.02em] text-ink-faint"
+    >
       {children}
     </h2>
   );
@@ -54,7 +57,7 @@ export default function PrivacyPage() {
         </p>
       </header>
 
-      <Eyebrow>The register</Eyebrow>
+      <Eyebrow id="register">The register</Eyebrow>
       <div className="space-y-4">
         <Service name="Cvlinter server (Fly.io)" role="runs the checks">
           <p>
@@ -123,6 +126,11 @@ export default function PrivacyPage() {
         service, our hosts also keep short-lived server logs (IP addresses,
         times). To stop abuse we count requests per IP address in memory, and
         write nothing down.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        If you mark a problem as wrong, one more log line: the name of the check
+        and which reader read your CV. Nothing from the line it was on. It tells
+        us which checks misfire.
       </p>
 
       <Eyebrow>What lives in your browser</Eyebrow>

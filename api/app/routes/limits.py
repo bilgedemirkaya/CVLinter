@@ -29,6 +29,8 @@ LIMITS: dict[str, int] = {
     "check": _per_hour("LINE_LINT_RATE_LIMIT_PER_HOUR", 600),
     # each match is a paid model call
     "match": _per_hour("MATCH_RATE_LIMIT_PER_HOUR", 30),
+    # one log line each, no text: generous, just stops a script
+    "flag": _per_hour("FLAG_RATE_LIMIT_PER_HOUR", 60),
     # deliberately tight: this one relays a message outward, the spam surface
     "feedback": _per_hour("FEEDBACK_RATE_LIMIT_PER_HOUR", 5),
 }
@@ -38,6 +40,7 @@ _NOUNS = {
     "preview": "previews",
     "check": "checks",
     "match": "matches",
+    "flag": "reports",
     "feedback": "messages",
 }
 

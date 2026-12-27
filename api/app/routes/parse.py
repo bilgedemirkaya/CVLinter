@@ -46,6 +46,7 @@ async def parse_upload(file: UploadFile) -> ParseResponse:
     started = time.perf_counter()
     raw, parser = await read_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
+    response.reader = parser
     response.findings = deterministic_findings(raw, response)
     response.findings += await detect_llm_content(response)  # no-op unless CONTENT_LLM
     response.score = compute_score(response)  # parse lane only, by construction
