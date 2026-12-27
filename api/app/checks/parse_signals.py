@@ -388,10 +388,30 @@ def _document_signals(doc: dict[str, Any]) -> list[Finding]:
     return []
 
 
+def _misread_letter_signals(doc: dict[str, Any]) -> list[Finding]:
+    """Words whose letters the PDF's own font maps wrong. We read them right
+    (app.parsing.letters), but other software won't, so the user hears
+    about each one."""
+    words = (doc.get("meta") or {}).get("misreadWords") or {}
+    return [
+        parse_finding(
+            "misread-letters",
+            "document",
+            "error",
+            right,
+            f'Software reads "{wrong}" where your CV shows "{right}".',
+            "The PDF's font tells software the wrong letter. Recruiters "
+            "searching for the right spelling won't find it.",
+        )
+        for wrong, right in words.items()
+    ]
+
+
 def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
     data = doc.get("data") or {}
     signals = (
         _document_signals(doc)
+        + _misread_letter_signals(doc)
         + _contact_signals(parsed)
         + _work_signals(parsed)
         + _education_signals(parsed)

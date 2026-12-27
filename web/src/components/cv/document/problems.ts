@@ -231,7 +231,8 @@ export function transformToProblems(
       );
       if (bySlice) return bySlice;
     }
-    if (finding.rule === "typo") {
+    // both name a word, not a line: the word can sit in any section
+    if (finding.rule === "typo" || finding.rule === "misread-letters") {
       return (
         lines.find((el) =>
           hasWord(el.dataset.source ?? "", finding.detected_value),
