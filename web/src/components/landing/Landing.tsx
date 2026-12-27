@@ -1,0 +1,80 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import type { Profile } from "@/lib/api";
+import { ProfileQuestions } from "@/components/ProfileQuestions";
+import { textAction } from "@/components/ui/styles";
+import { HeroLint } from "./HeroLint";
+import { UploadZone } from "./UploadZone";
+
+/* The first screen: the headline, the upload box, and while a CV is being
+   read, the two optional questions. */
+export function Landing({
+  parsing,
+  error,
+  profile,
+  onProfileChange,
+  onFile,
+  onReject,
+  onSample,
+}: {
+  parsing: string | null; // the file being read
+  error: string | null;
+  profile: Profile;
+  onProfileChange: (next: Profile) => void;
+  onFile: (file: File) => void;
+  onReject: (message: string) => void;
+  onSample: () => void;
+}) {
+  // The questions sit below the upload box, under the fold on a laptop,
+  // so they're brought into view when reading starts.
+  const parsingRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!parsing) return;
+    parsingRef.current?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "end",
+    });
+  }, [parsing]);
+
+  return (
+    <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center pb-24">
+      <header className="mb-8">
+        <HeroLint />
+        <p className="mt-4 text-base text-ink-soft">
+          It is built by a fellow engineer, for engineers. Nothing is stored.
+        </p>
+      </header>
+
+      <UploadZone onFile={onFile} onReject={onReject} disabled={!!parsing} />
+      <p className="mt-4 text-center">
+        <button onClick={onSample} disabled={!!parsing} className={textAction}>
+          see a sample report →
+        </button>
+      </p>
+
+      {parsing && (
+        <div ref={parsingRef} className="mt-8 scroll-mb-6">
+          <div className="flex items-center gap-3">
+            <span className="pulse-soft h-2 w-2 rounded-full bg-accent" />
+            <p className="text-sm text-ink-soft">
+              Reading <span className="font-mono text-ink">{parsing}</span>.
+              About 30 seconds.
+            </p>
+          </div>
+          <div className="mt-6 rounded-lg border border-line bg-surface p-5">
+            <ProfileQuestions value={profile} onChange={onProfileChange} />
+          </div>
+        </div>
+      )}
+
+      {error && (
+        <div className="mt-8 rounded-md border border-error/40 bg-error/8 px-4 py-3 text-sm text-ink">
+          {error}
+        </div>
+      )}
+    </div>
+  );
+}
