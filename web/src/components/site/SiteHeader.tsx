@@ -23,6 +23,7 @@ export function SiteHeader() {
         <Link
           href="/"
           onClick={goHome}
+          data-home
           className="font-mono text-sm font-medium tracking-[0.02em] text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           cvlinter<span className="text-accent">_</span>

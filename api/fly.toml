@@ -12,6 +12,11 @@ primary_region = "ams" # EU, near Affinda's eu1 region
   # Confirmed live 2026-08-01.
   min_machines_running = 1
 
+[env]
+  # Each machine counts AI spend in its own memory and two can run, so each
+  # gets half of the $5 daily budget (app/spend.py).
+  AI_DAILY_LIMIT_USD = "2.5"
+
 [[vm]]
   size = "shared-cpu-1x"
   memory = "512mb"

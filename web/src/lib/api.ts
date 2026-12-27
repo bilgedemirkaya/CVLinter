@@ -122,8 +122,13 @@ export interface ParseResponse {
   findings: Finding[];
   pay_inputs: PayInputs;
   score: ParseScore | null;
+  // which parser read the file: Affinda, or our backup reader when
+  // Affinda was unavailable
+  reader: Reader;
   raw: Record<string, unknown>;
 }
+
+export type Reader = "affinda" | "own";
 
 // Fly stops the API machine when idle and cold-starts it on the next
 // request; if that request is itself slow (an Anthropic call in /match,
@@ -167,6 +172,16 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   return res.json() as Promise<T>;
+}
+
+// "This problem is wrong": the check's id and which reader read the CV,
+// never the line. Best effort: a lost report changes nothing for the user.
+export async function flagFinding(rule: string, reader: Reader): Promise<void> {
+  await send("/flag", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ rule, reader }),
+  });
 }
 
 export async function parseCV(file: File): Promise<ParseResponse> {
@@ -291,7 +306,6 @@ export interface MatchedAsk {
 // How ready the CV looks for this job, 0 to 10, worked out from the table.
 export interface Readiness {
   score: number;
-  label: "mismatch" | "stretch" | "apply";
 }
 
 // Pay the job post states. Only present when the post names numbers.
@@ -314,19 +328,12 @@ export interface TailorStep {
 }
 
 // A person the post names, such as the hiring manager.
-export interface JobContact {
-  name: string;
-  role: string;
-}
-
 // What the post says about the job itself, checked against its text.
 export interface JobFacts {
   company: string | null;
   country_code: string | null;
   city: string | null;
   years: number | null; // stated, or implied by the title's level
-  contacts: JobContact[];
-  emails: string[];
   work_mode: string | null; // "Remote", "Hybrid, 3 days a week in office"
   title: string | null; // the job's title, as the post writes it
   level: string;

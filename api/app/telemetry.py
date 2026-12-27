@@ -79,3 +79,8 @@ def log_match_metrics(result: JDMatchResult, duration_s: float) -> None:
     except Exception:
         # metrics must never break a match
         logger.exception("telemetry failed")
+
+
+def log_flag(rule: str, reader: str) -> None:
+    """A user marked one problem as wrong. The rule id and reader only."""
+    logger.info("flag_metrics rule=%s reader=%s", rule, reader)

@@ -1,12 +1,12 @@
 """Facts about the job, kept only where the post's own text backs them:
-pay, years, place, work mode, people to contact, and whether the latest
+pay, years, place, work mode, and whether the latest
 CV title fits.
 """
 
 import re
 
 from app.checks.profile import ALSO_ON_TARGET, roles_named
-from app.match.models import JobContact, JobFacts, JobPlace, PostedPay, TitleCheck
+from app.match.models import JobFacts, JobPlace, PostedPay, TitleCheck
 
 _AMOUNT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
 
@@ -42,12 +42,6 @@ def checked_pay(pay: PostedPay, jd_text: str) -> PostedPay | None:
 # Years a title implies when the post states none: the low end of the
 # survey's bands, so the pay range matches the level.
 LEVEL_YEARS: dict[str, int] = {"junior": 1, "mid": 3, "senior": 6, "staff": 10}
-
-
-MAX_CONTACTS = 3
-
-
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 
 
 def _states_years(years: int, jd_text: str) -> bool:
@@ -106,10 +100,9 @@ def title_check(cv_title: str | None, job_title: str, level: str) -> TitleCheck 
     return TitleCheck(cv_title=cv_title, job_title=job_title, reason=reason)
 
 
-def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobFacts:
+def job_facts(place: JobPlace, jd_text: str) -> JobFacts:
     """The model's reading of the job, keeping only what the post really
-    says: names and places must appear in it, years must be stated in it.
-    Emails are found in the text by code, not by the model."""
+    says: names and places must appear in it, years must be stated in it."""
     lowered = jd_text.lower()
     company = place.company.strip()
     title = " ".join(place.title.split())
@@ -120,24 +113,11 @@ def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobF
     else:
         years = LEVEL_YEARS.get(place.level)
 
-    people: list[JobContact] = []
-    for person in contacts:
-        name = " ".join(person.name.split())
-        # a full name, word for word from the post: a first name alone
-        # can't be searched for, and a name not in the post is invented
-        if len(name.split()) < 2 or len(name) > 60 or name not in jd_text:
-            continue
-        if any(p.name == name for p in people):
-            continue
-        people.append(JobContact(name=name, role=person.role.strip()[:40]))
-
     return JobFacts(
         company=company if company and company.lower() in lowered else None,
         country_code=code if re.fullmatch(r"[A-Z]{2}", code) else None,
         city=city if city and city.lower() in lowered else None,
         years=years,
-        contacts=people[:MAX_CONTACTS],
-        emails=list(dict.fromkeys(_EMAIL.findall(jd_text)))[:MAX_CONTACTS],
         title=title if title and title.lower() in lowered else None,
         level=place.level,
         work_mode=work_mode(jd_text),

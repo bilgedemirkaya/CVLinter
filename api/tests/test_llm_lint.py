@@ -215,3 +215,13 @@ def test_long_notes_truncated(enabled, monkeypatch):
     )
     findings = _run(_parsed())
     assert len(findings[0].message) < 300
+
+
+def test_no_call_once_the_daily_limit_is_reached(enabled, monkeypatch):
+    from app import spend
+
+    monkeypatch.setattr(spend, "_spent", (spend._today(), spend.DAILY_LIMIT_USD))
+    monkeypatch.setattr(
+        llm_lint, "_classify", lambda p: pytest.fail("called past the limit")
+    )
+    assert _run(_parsed()) == []

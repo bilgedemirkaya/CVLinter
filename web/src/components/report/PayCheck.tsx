@@ -196,9 +196,15 @@ export function PayCheck({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        The top of the market plus a job-switch raise. A rough goal, not an
-        offer. Your current pay stays in your browser. Data:{" "}
-        {paySource(country)}.{" "}
+        Base salary only: the top of the market plus a job-switch raise. A rough
+        goal, not an offer. Your current pay stays in your browser. Data:{" "}
+        {paySource(country)}
+        {estimate?.kind === "estimate" &&
+        estimate.basis.from === "survey" &&
+        estimate.basis.answers > 0
+          ? `, ${estimate.basis.answers.toLocaleString("en")} answers`
+          : ""}
+        .{" "}
         <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
           How
         </Link>

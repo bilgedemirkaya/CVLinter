@@ -17,13 +17,12 @@ import {
 } from "@/components/ui/styles";
 import { AskList } from "./AskList";
 import { MatchFacts } from "./MatchFacts";
-import { PeopleToContact } from "./PeopleToContact";
-import { ReadinessBar } from "./ReadinessBar";
+import { MatchSummary } from "./MatchSummary";
 import { Tailoring } from "./Tailoring";
 
-/* Paste a job post, see how the CV fits it: a readiness score, the facts of
-   the post, what it asks for row by row (gaps first, each with its next
-   step), ways to aim the CV at it, and who to write to. */
+/* Paste a job post, see how the CV fits it: how many of its asks the CV
+   shows, the facts of the post, what it asks for row by row (gaps first,
+   each with its next step), and ways to aim the CV at it. */
 export function JobMatchPanel({
   result,
   onClose,
@@ -39,7 +38,7 @@ export function JobMatchPanel({
   // the edits the current match was made with, to know when it's out of
   // date, and the score before the last re-check
   const [matchedFixes, setMatchedFixes] = useState("");
-  const [previous, setPrevious] = useState<number | null>(null);
+  const [previous, setPrevious] = useState<JobMatch | null>(null);
   const fixesKey = JSON.stringify(fixes);
 
   async function compare() {
@@ -47,7 +46,7 @@ export function JobMatchPanel({
     setError(null);
     try {
       const next = await matchJob(result, jdText, fixes);
-      setPrevious(match ? match.readiness.score : null);
+      setPrevious(match);
       setMatch(next);
       setMatchedFixes(fixesKey);
     } catch (err) {
@@ -91,11 +90,10 @@ export function JobMatchPanel({
               </button>
             </div>
           )}
-          <ReadinessBar readiness={match.readiness} previous={previous} />
+          <MatchSummary match={match} previous={previous} />
           <MatchFacts match={match} />
           <AskList asks={match.asks} />
           <Tailoring steps={match.tailoring} />
-          <PeopleToContact job={match.job} />
           <button
             type="button"
             onClick={startAgain}

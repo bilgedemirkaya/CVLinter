@@ -66,14 +66,6 @@ class PostedPay(BaseModel):
 JobLevel = Literal["junior", "mid", "senior", "staff", ""]
 
 
-class JobContact(BaseModel):
-    """A person the post names, such as the hiring manager. Kept only when
-    the full name is in the post."""
-
-    name: str
-    role: str  # "hiring manager", "recruiter", or "" when the post doesn't say
-
-
 class JobPlace(BaseModel):
     """Where the job is and how senior, for a typical pay range when the
     post states none. Checked against the post in code."""
@@ -91,7 +83,6 @@ class MatchClassifications(BaseModel):
     # No defaults: the model skips optional fields at random, which dropped
     # the job's place (title, city) on some calls (seen 2026-12-27).
     posted_pay: PostedPay
-    contacts: list[JobContact]
     place: JobPlace
 
 
@@ -111,15 +102,11 @@ class MatchedAsk(BaseModel):
     unshown: list[str] = Field(default=[], exclude=True)
 
 
-ReadinessLabel = Literal["mismatch", "stretch", "apply"]
-
-
 class Readiness(BaseModel):
     """How ready the CV looks for this job, 0 to 10, worked out from the
     table (see readiness()), never by the model."""
 
     score: int
-    label: ReadinessLabel
 
 
 TailorKind = Literal["move-up", "cut", "ask"]
@@ -154,8 +141,6 @@ class JobFacts(BaseModel):
     country_code: str | None = None
     city: str | None = None
     years: int | None = None  # stated, or implied by the title's level
-    contacts: list[JobContact] = []
-    emails: list[str] = []
     title: str | None = None  # the job's title, as the post writes it
     level: str = ""  # from the title: junior, mid, senior, staff
     work_mode: str | None = None  # "Remote", "Hybrid, 3 days a week in office"

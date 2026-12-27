@@ -27,15 +27,16 @@ FIXTURES = Path(__file__).parents[1] / "fixtures"
 
 @pytest.fixture(autouse=True)
 def fresh_caches():
-    """Each test starts with empty in-memory caches, rate limits and Affinda
-    daily count, so one test's usage can't answer or block another's."""
-    from app import cache
+    """Each test starts with empty in-memory caches, rate limits, Affinda
+    daily count and AI spend, so one test's usage can't answer or block another's."""
+    from app import cache, spend
     from app.parsing import affinda
     from app.routes import limits
 
     cache._memory.clear()
     limits._times.clear()
     affinda._calls_today = (affinda._today(), 0)
+    spend._spent = (spend._today(), 0.0)
 
 
 @pytest.fixture(scope="session")
