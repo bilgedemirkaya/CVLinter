@@ -498,3 +498,14 @@ def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
 def test_a_title_level_stands_in_for_unstated_years():
     facts = jd_match.job_facts(_place(level="senior"), [], "Senior engineer, Berlin")
     assert facts.years == jd_match.LEVEL_YEARS["senior"]
+
+
+def test_work_mode_is_read_from_the_post_by_code():
+    from app.services.jd_match import work_mode
+
+    assert work_mode("Hybrid: 3 days a week in our London office") == (
+        "Hybrid, 3 days a week in office"
+    )
+    assert work_mode("This role is fully remote across the EU.") == "Remote"
+    assert work_mode("Not remote. You'll work on-site in Vienna.") == "On-site"
+    assert work_mode("We build payment systems in Go.") is None
