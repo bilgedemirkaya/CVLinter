@@ -7,8 +7,8 @@ Title Case ("Skills", "Experiences") exported with no skills section at all,
 because matching was ALL CAPS only.
 """
 
+from app.checks.content import skills_section_text
 from app.models import SECTION_HEADING_MARKERS, heading_spans
-from app.services.content_lint import skills_section_text
 
 
 def _slice(raw_text: str) -> str | None:

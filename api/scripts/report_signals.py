@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
-from app.services.mapper import map_resume
+from app.parsing.mapper import map_resume
 
 API_DIR = Path(__file__).parents[1]
 
@@ -35,7 +35,7 @@ def iter_corpus() -> Iterator[tuple[str, dict]]:
 
 
 def report(label: str, doc: dict) -> None:
-    from app.services.report import deterministic_findings
+    from app.checks.report import deterministic_findings
 
     parsed = map_resume(doc)
     findings = deterministic_findings(doc, parsed)

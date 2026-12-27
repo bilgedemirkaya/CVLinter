@@ -5,15 +5,6 @@ import logging
 import pytest
 
 
-@pytest.fixture(autouse=True)
-def fresh_rate_limit():
-    """The spam ceiling is deliberately low (5/hour per IP), so tests must
-    not inherit each other's usage of it."""
-    import main
-
-    main._feedback_times.clear()
-
-
 @pytest.fixture
 def configured(monkeypatch):
     """A configured server whose transport is captured, not called."""
@@ -23,7 +14,7 @@ def configured(monkeypatch):
     async def fake_send(name, email, message):
         sent.update(name=name, email=email, message=message)
 
-    monkeypatch.setattr("main.send_feedback", fake_send)
+    monkeypatch.setattr("app.routes.feedback.send_feedback", fake_send)
     return sent
 
 

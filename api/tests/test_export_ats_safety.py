@@ -12,8 +12,8 @@ import unicodedata
 
 from pypdf import PdfReader
 
-from app.services.export_pdf import render_pdf
-from app.services.mapper import map_resume
+from app.export.pdf import render_pdf
+from app.parsing.mapper import map_resume
 
 # A CV that renders "profile" as a single ﬁ glyph extracts as text no keyword
 # search will match. Same for icon fonts, whose glyphs have no character at all.

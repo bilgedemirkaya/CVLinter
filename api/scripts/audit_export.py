@@ -25,9 +25,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from pypdf import PdfReader
 
+from app.export.pdf import render_pdf
 from app.models import ParseResponse
-from app.services.export_pdf import render_pdf
-from app.services.mapper import map_resume
+from app.parsing.mapper import map_resume
 
 PASS, FAIL, WARN = "PASS", "FAIL", "WARN"
 Result = tuple[str, str, str]  # status, name, detail

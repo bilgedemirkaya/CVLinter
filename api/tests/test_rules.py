@@ -3,10 +3,10 @@ with what the detectors actually emit."""
 
 import json
 
+from app.checks.llm import RULE_SEVERITY
+from app.checks.report import deterministic_findings
+from app.parsing.mapper import map_resume
 from app.rules import CATALOG, Rule
-from app.services.llm_lint import RULE_SEVERITY
-from app.services.mapper import map_resume
-from app.services.report import deterministic_findings
 
 
 def test_every_emitted_rule_is_in_the_catalog(sample_doc):

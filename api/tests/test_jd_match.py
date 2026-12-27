@@ -6,15 +6,16 @@ import logging
 
 import pytest
 
-from app.models import ParseResponse
-from app.services import jd_match
-from app.services.jd_match import (
+from app.match import cv_lines, jd_match, models, readiness
+from app.match import facts as match_facts
+from app.match.cv_lines import build_cv_lines
+from app.match.models import (
     AskClassification,
     JobPlace,
     MatchClassifications,
     PostedPay,
-    build_cv_lines,
 )
+from app.models import ParseResponse
 
 JOB_POST = "Backend engineer. " + "We build payment APIs in Python on AWS. " * 5
 
@@ -83,12 +84,12 @@ def lines():
     return build_cv_lines(_cv())
 
 
-def _resolve(asks, lines):
-    return jd_match._resolve(_classes(asks), lines)
+def resolve(asks, lines):
+    return jd_match.resolve(_classes(asks), lines)
 
 
 def test_have_needs_a_work_line(lines):
-    rows = _resolve(
+    rows = resolve(
         [
             _ask("have", [1], ask="Python APIs"),
             _ask("have", [4], ask="Kafka"),  # skills list only: not proof
@@ -104,7 +105,7 @@ def test_have_needs_a_work_line(lines):
 
 
 def test_close_needs_a_work_line_and_names_only_what_it_says(lines):
-    rows = _resolve(
+    rows = resolve(
         [
             _ask("close", [2], ask="AWS", similar="Google Cloud"),
             # the named thing isn't in the line: still close, name not shown
@@ -133,19 +134,19 @@ def test_a_downgraded_row_does_not_keep_the_failed_claim(lines):
     still said the work showed "payments domain familiarity"."""
     claim = _ask("close", [4], ask="Payments")  # cites only a skill
     claim.note = "Work shows payments domain familiarity."
-    row = _resolve([claim], lines).asks[0]
+    row = resolve([claim], lines).asks[0]
     assert row.status == "listed"
     assert row.note == "Named in your skills or summary, but no work line shows it."
 
 
 def test_made_up_line_numbers_are_dropped(lines):
-    row = _resolve([_ask("have", [99])], lines).asks[0]
+    row = resolve([_ask("have", [99])], lines).asks[0]
     assert row.status == "missing"
     assert row.lines == []
 
 
 def test_required_asks_come_first_and_counts_add_up(lines):
-    result = _resolve(
+    result = resolve(
         [
             _ask("missing", [], ask="Go", required=False),
             _ask("have", [1], ask="Python"),
@@ -178,7 +179,7 @@ def test_the_output_has_no_field_for_wording_or_keywords():
 
 
 def test_next_steps_are_for_gaps_only(lines):
-    rows = _resolve(
+    rows = resolve(
         [
             _ask("have", [1], ask="Python APIs", next_step="Keep going"),
             _ask("missing", [], ask="Rust", next_step="Build a small CLI tool in Rust"),
@@ -192,7 +193,7 @@ def test_next_steps_are_for_gaps_only(lines):
 def test_no_step_beats_a_generic_one(lines):
     """Seen live: "take a short course" offered for a degree and for
     mentoring. With no fitting step from the model, the row shows none."""
-    rows = _resolve(
+    rows = resolve(
         [_ask("have", [4], ask="Kafka", next_step="")],  # skills only -> listed
         lines,
     ).asks
@@ -204,13 +205,13 @@ def test_notes_and_steps_never_carry_an_em_dash(lines):
     """Enforced in code, so the prompt needn't spend words on it."""
     ask = _ask("missing", [], ask="Go", next_step="Try Go \u2014 build a small API")
     ask.note = "Not in your work \u2014 nor your skills"
-    row = _resolve([ask], lines).asks[0]
+    row = resolve([ask], lines).asks[0]
     assert row.next_step == "Try Go, build a small API"
     assert row.note == "Not in your work, nor your skills"
 
 
 def test_a_step_naming_a_course_site_is_dropped(lines):
-    rows = _resolve(
+    rows = resolve(
         [_ask("missing", [], ask="Go", next_step="Take the Go course on Udemy")],
         lines,
     ).asks
@@ -222,7 +223,7 @@ def test_match_endpoint(client, monkeypatch, caplog):
     monkeypatch.setenv("DISK_CACHE", "")
     monkeypatch.setattr(
         jd_match,
-        "_classify",
+        "classify",
         lambda jd, lines, timeline: _classes(
             asks=[
                 _ask("have", [1], ask="Python APIs"),
@@ -260,7 +261,7 @@ def test_match_endpoint_without_a_key_says_so_plainly(client, monkeypatch):
 def test_a_next_step_about_writing_the_cv_is_replaced(lines):
     """Seen live: "Add dates and total years to CV summary". A next step is
     something to do, never something to write."""
-    rows = _resolve(
+    rows = resolve(
         [
             _ask(
                 "missing",
@@ -281,7 +282,7 @@ def test_the_model_sees_each_jobs_dates():
     cv.work_experience[0].end_date = "Present"
     cv.pay_inputs.years_experience = 7.5
 
-    timeline = jd_match.cv_timeline(cv)
+    timeline = cv_lines.cv_timeline(cv)
 
     assert timeline["total_years"] == 7.5
     assert timeline["jobs"] == [
@@ -294,7 +295,7 @@ def test_the_model_sees_each_jobs_dates():
 
 def _rows(*statuses, required=True):
     return [
-        jd_match.MatchedAsk(
+        models.MatchedAsk(
             ask=f"ask {i}",
             required=required,
             status=s,
@@ -308,35 +309,35 @@ def _rows(*statuses, required=True):
 
 
 def test_readiness_is_the_share_of_asks_the_cv_shows():
-    assert jd_match.readiness(_rows("have", "have")).model_dump() == {
+    assert readiness.readiness(_rows("have", "have")).model_dump() == {
         "score": 10,
         "label": "apply",
     }
     # 1 + 0.6 + 0.4 + 0 of 4
-    assert jd_match.readiness(_rows("have", "close", "listed", "missing")).score == 5
-    assert jd_match.readiness(_rows("missing", "missing")).label == "mismatch"
+    assert readiness.readiness(_rows("have", "close", "listed", "missing")).score == 5
+    assert readiness.readiness(_rows("missing", "missing")).label == "mismatch"
 
 
 def test_must_haves_count_double():
     rows = _rows("have") + _rows("missing", required=False)
-    assert jd_match.readiness(rows).score == 7  # 2 of 3
+    assert readiness.readiness(rows).score == 7  # 2 of 3
 
 
 def _pay(low, high, currency="GBP"):
-    return jd_match.PostedPay(
+    return models.PostedPay(
         stated=True, low=low, high=high, currency=currency, period="year"
     )
 
 
 def test_posted_pay_is_shown_only_when_the_post_has_those_numbers():
     post = "Salary: £70,000 - £90k plus equity."
-    assert jd_match.checked_pay(_pay(70000, 90000), post) is not None
-    assert jd_match.checked_pay(_pay(75000, 90000), post) is None
-    assert jd_match.checked_pay(NO_PAY, post) is None
+    assert match_facts.checked_pay(_pay(70000, 90000), post) is not None
+    assert match_facts.checked_pay(_pay(75000, 90000), post) is None
+    assert match_facts.checked_pay(NO_PAY, post) is None
 
     # "£70k - £90k" read as 70 and 90: code scales it, the prompt doesn't
     # have to explain thousands
-    shorthand = jd_match.checked_pay(_pay(70, 90), "Salary: £70k - £90k")
+    shorthand = match_facts.checked_pay(_pay(70, 90), "Salary: £70k - £90k")
     assert shorthand is not None
     assert (shorthand.low, shorthand.high) == (70000, 90000)
 
@@ -361,7 +362,7 @@ def _tailor_cv():
 
 def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
     lines = build_cv_lines(_tailor_cv())  # 0-3: Acme bullets
-    result = jd_match._resolve(
+    result = jd_match.resolve(
         _classes(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
@@ -385,14 +386,14 @@ def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
 
 def test_no_move_when_the_matching_bullet_already_leads():
     lines = build_cv_lines(_tailor_cv())
-    result = jd_match._resolve(_classes([_ask("have", [0], ask="Team events")]), lines)
+    result = jd_match.resolve(_classes([_ask("have", [0], ask="Team events")]), lines)
     assert all(step.kind != "move-up" for step in result.tailoring)
 
 
 def test_no_cut_from_a_short_role():
     cv = _tailor_cv()
     cv.work_experience[0].bullets = cv.work_experience[0].bullets[:3]
-    result = jd_match._resolve(
+    result = jd_match.resolve(
         _classes([_ask("have", [0], ask="x")]), build_cv_lines(cv)
     )
     assert all(step.kind != "cut" for step in result.tailoring)
@@ -402,7 +403,7 @@ def test_ask_needs_a_real_work_bullet():
     """A skills line or an invented index is never offered as a place to
     edit."""
     lines = build_cv_lines(_cv())  # 3 and 4 are skills lines
-    result = jd_match._resolve(
+    result = jd_match.resolve(
         _classes(
             asks=[
                 _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
@@ -420,7 +421,7 @@ def test_tailoring_steps_never_add_words():
     cuts and asks point at one."""
     cv = _tailor_cv()
     bullets = set(cv.work_experience[0].bullets)
-    result = jd_match._resolve(
+    result = jd_match.resolve(
         _classes(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
@@ -440,8 +441,8 @@ def test_tailoring_steps_never_add_words():
 
 
 def test_lines_read_as_edited_but_keep_their_original_key():
+    from app.checks.text_match import role_label
     from app.models import ApprovedFix
-    from app.services.text_match import role_label
 
     acme = role_label("Acme", "Engineer")
     fixes = [
@@ -466,7 +467,7 @@ def test_lines_read_as_edited_but_keep_their_original_key():
 
 
 def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
-    from app.services.text_match import role_label
+    from app.checks.text_match import role_label
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setenv("DISK_CACHE", "")
@@ -476,7 +477,7 @@ def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
         seen.extend(line.text for line in lines)
         return _classes([_ask("missing", [], ask="Go")])
 
-    monkeypatch.setattr(jd_match, "_classify", classify)
+    monkeypatch.setattr(jd_match, "classify", classify)
     fix = {
         "where": role_label("Acme", "Engineer"),
         "rule": "edited",
@@ -505,17 +506,17 @@ def _place(**kw):
         "level": "",
         "title": "",
     }
-    return jd_match.JobPlace(**(base | kw))
+    return models.JobPlace(**(base | kw))
 
 
 def test_job_facts_keep_only_what_the_post_says():
-    facts = jd_match.job_facts(
+    facts = match_facts.job_facts(
         _place(company="Lumen Pay", country_code="de", city="Berlin", years_asked=5),
         [
-            jd_match.JobContact(name="Dana Kowalski", role="hiring manager"),
+            models.JobContact(name="Dana Kowalski", role="hiring manager"),
             # a first name can't be searched for; an invented name isn't shown
-            jd_match.JobContact(name="Dana", role=""),
-            jd_match.JobContact(name="Sam Lee", role="recruiter"),
+            models.JobContact(name="Dana", role=""),
+            models.JobContact(name="Sam Lee", role="recruiter"),
         ],
         POST,
     )
@@ -529,7 +530,7 @@ def test_job_facts_keep_only_what_the_post_says():
 
 
 def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
-    facts = jd_match.job_facts(
+    facts = match_facts.job_facts(
         _place(company="Stripe", city="Munich", country_code="Germany", years_asked=8),
         [],
         POST,
@@ -542,12 +543,12 @@ def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
 
 
 def test_a_title_level_stands_in_for_unstated_years():
-    facts = jd_match.job_facts(_place(level="senior"), [], "Senior engineer, Berlin")
-    assert facts.years == jd_match.LEVEL_YEARS["senior"]
+    facts = match_facts.job_facts(_place(level="senior"), [], "Senior engineer, Berlin")
+    assert facts.years == match_facts.LEVEL_YEARS["senior"]
 
 
 def test_work_mode_is_read_from_the_post_by_code():
-    from app.services.jd_match import work_mode
+    from app.match.facts import work_mode
 
     assert work_mode("Hybrid: 3 days a week in our London office") == (
         "Hybrid, 3 days a week in office"
@@ -560,7 +561,7 @@ def test_work_mode_is_read_from_the_post_by_code():
 def test_a_tool_a_work_line_names_is_never_called_missing(lines):
     """Seen live: CI/CD filed as skills-only next to a CI/CD pipeline bullet.
     A name in a work line is proof code can check."""
-    rows = _resolve(
+    rows = resolve(
         [_ask("listed", [3], ask="Terraform for infrastructure", terms=["Terraform"])],
         lines,
     ).asks
@@ -571,7 +572,7 @@ def test_a_tool_a_work_line_names_is_never_called_missing(lines):
 
 def test_half_a_combined_ask_is_close(lines):
     """Seen live: "Python and PyTorch" missing for a CV full of Python."""
-    rows = _resolve(
+    rows = resolve(
         [_ask("missing", [], ask="Python and PyTorch", terms=["Python", "PyTorch"])],
         lines,
     ).asks
@@ -581,7 +582,7 @@ def test_half_a_combined_ask_is_close(lines):
 
 
 def test_either_name_is_enough_when_the_post_says_or(lines):
-    rows = _resolve(
+    rows = resolve(
         [
             _ask(
                 "missing",
@@ -613,7 +614,7 @@ def test_tailoring_is_capped_and_asks_name_the_tool():
     ]
     lines = build_cv_lines(ParseResponse.model_validate(data))
     work = [line.index for line in lines if line.kind == "work"]
-    rows = jd_match._resolve(
+    rows = jd_match.resolve(
         _classes(
             asks=[
                 _ask("have", [w for w in work if w % 2 == 0], ask="Python"),
@@ -652,7 +653,7 @@ def _titled(title):
 
 def test_latest_title_of_a_different_kind_is_flagged():
     """Recruiter tools often filter on the latest title only."""
-    check = jd_match.title_check(
+    check = match_facts.title_check(
         "Frontend Engineer", "Senior Backend Engineer", "senior"
     )
     assert check is not None
@@ -660,12 +661,14 @@ def test_latest_title_of_a_different_kind_is_flagged():
 
 
 def test_full_stack_and_generic_titles_are_not_flagged():
-    assert jd_match.title_check("Full-stack Engineer", "Backend Engineer", "") is None
-    assert jd_match.title_check("Software Engineer", "Backend Engineer", "") is None
+    assert (
+        match_facts.title_check("Full-stack Engineer", "Backend Engineer", "") is None
+    )
+    assert match_facts.title_check("Software Engineer", "Backend Engineer", "") is None
 
 
 def test_a_junior_title_for_a_senior_job_is_flagged():
-    check = jd_match.title_check(
+    check = match_facts.title_check(
         "Junior Developer", "Senior Software Engineer", "senior"
     )
     assert check is not None
@@ -673,14 +676,14 @@ def test_a_junior_title_for_a_senior_job_is_flagged():
 
 
 def test_the_check_reads_the_title_as_edited():
+    from app.checks.text_match import role_label
     from app.models import ApprovedFix
-    from app.services.text_match import role_label
 
     cv = _titled("Frontend Engineer")
-    assert jd_match.latest_title(cv) == "Frontend Engineer"
+    assert cv_lines.latest_title(cv) == "Frontend Engineer"
     fix = ApprovedFix(
         where=role_label("Acme", "Frontend Engineer"),
         original="Frontend Engineer",
         revised="Full-stack Engineer",
     )
-    assert jd_match.latest_title(cv, [fix]) == "Full-stack Engineer"
+    assert cv_lines.latest_title(cv, [fix]) == "Full-stack Engineer"

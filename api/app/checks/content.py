@@ -17,6 +17,13 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.checks.spelling import misspellings
+from app.checks.text_match import (
+    is_acronym_of,
+    tokens,
+    tokens_overlap,
+    without_bold,
+)
 from app.models import (
     SECTION_HEADING_MARKERS,
     Finding,
@@ -26,13 +33,6 @@ from app.models import (
     heading_spans,
 )
 from app.rules import fix_hint
-from app.services.spelling import misspellings
-from app.services.text_match import (
-    is_acronym_of,
-    tokens,
-    tokens_overlap,
-    without_bold,
-)
 
 # --- knobs (published on /guide) ---------------------------------------------
 

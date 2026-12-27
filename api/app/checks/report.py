@@ -7,10 +7,10 @@ The LLM lint is added separately by /parse (async, optional).
 
 from typing import Any
 
+from app.checks.content import detect_content
+from app.checks.parse_signals import detect_signals
+from app.checks.profile import detect_profile
 from app.models import Finding, ParseResponse, Profile
-from app.services.content_lint import detect_content
-from app.services.findings import detect_signals
-from app.services.profile_lint import detect_profile
 
 
 def deterministic_findings(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:

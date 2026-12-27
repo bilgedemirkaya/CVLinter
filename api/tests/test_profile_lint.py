@@ -5,11 +5,11 @@ existed; each answer must change something a reader can see, or asking it
 is noise.
 """
 
+from app.checks.profile import detect_profile
+from app.checks.report import deterministic_findings
+from app.checks.score import compute_score
 from app.models import Finding, ParseResponse, Profile, Project
-from app.services.mapper import map_resume
-from app.services.profile_lint import detect_profile
-from app.services.report import deterministic_findings
-from app.services.score import compute_score
+from app.parsing.mapper import map_resume
 from tests.test_content_lint import _doc
 
 NO_NUMBERS = [

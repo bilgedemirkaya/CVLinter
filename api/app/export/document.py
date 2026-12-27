@@ -1,350 +1,27 @@
-"""ATS-safe export (Phase 4b): render the CV into the one classical template.
-
-Not a resume builder — there is exactly ONE template, forever (locked in
-ROADMAP 4b): single column, embedded real text, uppercase section headings
-an ATS can't miss. The point is a copy of the CV that parses cleanly, not a
-design product. The layout is HTML/CSS rendered by WeasyPrint; the CSS
-below IS the template.
-
-Authenticity by construction:
-
-- Content comes only from the parsed CV plus the user's approved fixes.
-- The skills section renders the RAW text of the CV's own skills section —
-  never Affinda's normalized list, which can contain parser inventions
-  ("CVLinter" → "Clinker"). No skills heading in the source CV means no
-  skills section in the export; fabricating one from inferred keywords is
-  exactly what this tool exists to catch.
-- Nothing is stored: the PDF and preview are built in memory and streamed.
+"""The export document as HTML: one section builder per part of the CV,
+each line tagged with its original text so the preview can edit it.
 """
 
 import html
 import re
 from collections.abc import Mapping, Sequence
-from pathlib import Path
-from typing import Any
 
-from pydantic import BaseModel
-from weasyprint import CSS, HTML
-from weasyprint.text.fonts import FontConfiguration
-
-from app.models import (
-    SECTION_HEADING_MARKERS,
-    ApprovedFix,
-    Education,
-    ParseResponse,
-    heading_spans,
-)
-from app.services.content_lint import skills_section_text
-from app.services.text_match import (
+from app.checks.content import skills_section_text
+from app.checks.text_match import (
     BOLD_MARKER,
     BOLD_PATTERN,
     FixKey,
-    fix_map,
     project_label,
     revision_for,
     role_label,
     without_bold,
 )
-
-FONT_DIR = Path(__file__).resolve().parent.parent / "assets" / "fonts"
-
-_FONT_FACES = "".join(
-    f"""
-    @font-face {{
-      font-family: "Liberation Sans";
-      src: url("{(FONT_DIR / file).as_uri()}");
-      font-weight: {weight};
-      font-style: {style};
-    }}"""
-    for file, weight, style in [
-        ("LiberationSans-Regular.ttf", "normal", "normal"),
-        ("LiberationSans-Bold.ttf", "bold", "normal"),
-        ("LiberationSans-Italic.ttf", "normal", "italic"),
-    ]
+from app.models import (
+    SECTION_HEADING_MARKERS,
+    Education,
+    ParseResponse,
+    heading_spans,
 )
-
-# The one template, shared verbatim between the PDF and the browser preview
-# so the preview can never drift from what downloads. Plain enough that
-# changing it needs a conversation. Arial is the browser fallback: Liberation
-# Sans is metric-compatible with it by design. Every size except the body's
-# is in em, so the one-page fit ladder scales the whole sheet with a single
-# knob (__PT__, filled in by _rules).
-_RULES_TEMPLATE = """
-    body {
-      font-family: "Liberation Sans", Arial, sans-serif;
-      font-size: __PT__pt;
-      line-height: __LH__;
-      color: #1c1a18;
-      margin: 0;
-    }
-    a { color: inherit; text-decoration: none; }
-
-    h1 {
-      font-size: 2em;
-      font-weight: bold;
-      line-height: 1.15;
-      margin: 0;
-      text-align: center;
-    }
-    .contact {
-      font-size: 0.92em;
-      color: #55504a;
-      margin: 2pt 0 0;
-      text-align: center;
-    }
-    /* wrap between contact items, never inside one */
-    .contact a { white-space: nowrap; }
-
-    h2 {
-      font-size: 1.05em;
-      letter-spacing: 0.6pt;
-      margin: 0.9em 0 0.35em;
-      padding-bottom: 1.5pt;
-      border-bottom: 0.6pt solid #a89f94;
-      break-after: avoid;
-      break-inside: avoid;
-    }
-
-    p { margin: 0; }
-    .entry { margin-top: 0.55em; }
-    /* the first entry under a heading sits on the heading's own margin */
-    h2 + .entry { margin-top: 0; }
-    .entry-head { display: flex; justify-content: space-between; gap: 12pt; }
-    .role-title { font-weight: bold; }
-    .dates {
-      flex-shrink: 0;
-      white-space: nowrap;
-      font-size: 0.95em;
-      color: #55504a;
-    }
-    .url { color: #55504a; }
-
-    ul { margin: 0.12em 0 0; padding: 0; list-style: none; }
-    li {
-      position: relative;
-      padding-left: 4.2mm;
-      margin-top: 0.16em;
-      break-inside: avoid;
-    }
-    li::before { content: "•"; position: absolute; left: 0.8mm; }
-
-    .skills p { margin-top: 0.12em; }
-    .skills p:first-of-type { margin-top: 0; }
-    """
-
-
-def _rules(font_pt: float, line_height: float) -> str:
-    return _RULES_TEMPLATE.replace("__PT__", str(font_pt)).replace(
-        "__LH__", str(line_height)
-    )
-
-
-BASE_FONT_PT = 10.0
-BASE_LINE_HEIGHT = 1.36
-
-# The export matches the source CV's page count (a 1-page CV must export as
-# 1 page; a 2-page source is allowed 2). When content overflows the target,
-# spacing goes first and type size last: a reader notices 9.5pt body text
-# long before they notice a 12mm margin, so shrinking the words to protect
-# the whitespace is the wrong trade. Measured over the 29-CV corpus when the
-# order was fixed: 11 CVs kept a full point size they had been losing, 18
-# were unchanged, and none gained a page.
-#
-# The floor (8pt, dense-but-print conventional) fits a packed single-page
-# source CV; one that still overflows there stays over target, because
-# dropping content is never an option.
-_FIT_LADDER: list[tuple[float, float, int, int]] = [
-    # (body pt, line height, vertical margin mm, horizontal mm)
-    (BASE_FONT_PT, BASE_LINE_HEIGHT, 16, 18),
-    (BASE_FONT_PT, 1.32, 14, 16),
-    (BASE_FONT_PT, 1.28, 12, 14),
-    (9.5, 1.30, 12, 14),
-    (9.5, 1.26, 10, 12),
-    (9.0, 1.24, 10, 12),
-    (8.5, 1.22, 9, 11),
-    (8.0, 1.20, 9, 11),
-]
-
-
-A4_WIDTH_MM = 210
-A4_HEIGHT_MM = 297
-_MM_TO_PX = 96 / 25.4  # CSS reference pixel
-
-
-def _template_css(
-    font_pt: float, line_height: float, vmargin_mm: int, hmargin_mm: int
-) -> str:
-    page = f"@page {{ size: A4; margin: {vmargin_mm}mm {hmargin_mm}mm; }}"
-    return _FONT_FACES + page + _rules(font_pt, line_height)
-
-
-def _preview_css(
-    font_pt: float, line_height: float, vmargin_mm: int, hmargin_mm: int
-) -> str:
-    """The chosen fit step, restated for the report's preview pane: browser
-    fonts instead of embedded ones, a true-A4-width sheet with the page
-    margins as padding (the client scales it to the pane width), and a wash
-    on revised text so an approved fix is visible the moment it lands. A
-    shadow root has no <body>, so the body rules are mirrored onto the
-    .sheet wrapper the client adds; .page-edge marks where a page ends."""
-    return (
-        _rules(font_pt, line_height)
-        + f"""
-    .sheet {{
-      font-family: "Liberation Sans", Arial, sans-serif;
-      font-size: {font_pt}pt;
-      line-height: {line_height};
-      color: #1c1a18;
-      box-sizing: border-box;
-      width: {A4_WIDTH_MM * _MM_TO_PX:.2f}px;
-      /* a sheet of paper is at least one page tall, so the white area ends
-         where the page ends */
-      min-height: {A4_HEIGHT_MM * _MM_TO_PX:.2f}px;
-      margin-inline: auto;
-      position: relative;
-      background: #ffffff;
-    }}
-    body, .sheet {{
-      padding: {vmargin_mm * _MM_TO_PX:.2f}px {hmargin_mm * _MM_TO_PX:.2f}px;
-    }}
-    body {{ background: #ffffff; }}
-    .fixed-mark {{ background: #f6e7c8; }}
-    [data-source] {{ cursor: text; border-radius: 2px; }}
-    .add-slot {{
-      color: #a89f94;
-      border: 1px dashed #cfc8bf;
-      border-radius: 3px;
-      padding: 0 6px;
-    }}
-    .add-slot:hover {{ color: #55504a; border-color: #a89f94; }}
-    h2 {{ position: relative; }}
-    .sec-controls {{
-      position: absolute;
-      right: 0;
-      top: -2px;
-      display: none;
-    }}
-    h2:hover .sec-controls, .sec-controls:focus-within {{ display: inline; }}
-    .sec-controls button {{
-      margin-left: 4px;
-      padding: 1px 6px;
-      border: 1px solid #ddd8d1;
-      border-radius: 3px;
-      background: #ffffff;
-      font-family: "Liberation Sans", Arial, sans-serif;
-      font-size: 8.5px;
-      letter-spacing: 0.4px;
-      color: #55504a;
-      cursor: pointer;
-    }}
-    .sec-controls button:hover {{ color: #1c1a18; border-color: #a89f94; }}
-    /* the bold popup: floats over the SELECTION inside the line being
-       edited, never inside the line itself, so its markup can never end up
-       in the fix text */
-    .edit-bar {{
-      position: absolute;
-      z-index: 60;
-      display: none;
-      gap: 4px;
-      padding: 2px 3px;
-      border: 1px solid #ddd8d1;
-      border-radius: 4px;
-      background: #ffffff;
-      box-shadow: 0 4px 12px rgba(28, 26, 24, 0.14);
-    }}
-    .edit-bar button {{
-      min-width: 22px;
-      padding: 2px 6px;
-      border: none;
-      border-radius: 3px;
-      background: transparent;
-      font-family: "Liberation Sans", Arial, sans-serif;
-      font-size: 12px;
-      font-weight: bold;
-      color: #55504a;
-      cursor: pointer;
-    }}
-    .edit-bar button:hover {{ background: #f6e7c8; color: #1c1a18; }}
-    [data-source]:hover {{
-      outline: 1.5px dashed rgba(201, 130, 30, 0.55);
-      outline-offset: 2px;
-    }}
-    [data-source]:focus {{
-      outline: 2px solid #c9821e;
-      outline-offset: 2px;
-    }}
-    .page-edge {{
-      position: absolute;
-      left: 0;
-      right: 0;
-      border-top: 1.5px dashed #c9821e;
-    }}
-    .page-edge span {{
-      position: absolute;
-      right: 8px;
-      top: 3px;
-      font-family: "Liberation Sans", Arial, sans-serif;
-      font-size: 9px;
-      letter-spacing: 0.5px;
-      color: #c9821e;
-      background: #ffffff;
-      padding: 0 5px;
-    }}
-    """
-    )
-
-
-def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseResponse:
-    """A copy of the parse with approved revisions swapped in, matched on the
-    exact original text WITHIN the entry it belongs to. Unmatched fixes are
-    ignored: they can only come from a stale client.
-
-    Scoped by entry for the same reason the renderer is: two roles can carry
-    identical text, and a global swap would rewrite both."""
-    if not fixes:
-        return parsed
-    overrides = fix_map(fixes)
-
-    updated = parsed.model_copy(deep=True)
-    for job in updated.work_experience:
-        where = role_label(job.employer, job.title)
-        job.bullets = [_shown(b, where, overrides) for b in job.bullets]
-    for project in updated.projects:
-        where = project_label(project.name)
-        project.bullets = [_shown(b, where, overrides) for b in project.bullets]
-        if project.description:
-            project.description = _shown(project.description, where, overrides)
-    if updated.summary:
-        updated.summary = _shown(updated.summary, "summary", overrides)
-    return updated
-
-
-def _ordered(bullets: list[str], order: list[str]) -> list[str]:
-    """Bullets in the wanted order: the ones `order` names first, as it
-    lists them, then the rest as they were. Text the entry doesn't have
-    (a stale client) is ignored."""
-    first = [b for b in dict.fromkeys(order) if b in bullets]
-    return first + [b for b in bullets if b not in first]
-
-
-def apply_bullet_order(
-    parsed: ParseResponse, bullet_order: Mapping[str, list[str]]
-) -> ParseResponse:
-    """A copy with each entry's bullets moved as the user asked ("move the
-    ones this job cares about to the top"). Keyed by original text, so it
-    runs before apply_fixes and an edited bullet keeps its place."""
-    if not bullet_order:
-        return parsed
-    updated = parsed.model_copy(deep=True)
-    for job in updated.work_experience:
-        order = bullet_order.get(role_label(job.employer, job.title))
-        if order:
-            job.bullets = _ordered(job.bullets, order)
-    for project in updated.projects:
-        order = bullet_order.get(project_label(project.name))
-        if order:
-            project.bullets = _ordered(project.bullets, order)
-    return updated
 
 
 def _display_url(url: str) -> str:
@@ -386,6 +63,8 @@ def _rich(value: str) -> str:
 
 
 _ISO_DATE = re.compile(r"^(\d{4})-(\d{2})(?:-\d{2})?$")
+
+
 _MONTHS = [
     "Jan",
     "Feb",
@@ -423,7 +102,7 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
-def _shown(source: str, where: str, overrides: Mapping[FixKey, str]) -> str:
+def shown_text(source: str, where: str, overrides: Mapping[FixKey, str]) -> str:
     """What to render for an editable piece: the user's revision if they made
     one, the original otherwise. An empty revision means they deleted the
     piece, so this returns "" and the caller renders nothing at all."""
@@ -443,7 +122,7 @@ def _rendered_span(
     data-source, and an edit overrides it at render time in both the
     preview and the PDF. Overridden text gets the wash, deleted text
     disappears."""
-    shown = _shown(source, where, overrides)
+    shown = shown_text(source, where, overrides)
     if not shown:
         return ""
     classes = " ".join(c for c in (cls, "fixed-mark" if shown != source else "") if c)
@@ -491,7 +170,7 @@ def _lead_rest(
     )
     rest_html = _rendered_span(rest, where, sources, overrides) if rest else ""
     if lead_html and rest_html:
-        joiner = "" if _shown(lead, where, overrides).endswith(",") else ","
+        joiner = "" if shown_text(lead, where, overrides).endswith(",") else ","
         return f"{lead_html}{joiner} {rest_html}"
     return lead_html or rest_html
 
@@ -561,7 +240,7 @@ def _editable_field(
         )
     else:
         return ""
-    shown = _shown(source_key, where, overrides)
+    shown = shown_text(source_key, where, overrides)
     if not shown:  # deleted
         return ""
     if sources is None:
@@ -805,7 +484,7 @@ def _skills_line(
 ) -> str:
     """One skills row. `original` is the CV's own text for it, empty for a
     row the user added, so only a real revision gets the wash."""
-    shown = _shown(source, "skills", overrides)
+    shown = shown_text(source, "skills", overrides)
     if not shown:  # deleted, or an added row with nothing in it
         return ""
     class_attr = ' class="fixed-mark"' if shown != original else ""
@@ -852,7 +531,7 @@ def _section(
     if not body:
         return ""
     source = title.upper()
-    shown = _shown(source, f"{key} heading", overrides)
+    shown = shown_text(source, f"{key} heading", overrides)
     # a heading cleared to nothing removes the section it heads: a body with
     # no heading is worse for extraction than no section at all
     if not shown:
@@ -879,7 +558,7 @@ def _section(
     return f"<h2><span{mark}{edit}>{_e(shown.upper())}</span>{controls}</h2>{body}"
 
 
-def _document(
+def document_html(
     cv: ParseResponse,
     marks: frozenset[str],
     css: str | None = None,
@@ -895,7 +574,7 @@ def _document(
     name_key = name_src or _add_key("name")
     # deleting the name puts the add slot back, same as a parse that missed it
     name = (
-        _shown(name_key, "name", overrides)
+        shown_text(name_key, "name", overrides)
         if name_src
         else _clean(revision_for(name_key, "name", overrides) or "")
     )
@@ -950,105 +629,13 @@ def _document(
     return "".join(parts), rendered
 
 
-def _source_pages(cv: ParseResponse) -> int:
-    """The uploaded CV's own page count (Affinda meta), the fit target. A
-    1-page CV must export as 1 page; a 2-page source is allowed 2."""
-    pages = (cv.raw.get("meta") or {}).get("pages") if cv.raw else None
-    return max(1, len(pages)) if isinstance(pages, list) and pages else 1
-
-
-def _choose_fit(
-    html: HTML, font_config: FontConfiguration, target_pages: int
-) -> tuple[Any, tuple[float, float, int, int]]:
-    """Walk the ladder until the document fits the target page count; the
-    last step wins even when it doesn't fit (content is never dropped)."""
-    for step in _FIT_LADDER:
-        css = CSS(string=_template_css(*step), font_config=font_config)
-        document = html.render(stylesheets=[css], font_config=font_config)
-        if len(document.pages) <= target_pages:
-            break
-    return document, step
-
-
-def render_pdf(
-    parsed: ParseResponse,
-    fixes: list[ApprovedFix],
-    section_order: Sequence[str] = (),
-    bullet_order: Mapping[str, list[str]] | None = None,
-) -> bytes:
-    """The ATS-safe copy: user's content, one classical layout, real text,
-    matching the source CV's page count whenever the ladder can."""
-    cv = apply_fixes(apply_bullet_order(parsed, bullet_order or {}), fixes)
-    overrides = fix_map(fixes)
-    doc_html, _ = _document(cv, frozenset(), overrides=overrides, order=section_order)
-    html = HTML(string=doc_html)
-    font_config = FontConfiguration()
-    document, _ = _choose_fit(html, font_config, _source_pages(cv))
-    return bytes(document.write_pdf())
-
-
-class PreviewRender(BaseModel):
-    """What the report's preview pane needs: the document at the exact fit
-    step the PDF would use, plus the geometry to draw true page edges and
-    the rendered section order for the move controls."""
-
-    html: str
-    pages: int
-    target_pages: int
-    sections: list[str]
-    sheet_width_px: float
-    vmargin_px: float
-    page_content_px: float
-
-
-def render_preview(
-    parsed: ParseResponse,
-    fixes: list[ApprovedFix],
-    section_order: Sequence[str] = (),
-    bullet_order: Mapping[str, list[str]] | None = None,
-) -> PreviewRender:
-    """The same document the PDF is built from, laid out with the same fit
-    step the download would get, so the preview's page edges are honest.
-    Editable lines carry their pre-fix original (what apply_fixes keys on),
-    so an inline edit of an already-revised line replaces its fix instead
-    of stacking a second one."""
-    cv = apply_fixes(apply_bullet_order(parsed, bullet_order or {}), fixes)
-    # the wash and the edit handles describe replacement text; a deletion has
-    # none, so it only travels in overrides (where "" means "render nothing")
-    marks = frozenset(f.revised for f in fixes if f.revised)
-    sources = {f.revised: f.original for f in fixes if f.revised}
-    overrides = fix_map(fixes)
-    target = _source_pages(cv)
-    fit_html, _ = _document(cv, marks, overrides=overrides, order=section_order)
-    font_config = FontConfiguration()
-    document, step = _choose_fit(HTML(string=fit_html), font_config, target)
-    font_pt, line_height, vmargin_mm, hmargin_mm = step
-    html, rendered_sections = _document(
-        cv,
-        marks,
-        css=_preview_css(font_pt, line_height, vmargin_mm, hmargin_mm),
-        sources=sources,
-        overrides=overrides,
-        order=section_order,
-    )
-    return PreviewRender(
-        html=html,
-        pages=len(document.pages),
-        target_pages=target,
-        sections=rendered_sections,
-        sheet_width_px=round(A4_WIDTH_MM * _MM_TO_PX, 2),
-        vmargin_px=round(vmargin_mm * _MM_TO_PX, 2),
-        page_content_px=round((A4_HEIGHT_MM - 2 * vmargin_mm) * _MM_TO_PX, 2),
-    )
-
-
 # A category label: one capitalized word, optionally "& another", then a
 # colon — "Frontend:", "ML & Data:". Spaces are deliberately excluded so a
 # skill before the label ("…, C++ Frontend:") can never be swallowed.
 _SKILL_LABEL = re.compile(r"\b[A-Z][A-Za-z+]*(?:\s*&\s*[A-Z][A-Za-z+]*)?:")
 
 
-def _split_before_labels(reflowed: str) -> list[str]:
+def split_before_labels(reflowed: str) -> list[str]:
     """One line per category label; overlapping label matches (the "Data:"
     inside "ML & Data:") never create orphan fragments."""
     cuts: list[int] = []
@@ -1104,4 +691,4 @@ def _own_skills_text(cv: ParseResponse) -> list[str]:
     reflowed = " ".join(body.split())
     if not reflowed:
         return []
-    return _split_before_labels(reflowed)
+    return split_before_labels(reflowed)

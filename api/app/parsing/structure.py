@@ -17,7 +17,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from app.services.extract import Extracted
+from app.parsing.extract import Extracted
 
 logger = logging.getLogger("cvlinter.structure_cv")
 
@@ -110,17 +110,6 @@ def _norm(text: str) -> str:
     return " ".join(_WORD.findall(plain.lower()))
 
 
-class _Source:
-    def __init__(self, text: str) -> None:
-        self.text = text
-        self.normed = f" {_norm(text)} "
-
-    def has(self, value: str) -> bool:
-        """Whole words only: "Java" is not in "JavaScript"."""
-        value = _norm(value)
-        return bool(value) and f" {value} " in self.normed
-
-
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _PHONE = re.compile(r"\+?\d[\d\s().-]{7,}\d")
 _LINK = re.compile(
@@ -151,13 +140,13 @@ _COUNTRY_ALIASES = {"UK": "GB", "EN": "GB"}
 _DATE = re.compile(r"^(\d{4})(?:-(\d{2}))?$")
 
 
-def _checked_date(value: str, source: _Source) -> str | None:
+def _checked_date(value: str, cv_text: str) -> str | None:
     """A date the model read, kept only if its year is in the CV."""
     value = value.strip()
     if value.lower() == "present":
         return "Present"
     match = _DATE.match(value)
-    if not match or match.group(1) not in source.text:
+    if not match or match.group(1) not in cv_text:
         return None
     month = match.group(2)
     if month and not 1 <= int(month) <= 12:
@@ -199,9 +188,10 @@ def total_years(spans: list[tuple[int, int]]) -> float | None:
     return round(months / 12, 1)
 
 
-def _kept(value: str, source: _Source) -> str | None:
+def _kept(value: str, normed_cv: str) -> str | None:
     value = " ".join(value.split())
-    return value if source.has(value) else None
+    words = _norm(value)
+    return value if words and f" {words} " in normed_cv else None
 
 
 def _wrap(value: Any) -> dict[str, Any]:
@@ -221,19 +211,24 @@ def _dates(start: str | None, end: str | None) -> dict[str, Any]:
 def build_document(extracted: Extracted, cv: CVStructure) -> dict[str, Any]:
     """The CV as an Affinda-shaped document, keeping only what the text
     backs up. Counts what it drops, for the side-by-side comparison."""
-    source = _Source(extracted.text)
+    # padded, so a whole-word check is a substring test: "Java" is not in
+    # "JavaScript"
+    normed_cv = f" {_norm(extracted.text)} "
     dropped = 0
 
     def keep(value: str) -> str | None:
         nonlocal dropped
-        kept = _kept(value, source)
+        kept = _kept(value, normed_cv)
         if value.strip() and kept is None:
             dropped += 1
         return kept
 
     jobs, spans = [], []
     for job in cv.jobs:
-        start, end = _checked_date(job.start, source), _checked_date(job.end, source)
+        start, end = (
+            _checked_date(job.start, extracted.text),
+            _checked_date(job.end, extracted.text),
+        )
         bullets = [b for b in (keep(x) for x in job.bullets) if b]
         title, employer = keep(job.title), keep(job.employer)
         if title and _CONTRACT.fullmatch(title):
@@ -269,8 +264,8 @@ def build_document(extracted: Extracted, cv: CVStructure) -> dict[str, Any]:
                     "accreditation": keep(entry.degree),
                     "educationMajor": [field] if field else [],
                     "dates": _dates(
-                        _checked_date(entry.start, source),
-                        _checked_date(entry.end, source),
+                        _checked_date(entry.start, extracted.text),
+                        _checked_date(entry.end, extracted.text),
                     ),
                 },
             }

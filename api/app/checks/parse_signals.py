@@ -12,10 +12,10 @@ Messages are user-facing: plain, precise, non-alarming.
 import re
 from typing import Any
 
+from app.checks.text_match import URL_PATTERN, URL_TRAILING
 from app.models import Finding, ParseResponse, Project, Severity
+from app.parsing.mapper import projects_listed_vs_returned
 from app.rules import fix_hint
-from app.services.mapper import projects_listed_vs_returned
-from app.services.text_match import URL_PATTERN, URL_TRAILING
 
 _TITLE_WORDS = re.compile(
     r"\b(engineer|developer|manager|architect|analyst|designer|scientist|"

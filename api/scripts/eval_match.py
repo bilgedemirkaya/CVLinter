@@ -27,8 +27,8 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parents[2] / ".env")
 
+from app.match import cv_lines, jd_match  # noqa: E402
 from app.models import ParseResponse  # noqa: E402
-from app.services import jd_match  # noqa: E402
 
 PROVIDERS = re.compile(
     r"\b(coursera|udemy|edx|udacity|pluralsight|linkedin learning|youtube|"
@@ -38,16 +38,16 @@ PROVIDERS = re.compile(
 FACTS = ("company", "country_code", "city", "years", "level", "title", "work_mode")
 
 
-def run_pair(prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, Any]:
-    lines = jd_match.build_cv_lines(cv)
-    timeline = jd_match.cv_timeline(cv)
+def run_pair(system_prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, Any]:
+    lines = cv_lines.build_cv_lines(cv)
+    timeline = cv_lines.cv_timeline(cv)
     original = jd_match.SYSTEM_PROMPT
-    jd_match.SYSTEM_PROMPT = prompt  # read at call time by _classify
+    jd_match.SYSTEM_PROMPT = system_prompt  # read at call time by classify
     try:
-        raw = jd_match._classify(jd_text, lines, timeline)
+        raw = jd_match.classify(jd_text, lines, timeline)
     finally:
         jd_match.SYSTEM_PROMPT = original
-    result = jd_match._resolve(raw, lines, jd_text)
+    result = jd_match.resolve(raw, lines, jd_text)
     notes = [r.note for r in result.asks] + [r.next_step or "" for r in result.asks]
     return {
         "readiness": result.readiness.score,
@@ -63,7 +63,7 @@ def run_pair(prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, Any]:
         "dashes": sum("\u2014" in n for n in notes),
         # steps the code throws away for talking about the CV
         "cv_talk": sum(
-            bool(a.next_step and jd_match._WRITING_ADVICE.search(a.next_step))
+            bool(a.next_step and jd_match.WRITING_ADVICE.search(a.next_step))
             for a in raw.asks
         ),
         "providers": sum(bool(PROVIDERS.search(n)) for n in notes),

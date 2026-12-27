@@ -54,8 +54,13 @@ See ROADMAP.md for the phase plan and locked decisions. The bar now is productio
 /
 ├── web/          # Next.js frontend (Vercel)
 └── api/          # FastAPI backend (Fly.io)
-    ├── app/          # models, rules.py (the rule catalog), services
-    │                 # (parsing, findings, lint, score, export, telemetry)
+    ├── main.py       # app setup only
+    ├── app/          # models.py, rules.py (the rule catalog), cache.py
+    │   ├── routes/   # HTTP endpoints and per-IP rate limits
+    │   ├── parsing/  # Affinda, our own reader, mapping to ParseResponse
+    │   ├── checks/   # parse signals, content lint, LLM lint, profile, score
+    │   ├── export/   # the one PDF template: style, edits, document, render
+    │   └── match/    # job match: prompt, models, CV lines, facts, tailoring
     ├── tests/        # offline, fixture-driven
     ├── scripts/      # corpus tooling (report_signals, save_fixture)
     └── .cache/       # local parse/LLM cache — PII, never committed or shipped
@@ -93,7 +98,7 @@ catalog change, regenerate the public list:
 
 ### Code quality
 
-- Single responsibility: functions do one thing; services are scoped to one resource; components have one clear purpose.
+- Single responsibility: functions do one thing; modules are scoped to one area; components have one clear purpose.
 - Fail fast with guard clauses; avoid deep nesting; keep functions small; use descriptive names.
 - Prefer pure functions; return new objects instead of mutating; shared constants over magic values.
 - Shared helpers are exported deliberately with public names — no importing another module's `_private` members.
