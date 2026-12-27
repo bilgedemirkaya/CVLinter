@@ -4,11 +4,16 @@ import { useState } from "react";
 import Link from "next/link";
 import type { ParseScore } from "@/lib/api";
 
-/* The parse score: one overall number out of 100 and a plain bar per
-   section — no letter grades, no weight jargon (the weights live on
-   the guide). The breakdown IS the interface — no black-box number.
-   Deduction rows collapse behind each section: the same findings sit in
-   the worklist below, so here they explain the number on demand. */
+/* The read score: one line, with the per-section bars behind "details".
+   It isn't the main event: the problems it counts are flagged on the CV
+   itself. The breakdown stays one click away, so the number is never a
+   black box. */
+
+function textColor(value: number) {
+  if (value >= 90) return "text-good";
+  if (value >= 60) return "text-warn";
+  return "text-error";
+}
 
 function barColor(value: number) {
   if (value >= 90) return "bg-good";
@@ -28,6 +33,7 @@ function Bar({ value }: { value: number }) {
 }
 
 export function ScoreCard({ score }: { score: ParseScore }) {
+  const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   function toggle(section: string) {
@@ -39,32 +45,39 @@ export function ScoreCard({ score }: { score: ParseScore }) {
     });
   }
 
-  return (
-    <section className="rounded-lg border border-line bg-surface p-6">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        <div className="shrink-0 sm:w-44">
-          <p className="font-mono text-5xl font-semibold tabular-nums text-ink">
-            {score.overall}
-            <span className="ml-1 text-2xl font-normal text-ink-faint">
-              /100
-            </span>
-          </p>
-          <p className="mt-2 text-xs text-ink-faint">
-            read correctly ·{" "}
-            <Link
-              href="/guide#score"
-              className="text-accent hover:text-accent-hover"
-            >
-              how
-            </Link>
-          </p>
-        </div>
+  const quiet =
+    "text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
-        <div className="min-w-0 flex-1 space-y-3">
+  return (
+    <section>
+      <p className="text-sm text-ink-soft">
+        Software reads{" "}
+        <span
+          className={`font-mono font-semibold tabular-nums ${textColor(score.overall)}`}
+        >
+          {score.overall}/100
+        </span>{" "}
+        of your CV correctly.{" "}
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+          className={quiet}
+        >
+          {open ? "hide" : "details"}
+        </button>
+        {" · "}
+        <Link href="/guide#score" className={quiet}>
+          how
+        </Link>
+      </p>
+
+      {open && (
+        <div className="mt-3 max-w-xl space-y-2">
           {score.sections.map((section) => (
             <div key={section.section}>
-              <div className="flex items-center gap-3 font-mono text-sm">
-                <span className="w-24 shrink-0 text-ink-soft">
+              <div className="flex items-center gap-3 font-mono text-xs">
+                <span className="w-20 shrink-0 text-ink-soft">
                   {section.section}
                 </span>
                 <Bar value={section.score} />
@@ -74,12 +87,12 @@ export function ScoreCard({ score }: { score: ParseScore }) {
                 {section.deductions.length > 0 ? (
                   <button
                     onClick={() => toggle(section.section)}
-                    className="w-24 shrink-0 text-left text-xs text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    className="w-10 shrink-0 text-left text-ink-faint transition-colors duration-120 ease-out hover:text-ink-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     {expanded.has(section.section) ? "hide" : "why?"}
                   </button>
                 ) : (
-                  <span className="w-24 shrink-0" aria-hidden />
+                  <span className="w-10 shrink-0" aria-hidden />
                 )}
               </div>
               {section.deductions.length > 0 &&
@@ -110,7 +123,7 @@ export function ScoreCard({ score }: { score: ParseScore }) {
             </p>
           ))}
         </div>
-      </div>
+      )}
     </section>
   );
 }

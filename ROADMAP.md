@@ -430,6 +430,16 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6k — CV first, job match beside it (2026-12-27)
+
+- The read score is one line ("Software reads 96/100 of your CV
+  correctly"), section bars behind "details". Reading problems already sit
+  on the CV in the problems view.
+- Missing name, email, phone or location: the problem sits on the empty
+  "+ phone" slot and its fix, "add phone", opens it for typing.
+- "match a job" is a button on the CV toolbar; the panel opens beside the
+  CV (3:2) on wide screens, under it on phones. Its table is now a list.
+
 ### 6j — Calculate again, reach out, typical pay (2026-12-27, jd-match/v10)
 
 - "Calculate again with my changes": `/match` takes the user's fixes; the

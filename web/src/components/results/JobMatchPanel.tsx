@@ -52,7 +52,7 @@ function Proof({ row }: { row: MatchedAsk }) {
       )}
       {row.lines.map((line) => (
         <p key={line.index} className="text-ink-soft">
-          &ldquo;{line.text}&rdquo;{" "}
+          &ldquo;{clip(line.text, 140)}&rdquo;{" "}
           <span className="font-mono text-xs text-ink-faint">{line.where}</span>
         </p>
       ))}
@@ -458,22 +458,18 @@ export function JobMatchPanel({
   result,
   fixes,
   bulletOrder,
-  exporting,
   onReorderBullets,
   onEdit,
   onRevert,
   onFocusLine,
-  onDownload,
 }: {
   result: ParseResponse;
   fixes: ApprovedFix[];
   bulletOrder: BulletOrder;
-  exporting: boolean;
   onReorderBullets: (where: string, order: string[] | null) => void;
   onEdit: (fix: ApprovedFix) => void;
   onRevert: (fix: ApprovedFix) => void;
   onFocusLine: (line: LineRef) => void;
-  onDownload: () => void;
 }) {
   const [jdText, setJdText] = useState("");
   const [match, setMatch] = useState<JobMatch | null>(null);
@@ -575,49 +571,33 @@ export function JobMatchPanel({
           <WhereToFocus match={match} />
           <PeopleToContact job={match.job} />
 
-          <table className="mt-6 w-full table-fixed border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-line font-mono text-xs tracking-[0.02em] text-ink-faint">
-                <th className="w-[30%] py-2 pr-4 font-normal">They ask for</th>
-                <th className="w-[20%] py-2 pr-4 font-normal">Your CV</th>
-                <th className="py-2 font-normal">Where it shows</th>
-              </tr>
-            </thead>
-            <tbody>
-              {match.asks.map((row) => (
-                <tr key={row.ask} className="border-b border-line align-top">
-                  <td className="py-3 pr-4 text-ink">
+          <p className="mt-6 text-sm font-medium text-ink">What it asks for</p>
+          <ul className="mt-2 divide-y divide-line border-y border-line text-sm">
+            {match.asks.map((row) => (
+              <li key={row.ask} className="py-3">
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-ink">
                     {row.ask}
                     {!row.required && (
-                      <span className="mt-1 block font-mono text-xs text-ink-faint">
+                      <span className="ml-2 font-mono text-xs text-ink-faint">
                         nice to have
                       </span>
                     )}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <span
-                      className={`inline-block rounded border px-1.5 py-0.5 font-mono text-xs ${GROUPS[row.status].tone}`}
-                    >
-                      {GROUPS[row.status].label}
-                    </span>
-                  </td>
-                  <td className="py-3">
-                    <Proof row={row} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </p>
+                  <span
+                    className={`shrink-0 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-xs ${GROUPS[row.status].tone}`}
+                  >
+                    {GROUPS[row.status].label}
+                  </span>
+                </div>
+                <div className="mt-1.5">
+                  <Proof row={row} />
+                </div>
+              </li>
+            ))}
+          </ul>
 
           <div className="mt-6 flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={onDownload}
-              disabled={exporting}
-              className="rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50"
-            >
-              {exporting ? "making PDF…" : "download your CV for this job"}
-            </button>
             <button
               type="button"
               onClick={() => {

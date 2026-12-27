@@ -457,42 +457,38 @@ export default function GuidePage() {
 
       <Eyebrow id="pay">How the pay range works</Eyebrow>
       <p className="text-sm leading-relaxed text-ink-soft">
-        &quot;What you could ask for next&quot; is a rough guess for fun and
-        motivation, not an offer. It works in three steps:
+        &quot;Aim for&quot; is a goal for your next job, not an offer. It&apos;s
+        the upper bracket of what someone like you can get after a switch.
       </p>
-      <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-relaxed text-ink-soft">
+      <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
         <li>
-          <span className="text-ink">A starting point.</span> If you type your
-          current pay, that&apos;s it. If not, we use what developers in your
-          country with your years of experience earn: the middle half of the
-          answers in the{" "}
+          <span className="text-ink">From the survey.</span> The low end is
+          where the top quarter of developers in your country with your years of
+          experience starts, from the{" "}
           <a
             href="https://survey.stackoverflow.co/"
             className="text-accent hover:text-accent-hover"
           >
             Stack Overflow Developer Survey
           </a>{" "}
-          for 2025 and 2026, in your own currency. We only show a range when at
-          least {MIN_PAY_ANSWERS} people answered.
+          for 2025 and 2026. The high end adds the 40% a strong job switch can
+          bring. We only show a range when at least {MIN_PAY_ANSWERS} people
+          answered.
         </li>
         <li>
-          <span className="text-ink">Big cities.</span> Pay in places like
-          London, Berlin or New York runs higher, so a big city adds 10% to the
-          low end and 15% to the high end.
+          <span className="text-ink">From your pay.</span> If you type it, the
+          range is your pay plus 25% to 40%.
         </li>
         <li>
-          <span className="text-ink">Changing jobs.</span> A new job usually
-          comes with a raise, so we add 10% to the low end and 40% to the high
-          end. That&apos;s our rule of thumb, not survey data.
+          <span className="text-ink">Big cities.</span> London, Berlin, New York
+          and the like add 15%.
         </li>
-      </ol>
+      </ul>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        Your years and country come from your CV, and you can change both. It
-        knows nothing about your company, your skills or how well you negotiate,
-        and those matter more than any table. Editing your CV doesn&apos;t move
-        the number. Everything runs in your browser, so pay you type never
-        reaches us. The survey data is published under the Open Database
-        License.
+        The level comes from your answer, or from your years if you didn&apos;t
+        give one. The switch raise is our rule of thumb, not survey data.
+        Everything runs in your browser, so pay you type never reaches us. The
+        survey data is published under the Open Database License.
       </p>
 
       <Eyebrow id="rules">Every check, in the order to fix them</Eyebrow>

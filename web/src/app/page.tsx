@@ -34,22 +34,12 @@ type State =
   | { status: "done"; filename: string; result: ParseResponse };
 
 // What happens after an upload, in the order the report shows it.
-// The report is one story told in four steps, top to bottom.
-function StepHeading({
-  n,
-  title,
-  id,
-}: {
-  n: number;
-  title: string;
-  id?: string;
-}) {
+function SectionHeading({ title, id }: { title: string; id?: string }) {
   return (
     <h2
       id={id}
-      className="mb-4 mt-14 flex scroll-mt-6 items-baseline gap-3 text-lg font-semibold text-ink"
+      className="mb-4 mt-12 scroll-mt-6 text-lg font-semibold text-ink"
     >
-      <span className="font-mono text-sm font-normal text-ink-faint">{n}</span>
       {title}
     </h2>
   );
@@ -88,8 +78,10 @@ export default function Home() {
   // Bullet order per entry, from step 4's "move" steps. Applies to the
   // preview and the download, like section order.
   const [bulletOrder, setBulletOrder] = useState<BulletOrder>({});
-  // The line step 4 asked to open in step 3's preview.
+  // The line a job match step asked to open in the preview.
   const [focusLine, setFocusLine] = useState<LineRef | null>(null);
+  // The job match panel beside the CV.
+  const [matchOpen, setMatchOpen] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const profileRef = useRef(profile);
   profileRef.current = profile;
@@ -113,6 +105,18 @@ export default function Home() {
       else delete next[where];
       return next;
     });
+  }
+
+  // Beside the CV on a wide screen; under it on a phone, so it's brought
+  // into view there.
+  function toggleMatch() {
+    const opening = !matchOpen;
+    setMatchOpen(opening);
+    if (opening && window.innerWidth < 1024) {
+      requestAnimationFrame(() =>
+        document.getElementById("job")?.scrollIntoView({ block: "start" }),
+      );
+    }
   }
 
   function openLine(line: LineRef) {
@@ -209,6 +213,7 @@ export default function Home() {
     setConfirmReset(false);
     setBulletOrder({});
     setFocusLine(null);
+    setMatchOpen(false);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
@@ -223,6 +228,7 @@ export default function Home() {
   function resetReportState() {
     setBulletOrder({});
     setFocusLine(null);
+    setMatchOpen(false);
     setFixes([]);
     setSectionOrder([]);
     setIgnored(new Set());
@@ -307,7 +313,7 @@ export default function Home() {
 
   return (
     <main
-      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? "max-w-5xl" : "flex max-w-2xl flex-col justify-center pb-24"}`}
+      className={`mx-auto w-full flex-1 px-6 py-10 ${showReport ? (matchOpen ? "max-w-7xl" : "max-w-5xl") : "flex max-w-2xl flex-col justify-center pb-24"}`}
     >
       {!showReport && (
         <>
@@ -409,54 +415,70 @@ export default function Home() {
               <p className="mt-2 text-sm text-error">{profileError}</p>
             )}
           </header>
-          <StepHeading n={1} title="What software reads" id="reads" />
           {state.result.score && (
-            <div id="score" className="scroll-mt-6">
+            <div id="score" className="mt-4 scroll-mt-6">
               <ScoreCard score={state.result.score} />
             </div>
           )}
 
-          <StepHeading n={2} title="What you could earn" id="pay" />
+          <SectionHeading title="What you could earn next" id="pay" />
           {/* keyed by file: a new CV starts from its own years and place */}
           <PayCheck
             key={`pay:${state.filename}`}
             inputs={state.result.pay_inputs}
+            level={profile.level}
           />
 
-          <StepHeading n={3} title="Fix your CV" id="fix" />
-          <ExportPreview
-            result={state.result}
-            fixes={fixes}
-            sectionOrder={sectionOrderShown}
-            bulletOrder={bulletOrder}
-            focusLine={focusLine}
-            ignored={ignored}
-            exporting={exporting}
-            onDownload={() => handleExport(state.result)}
-            onRevert={(fix) =>
-              setFixes((prev) => prev.filter((f) => f !== fix))
+          <SectionHeading title="Your CV" id="fix" />
+          {/* The job match sits beside the CV, so tailoring steps and the
+              lines they touch are on screen together. */}
+          <div
+            className={
+              matchOpen
+                ? "lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8"
+                : ""
             }
-            onToggleIgnore={toggleIgnored}
-            onEdit={addFix}
-            onReorder={setSectionOrder}
-          />
-
-          <StepHeading n={4} title="Aim it at a job" id="job" />
-          {/* keyed by file: a new CV never shows the last CV's match */}
-          <JobMatchPanel
-            key={`job:${state.filename}`}
-            result={state.result}
-            fixes={fixes}
-            bulletOrder={bulletOrder}
-            exporting={exporting}
-            onReorderBullets={reorderBullets}
-            onEdit={addFix}
-            onRevert={(fix) =>
-              setFixes((prev) => prev.filter((f) => f !== fix))
-            }
-            onFocusLine={openLine}
-            onDownload={() => handleExport(state.result)}
-          />
+          >
+            <ExportPreview
+              result={state.result}
+              fixes={fixes}
+              sectionOrder={sectionOrderShown}
+              bulletOrder={bulletOrder}
+              focusLine={focusLine}
+              ignored={ignored}
+              exporting={exporting}
+              onDownload={() => handleExport(state.result)}
+              onRevert={(fix) =>
+                setFixes((prev) => prev.filter((f) => f !== fix))
+              }
+              onToggleIgnore={toggleIgnored}
+              onEdit={addFix}
+              onReorder={setSectionOrder}
+              matchOpen={matchOpen}
+              onToggleMatch={toggleMatch}
+            />
+            {/* hidden, not unmounted, when closed: a match isn't lost (or
+                paid for twice) by closing it. Keyed by file: a new CV never
+                shows the last CV's match. */}
+            <div
+              id="job"
+              hidden={!matchOpen}
+              className="mt-8 lg:sticky lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+            >
+              <JobMatchPanel
+                key={`job:${state.filename}`}
+                result={state.result}
+                fixes={fixes}
+                bulletOrder={bulletOrder}
+                onReorderBullets={reorderBullets}
+                onEdit={addFix}
+                onRevert={(fix) =>
+                  setFixes((prev) => prev.filter((f) => f !== fix))
+                }
+                onFocusLine={openLine}
+              />
+            </div>
+          </div>
         </>
       )}
 
