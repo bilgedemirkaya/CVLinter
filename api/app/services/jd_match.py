@@ -50,7 +50,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
 PROMPT_VERSION = (
-    "jd-match/v14"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v15"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -239,14 +239,28 @@ _WRITING_ADVICE = re.compile(
 )
 
 
+# Named course sites and certificates read as ads, and the guide promises
+# steps to take, never places to buy them.
+_PROVIDER = re.compile(
+    r"\b(coursera|udemy|edx|udacity|pluralsight|linkedin learning|youtube|"
+    r"freecodecamp|codecademy|leetcode)\b",
+    re.IGNORECASE,
+)
+
+
+def _plain(text: str) -> str:
+    """The model's text with em dashes turned into commas (UI copy rule)."""
+    return text.strip().replace(" \u2014 ", ", ").replace("\u2014", ",")
+
+
 def _next_step(ask: AskClassification, status: MatchStatus) -> str | None:
     """Career advice for asks they don't fully have: actions to take, never
     words to put in the CV. No step beats a generic one: "take a short
     course" was offered for a degree and for mentoring (2026-12-27)."""
     if status == "have":
         return None
-    step = ask.next_step.strip().replace("\u2014", ",")[:MAX_STEP_CHARS]
-    if not step or _WRITING_ADVICE.search(step):
+    step = _plain(ask.next_step)[:MAX_STEP_CHARS]
+    if not step or _WRITING_ADVICE.search(step) or _PROVIDER.search(step):
         return None
     return step
 
@@ -292,18 +306,18 @@ total years of experience.
    for asks with no names, like mentoring or a degree. "either_is_enough"
    is true when any one of them would do ("Terraform or Terragrunt").
 
-Only use line numbers that exist. Be strict: calling something a match when
+Be strict: calling something a match when
 it isn't hurts the candidate more than an honest gap.
 
 "note" says what you found in at most 15 words. Plain everyday English, no
-jargon, plain punctuation, never an em dash.
+jargon.
 
 3. "next_step": for listed, close and missing, one practical thing they
    could do to become a stronger candidate for this ask, in at most 20
    words. Things a person does: use it at work, build a small side project
    with it, contribute to an open source project that uses it, or take a
    course on it. Be specific to the ask ("Build a small API on AWS Lambda"
-   beats "learn AWS"). Never name a course, school, website or company. For
+   beats "learn AWS"). For
    have, leave it "". Same style rules as "note". Never mention the CV,
    writing, describing or documenting anything.
 
@@ -315,13 +329,12 @@ jargon, plain punctuation, never an em dash.
 
 5. "posted_pay": only if the post states pay, its low and high (the same
    number twice for a single figure), the ISO currency code, and whether
-   it's per year, month, day or hour. Use the numbers exactly as the post
-   gives them, "70k" is 70000. If the post states no pay, stated is false
+   it's per year, month, day or hour. If the post states no pay, stated is false
    and the rest is 0, "" and "year".
 
 6. "contacts": people the post names by full name, such as a hiring
    manager or recruiter, with their role as the post gives it ("" if it
-   doesn't). Copy each name exactly. Never guess a name. Empty if none.
+   doesn't). Copy each name exactly. Empty if none.
 
 7. "place": the hiring company's name as the post writes it, the job's
    country as an ISO 3166 two-letter code (from the city if the post only
@@ -329,10 +342,7 @@ jargon, plain punctuation, never an em dash.
    states (null if it states none), and the level its title gives
    (junior, mid, senior, staff for staff, principal or lead, "" if none),
    and the job's title exactly as the post writes it.
-   Use "" for anything the post doesn't give.
-
-Never suggest wording, keywords, or things to add to the CV. The next step
-is something to do, not something to write."""
+   Use "" for anything the post doesn't give."""
 
 
 def jd_match_enabled() -> bool:
@@ -548,6 +558,9 @@ def checked_pay(pay: PostedPay, jd_text: str) -> PostedPay | None:
     if len(pay.currency) != 3:
         return None
     amounts = _amounts(jd_text)
+    # "70k" in the post read as 70: the post's own figure is 70000
+    if pay.low not in amounts and pay.low * 1000 in amounts:
+        pay = pay.model_copy(update={"low": pay.low * 1000, "high": pay.high * 1000})
     if pay.low not in amounts or pay.high not in amounts:
         return None
     return pay.model_copy(update={"currency": pay.currency.upper()})
@@ -780,9 +793,9 @@ def _resolve(
         }[status]
         similar = _similar(ask, cited) if status == "close" else None
         note = (
-            ask.note.strip()[:MAX_NOTE_CHARS]
+            _plain(ask.note)[:MAX_NOTE_CHARS]
             if status == ask.status
-            else _DOWNGRADE_NOTES.get(status, ask.note.strip()[:MAX_NOTE_CHARS])
+            else _DOWNGRADE_NOTES.get(status, _plain(ask.note)[:MAX_NOTE_CHARS])
         )
         # The model can miss a tool a work line names outright ("CI/CD"
         # filed as skills-only next to a CI/CD pipeline bullet, 2026-12-27).
