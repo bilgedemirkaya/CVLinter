@@ -320,7 +320,8 @@ export default function Home() {
           <header className="mb-8">
             <HeroLint />
             <p className="mt-4 text-base text-ink-soft">
-              For software engineers. Free.
+              It is built by a fellow engineer, for engineers. Nothing is
+              stored.
             </p>
           </header>
 
@@ -329,10 +330,7 @@ export default function Home() {
             onReject={(message) => setState({ status: "error", message })}
             disabled={state.status === "parsing" || done}
           />
-          <p className="mt-3 text-center font-mono text-xs tracking-[0.02em] text-ink-faint">
-            Nothing is stored.
-          </p>
-          <p className="mt-2 text-center">
+          <p className="mt-4 text-center">
             <button
               onClick={showSample}
               disabled={state.status === "parsing"}
