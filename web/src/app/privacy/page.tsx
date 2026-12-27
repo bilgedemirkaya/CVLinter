@@ -48,10 +48,9 @@ export default function PrivacyPage() {
         </h1>
         <p className="mt-3 leading-relaxed text-ink-soft">
           Short version: your CV is processed in memory and never stored. No
-          accounts, no database, no cookies, no analytics scripts. Below is
-          every service that touches it, what each one receives, and what
-          persists. When this behavior changes, this page changes in the same
-          release.
+          accounts, no database, no cookies. Below is every service that touches
+          it, what each one receives, and what persists. When this behavior
+          changes, this page changes in the same release.
         </p>
       </header>
 
@@ -105,6 +104,12 @@ export default function PrivacyPage() {
           <p>
             Hosts the pages you&apos;re reading. Your CV never passes through
             it: the upload goes from your browser directly to the API.
+          </p>
+          <p>
+            Also counts visits with Vercel Web Analytics: which page, the site
+            you came from, your country, device and browser. No cookies, and
+            nothing that identifies you. It never sees your CV or anything you
+            type.
           </p>
         </Service>
       </div>
