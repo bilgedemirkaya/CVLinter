@@ -49,7 +49,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
 PROMPT_VERSION = (
-    "jd-match/v10"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v11"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -594,7 +594,7 @@ def tailoring_steps(rows: list[MatchedAsk], lines: list[CVLine]) -> list[TailorS
                 TailorStep(
                     kind="move-up",
                     where=entry,
-                    title=f"Lead {entry} with the line this job cares about most",
+                    title=f"Put this first under {entry}",
                     reason="Recruiters read the first bullets of each job most.",
                     order=order,
                     source=order[0],
@@ -606,7 +606,7 @@ def tailoring_steps(rows: list[MatchedAsk], lines: list[CVLine]) -> list[TailorS
                 TailorStep(
                     kind="cut",
                     where=entry,
-                    title=f"Cut a bullet from {entry} this job doesn't need",
+                    title=f"Cut this from {entry}",
                     reason="Nothing this job asks for points at it, and a "
                     "shorter CV keeps the reader on what matters.",
                     source=unused[-1],
@@ -617,7 +617,7 @@ def tailoring_steps(rows: list[MatchedAsk], lines: list[CVLine]) -> list[TailorS
         TailorStep(
             kind="ask",
             where=row.could_show_in.entry,
-            title=f"Did you use {row.ask} here?",
+            title=f"Used {row.ask} here?",
             reason="If you did, say so in this line, in your own words. "
             "If you didn't, leave it.",
             source=row.could_show_in.bullet,

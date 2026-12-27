@@ -875,7 +875,7 @@ export function ExportPreview({
         actions.appendChild(ignore);
         const hint = document.createElement("span");
         hint.className = "tip-rule";
-        hint.textContent = "click to edit, clear it to delete";
+        hint.textContent = "click to edit";
         actions.appendChild(hint);
         tip.appendChild(actions);
 
@@ -1179,9 +1179,6 @@ export function ExportPreview({
       <div className="mb-3 shrink-0 lg:sticky lg:top-0 lg:z-20 lg:bg-base lg:pb-3 lg:pt-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <div className="flex min-w-0 items-center gap-2">
-            <h3 className="font-mono text-xs uppercase tracking-[0.02em] text-ink-faint">
-              Preview
-            </h3>
             <StatusChip preview={preview} updating={updating} />
           </div>
           {/* wraps rather than shrinking: on a phone the download button
@@ -1213,8 +1210,7 @@ export function ExportPreview({
         {/* the editing affordances, until the first change proves they landed */}
         {fixes.length === 0 && mode !== "diff" && (
           <p className="mt-2 font-mono text-xs text-ink-faint">
-            click a line to edit it · select text to bold it · clear a line to
-            delete it
+            click any line to edit it
           </p>
         )}
       </div>
