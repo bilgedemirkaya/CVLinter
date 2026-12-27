@@ -1,7 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { ThemeToggle } from "@/components/site/ThemeToggle";
+import { navLink } from "@/components/ui/styles";
+
+const REPO_URL = "https://github.com/bilgedemirkaya/CVLinter";
 
 /* The logo goes home, but a report in progress holds unsaved edits. Rather
    than know about that state, the logo announces the intent and lets the
@@ -25,23 +28,17 @@ export function SiteHeader() {
           cvlinter<span className="text-accent">_</span>
         </Link>
         <nav className="flex items-center gap-3 font-mono text-xs tracking-[0.02em] sm:gap-6">
-          <Link
-            href="/guide"
-            className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
+          <Link href="/guide" className={navLink}>
             guide
           </Link>
-          <Link
-            href="/contact"
-            className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
+          <Link href="/contact" className={navLink}>
             contact
           </Link>
           <a
-            href="https://github.com/bilgedemirkaya/CVLinter"
+            href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-ink-soft transition-colors duration-120 ease-out hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className={navLink}
           >
             github
           </a>

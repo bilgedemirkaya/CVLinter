@@ -142,25 +142,38 @@ async function fetchWithRetry(
   return fetch(url, init);
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetchWithRetry(`${API_URL}${path}`, init);
-  if (!res.ok) {
-    let detail = res.statusText;
-    try {
-      const body = await res.json();
-      if (typeof body.detail === "string") detail = body.detail;
-    } catch {
-      // non-JSON error body; keep statusText
-    }
-    throw new ApiError(detail, res.status);
+// The server's own message when it sent one, else the HTTP status text.
+async function apiError(res: Response): Promise<ApiError> {
+  let detail = res.statusText;
+  try {
+    const body = await res.json();
+    if (typeof body.detail === "string") detail = body.detail;
+  } catch {
+    // non-JSON error body; keep statusText
   }
+  return new ApiError(detail, res.status);
+}
+
+async function send(path: string, init: RequestInit): Promise<Response> {
+  const res = await fetchWithRetry(`${API_URL}${path}`, init);
+  if (!res.ok) throw await apiError(res);
+  return res;
+}
+
+async function postJson<T>(path: string, body: unknown): Promise<T> {
+  const res = await send(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   return res.json() as Promise<T>;
 }
 
-export function parseCV(file: File): Promise<ParseResponse> {
+export async function parseCV(file: File): Promise<ParseResponse> {
   const formData = new FormData();
   formData.append("file", file);
-  return request("/parse", { method: "POST", body: formData });
+  const res = await send("/parse", { method: "POST", body: formData });
+  return res.json() as Promise<ParseResponse>;
 }
 
 // One approved change: the exact original text and its replacement. Also
@@ -184,20 +197,25 @@ function slimForExport(cv: ParseResponse): ParseResponse {
   return { ...cv, findings: [], original_sections: [], score: null };
 }
 
-async function throwApiError(res: Response): Promise<never> {
-  let detail = res.statusText;
-  try {
-    const body = await res.json();
-    if (typeof body.detail === "string") detail = body.detail;
-  } catch {
-    // non-JSON error body; keep statusText
-  }
-  throw new ApiError(detail, res.status);
-}
-
 // Bullet order per entry (role or project label): the original bullet
 // texts in the wanted order. Entries not named keep the CV's order.
 export type BulletOrder = Record<string, string[]>;
+
+// What /export and /export/preview both take: the same inputs, so the
+// preview can never drift from the download.
+function exportBody(
+  cv: ParseResponse,
+  fixes: ApprovedFix[],
+  sectionOrder: string[],
+  bulletOrder: BulletOrder,
+) {
+  return {
+    cv: slimForExport(cv),
+    fixes,
+    section_order: sectionOrder,
+    bullet_order: bulletOrder,
+  };
+}
 
 export async function exportCV(
   cv: ParseResponse,
@@ -205,17 +223,11 @@ export async function exportCV(
   sectionOrder: string[],
   bulletOrder: BulletOrder,
 ): Promise<Blob> {
-  const res = await fetchWithRetry(`${API_URL}/export`, {
+  const res = await send("/export", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      cv: slimForExport(cv),
-      fixes,
-      section_order: sectionOrder,
-      bullet_order: bulletOrder,
-    }),
+    body: JSON.stringify(exportBody(cv, fixes, sectionOrder, bulletOrder)),
   });
-  if (!res.ok) await throwApiError(res);
   return res.blob();
 }
 
@@ -238,16 +250,10 @@ export function previewCV(
   sectionOrder: string[],
   bulletOrder: BulletOrder,
 ): Promise<PreviewResponse> {
-  return request("/export/preview", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      cv: slimForExport(cv),
-      fixes,
-      section_order: sectionOrder,
-      bullet_order: bulletOrder,
-    }),
-  });
+  return postJson(
+    "/export/preview",
+    exportBody(cv, fixes, sectionOrder, bulletOrder),
+  );
 }
 
 // Contact form delivery. The server relays the message and stores nothing;
@@ -258,11 +264,7 @@ export function sendFeedback(body: {
   message: string;
   trap: string;
 }): Promise<{ sent: boolean }> {
-  return request("/feedback", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  return postJson("/feedback", body);
 }
 
 // Job post match: each thing the post asks for, sorted into a group, with
@@ -357,11 +359,7 @@ export function matchJob(
   jdText: string,
   fixes: ApprovedFix[],
 ): Promise<JobMatch> {
-  return request("/match", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jd_text: jdText, result, fixes }),
-  });
+  return postJson("/match", { jd_text: jdText, result, fixes });
 }
 
 // What the candidate tells us before the report. Unset means the checks
@@ -381,11 +379,7 @@ export function recheck(
   result: ParseResponse,
   profile: Profile,
 ): Promise<Finding[]> {
-  return request("/recheck", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ result, profile }),
-  });
+  return postJson("/recheck", { result, profile });
 }
 
 // One-line re-evaluation for the inline rewrite loop: the same
@@ -402,9 +396,5 @@ export interface LineLintResponse {
 }
 
 export function lintLine(text: string): Promise<LineLintResponse> {
-  return request("/lint/line", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
+  return postJson("/lint/line", { text });
 }

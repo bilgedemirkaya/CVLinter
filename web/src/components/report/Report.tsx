@@ -1,0 +1,177 @@
+"use client";
+
+import { useState } from "react";
+import {
+  ApiError,
+  exportCV,
+  type ParseResponse,
+  type Profile,
+} from "@/lib/api";
+import {
+  ProfileQuestions,
+  describeProfile,
+} from "@/components/ProfileQuestions";
+import { CvEditor } from "@/components/cv/CvEditor";
+import { JobMatchPanel } from "@/components/match/JobMatchPanel";
+import { quietAction, textAction } from "@/components/ui/styles";
+import { PayCheck } from "./PayCheck";
+import { useReportEdits } from "./ReportEdits";
+import { ScoreCard } from "./ScoreCard";
+
+/* The report, top to bottom: what was read and how, the read score, the
+   pay range, then the CV with the job match beside it. */
+export function Report({
+  filename,
+  result,
+  profile,
+  onProfileChange,
+  profileError,
+  onReset,
+}: {
+  filename: string;
+  result: ParseResponse;
+  profile: Profile;
+  onProfileChange: (next: Profile) => void;
+  profileError: string | null;
+  onReset: () => void;
+}) {
+  const edits = useReportEdits();
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [matchOpen, setMatchOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const profileText = describeProfile(profile);
+
+  // Beside the CV on a wide screen; under it on a phone, so it's brought
+  // into view there.
+  function toggleMatch() {
+    const opening = !matchOpen;
+    setMatchOpen(opening);
+    if (opening && window.innerWidth < 1024) {
+      requestAnimationFrame(() =>
+        document.getElementById("job")?.scrollIntoView({ block: "start" }),
+      );
+    }
+  }
+
+  async function download() {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const blob = await exportCV(
+        result,
+        edits.fixes,
+        edits.sectionOrder,
+        edits.bulletOrder,
+      );
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cvlinter-ats-safe.pdf";
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setExportError(
+        err instanceof ApiError
+          ? err.message
+          : "The PDF couldn't be made. Try again.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  return (
+    <div className={`mx-auto w-full ${matchOpen ? "max-w-7xl" : "max-w-5xl"}`}>
+      <header className="mb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <p className="font-mono text-xs tracking-[0.02em] text-ink-faint">
+            read <span className="text-ink-soft">{filename}</span>
+            {" · "}
+            {profileText ? (
+              <>
+                checked as <span className="text-ink-soft">{profileText}</span>
+              </>
+            ) : (
+              "level and role not set"
+            )}{" "}
+            <button
+              type="button"
+              aria-expanded={editingProfile}
+              onClick={() => setEditingProfile((v) => !v)}
+              className={textAction}
+            >
+              {editingProfile ? "done" : "change"}
+            </button>
+          </p>
+          <button onClick={onReset} className={quietAction}>
+            Reset
+          </button>
+        </div>
+        {editingProfile && (
+          <div className="mt-4 rounded-lg border border-line bg-surface p-5">
+            <ProfileQuestions value={profile} onChange={onProfileChange} />
+          </div>
+        )}
+        {profileError && (
+          <p className="mt-2 text-sm text-error">{profileError}</p>
+        )}
+      </header>
+
+      {result.score && (
+        <div id="score" className="mt-4 scroll-mt-6">
+          <ScoreCard score={result.score} />
+        </div>
+      )}
+
+      <SectionHeading id="pay">What you could earn next</SectionHeading>
+      <PayCheck inputs={result.pay_inputs} level={profile.level} />
+
+      <SectionHeading id="fix">Your CV</SectionHeading>
+      {exportError && <p className="mb-3 text-sm text-error">{exportError}</p>}
+      {/* The job match sits beside the CV, so tailoring steps and the
+          lines they touch are on screen together. */}
+      <div
+        className={
+          matchOpen
+            ? "lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-8"
+            : ""
+        }
+      >
+        <CvEditor
+          result={result}
+          exporting={exporting}
+          onDownload={download}
+          matchOpen={matchOpen}
+          onToggleMatch={toggleMatch}
+        />
+        {/* hidden, not unmounted, when closed: a match isn't lost (or paid
+            for twice) by closing it */}
+        <div
+          id="job"
+          hidden={!matchOpen}
+          className="mt-8 lg:sticky lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
+        >
+          <JobMatchPanel result={result} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SectionHeading({
+  id,
+  children,
+}: {
+  id: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <h2
+      id={id}
+      className="mb-4 mt-12 scroll-mt-6 text-lg font-semibold text-ink"
+    >
+      {children}
+    </h2>
+  );
+}
