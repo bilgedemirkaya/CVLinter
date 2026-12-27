@@ -21,8 +21,9 @@ def test_real_fixture_signals(sample_doc):
     )
     assert "education[2].dates" in by_path  # undated Hacettepe entry
 
-    # Affinda's own low confidence on the mangled majors
-    assert any("63% confident" in s.message for s in signals)
+    # The parser's own confidence is not a finding: across 31 CVs it fired
+    # 33 times, nearly always on a correct read (2026-12-27).
+    assert not any("confident" in s.message for s in signals)
 
     # The parser's skill taxonomy is not the candidate's problem. On
     # 2026-12-24 "LLMs:" read as "LMMS" was reported as a CV error; across
@@ -242,3 +243,39 @@ def test_a_project_with_content_but_no_name_is_flagged():
     parsed = map_resume({"data": doc})
     signals = _project_signals(doc, parsed)
     assert [s.rule for s in signals] == ["project-missing-name"]
+
+
+def test_open_source_credits_are_not_judged_as_jobs():
+    """Seen 2026-12-27: one CV got 13 "no dates" and "no bullets" findings
+    from its list of open-source projects, which the parser filed as jobs."""
+    from app.models import ParseResponse
+
+    parsed = ParseResponse(
+        contact={"name": "J", "email": "j@e.com", "phone": "1"},
+        work_experience=[
+            {"employer": "scrcpy, Github", "title": "Contributor"},
+            {"employer": "Acme", "title": "Engineer"},
+        ],
+    )
+    paths = {s.field_path for s in detect_signals({"data": {}}, parsed)}
+    assert "work_experience[0].dates" not in paths
+    assert "work_experience[0].bullets" not in paths
+    assert "work_experience[1].dates" in paths  # a real job still is
+
+
+def test_a_name_wrapped_onto_two_lines_is_one_line():
+    doc = {
+        "data": {
+            "workExperience": [
+                {
+                    "workExperienceOrganization": {
+                        "raw": "Akamai Technologies, Platform\nTeam",
+                        "parsed": "Akamai Technologies, Platform\nTeam",
+                    },
+                    "workExperienceJobTitle": {"raw": "SRE", "parsed": "SRE"},
+                }
+            ]
+        }
+    }
+    job = map_resume(doc).work_experience[0]
+    assert job.employer == "Akamai Technologies, Platform Team"

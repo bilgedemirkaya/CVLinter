@@ -59,7 +59,7 @@ def test_real_fixture_score(sample_doc):
     parsed = _scored(sample_doc)
     score = parsed.score
 
-    assert score.method_version == "parse-score/v4"
+    assert score.method_version == "parse-score/v5"
     assert 75 <= score.overall <= 97  # good CV, a few real parse problems
 
     by_name = {s.section: s for s in score.sections}
@@ -96,7 +96,7 @@ def test_diminishing_returns_never_hard_zero():
     """More problems keep lowering the score, but it stays discriminating."""
     signals = [
         Finding(
-            rule="low-confidence-field",
+            rule="missing-role-dates",
             field_path="work_experience[0].title",
             severity="error",
             detected_value="x",
@@ -120,36 +120,6 @@ def test_diminishing_returns_never_hard_zero():
         scores.append(experience.score)
     # v1 clipped all of these to an identical 0; v2 stays discriminating
     assert scores[0] > scores[1] > scores[2] > 0
-
-
-def test_confidence_modulates_damage():
-    def signal(conf):
-        return Finding(
-            rule="unparsed-degree",
-            field_path="education[0].degree",
-            severity="warning",
-            detected_value="x",
-            message="m",
-            why_it_matters="w",
-            affects_single_item=True,
-            confidence=conf,
-        )
-
-    parsed = ParseResponse(
-        contact={"name": "J", "email": "j@e.com"},
-        work_experience=[{"employer": "A", "title": "B", "bullets": ["x" * 30]}],
-        education=[{"institution": "MIT"}],
-        skills_flat=["Python"],
-        raw={"data": {"rawText": "SKILLS Languages: Python"}},
-    )
-
-    def education_score(conf):
-        parsed.findings = [signal(conf)]
-        return next(
-            s for s in compute_score(parsed).sections if s.section == "education"
-        ).score
-
-    assert education_score(0.40) < education_score(0.74)
 
 
 def test_parse_failure_vs_genuine_absence():

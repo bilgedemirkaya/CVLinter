@@ -86,7 +86,11 @@ def _label(value: Any) -> str | None:
     "Software Engineer,, Akkio". Confirmed live 2026-08-10.
     """
     text = _text(value)
-    return text.strip(_FIELD_SEPARATORS) or None if text else None
+    if not text:
+        return None
+    # "Akamai Technologies, Application Networking\nTeam": a name wrapped
+    # onto two lines in the PDF reached messages with the break in it
+    return " ".join(text.split()).strip(_FIELD_SEPARATORS) or None
 
 
 def _text_list(value: Any) -> list[str]:

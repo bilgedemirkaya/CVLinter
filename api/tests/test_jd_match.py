@@ -37,8 +37,20 @@ def _cv() -> ParseResponse:
     )
 
 
-def _ask(status, indices, *, ask="x", similar="", required=True, next_step=""):
+def _ask(
+    status,
+    indices,
+    *,
+    ask="x",
+    similar="",
+    required=True,
+    next_step="",
+    terms=(),
+    either=False,
+):
     return AskClassification(
+        terms=list(terms),
+        either_is_enough=either,
         ask=ask,
         required=required,
         status=status,
@@ -142,6 +154,10 @@ def test_the_output_has_no_field_for_wording_or_keywords():
         "note",
         "next_step",
         "could_show_in",
+        # names from the post, used only by code to search the work lines;
+        # never shown as something to add
+        "terms",
+        "either_is_enough",
     }
 
 
@@ -157,15 +173,15 @@ def test_next_steps_are_for_gaps_only(lines):
     assert rows[1].next_step == "Build a small CLI tool in Rust"
 
 
-def test_a_moved_ask_gets_a_step_for_its_new_group(lines):
-    """The model's step was written for the group it claimed. When the code
-    moves the ask, that advice no longer fits, so a plain one replaces it."""
+def test_no_step_beats_a_generic_one(lines):
+    """Seen live: "take a short course" offered for a degree and for
+    mentoring. With no fitting step from the model, the row shows none."""
     rows = _resolve(
         [_ask("have", [4], ask="Kafka", next_step="")],  # skills only -> listed
         lines,
     ).asks
     assert rows[0].status == "listed"
-    assert rows[0].next_step == jd_match._DEFAULT_NEXT_STEPS["listed"]
+    assert rows[0].next_step is None
 
 
 def test_next_step_never_carries_an_em_dash(lines):
@@ -230,7 +246,7 @@ def test_a_next_step_about_writing_the_cv_is_replaced(lines):
         ],
         lines,
     ).asks
-    assert rows[0].next_step == jd_match._DEFAULT_NEXT_STEPS["missing"]
+    assert rows[0].next_step is None
 
 
 def test_the_model_sees_each_jobs_dates():
@@ -318,7 +334,7 @@ def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
         MatchClassifications(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
-                _ask("missing", [], ask="Kafka").model_copy(
+                _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
                     update={"could_show_in": [3]}
                 ),
             ]
@@ -360,7 +376,7 @@ def test_ask_needs_a_real_work_bullet():
     result = jd_match._resolve(
         MatchClassifications(
             asks=[
-                _ask("missing", [], ask="Kafka").model_copy(
+                _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
                     update={"could_show_in": [4, 99]}
                 )
             ]
@@ -379,7 +395,7 @@ def test_tailoring_steps_never_add_words():
         MatchClassifications(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
-                _ask("missing", [], ask="Kafka").model_copy(
+                _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
                     update={"could_show_in": [3]}
                 ),
             ]
@@ -509,3 +525,89 @@ def test_work_mode_is_read_from_the_post_by_code():
     assert work_mode("This role is fully remote across the EU.") == "Remote"
     assert work_mode("Not remote. You'll work on-site in Vienna.") == "On-site"
     assert work_mode("We build payment systems in Go.") is None
+
+
+def test_a_tool_a_work_line_names_is_never_called_missing(lines):
+    """Seen live: CI/CD filed as skills-only next to a CI/CD pipeline bullet.
+    A name in a work line is proof code can check."""
+    rows = _resolve(
+        [_ask("listed", [3], ask="Terraform for infrastructure", terms=["Terraform"])],
+        lines,
+    ).asks
+    assert rows[0].status == "have"
+    assert [line.index for line in rows[0].lines] == [2]
+    assert rows[0].next_step is None
+
+
+def test_half_a_combined_ask_is_close(lines):
+    """Seen live: "Python and PyTorch" missing for a CV full of Python."""
+    rows = _resolve(
+        [_ask("missing", [], ask="Python and PyTorch", terms=["Python", "PyTorch"])],
+        lines,
+    ).asks
+    assert rows[0].status == "close"
+    assert rows[0].similar == "Python"
+    assert rows[0].note == "Your work shows Python, not PyTorch."
+
+
+def test_either_name_is_enough_when_the_post_says_or(lines):
+    rows = _resolve(
+        [
+            _ask(
+                "missing",
+                [],
+                ask="Terraform or Pulumi",
+                terms=["Terraform", "Pulumi"],
+                either=True,
+            )
+        ],
+        lines,
+    ).asks
+    assert rows[0].status == "have"
+
+
+def test_short_names_match_case_and_one_letter_names_are_skipped(lines):
+    found, _ = jd_match._named_in_work(["GO", "C", "python"], lines)
+    assert found == ["python"]
+
+
+def test_tailoring_is_capped_and_asks_name_the_tool():
+    data = _cv().model_dump()
+    data["work_experience"] = [
+        {
+            "employer": f"Co{i}",
+            "title": "Engineer",
+            "bullets": [f"Did thing {i}a", f"Built Python thing {i}b"],
+        }
+        for i in range(4)
+    ]
+    lines = build_cv_lines(ParseResponse.model_validate(data))
+    work = [line.index for line in lines if line.kind == "work"]
+    rows = jd_match._resolve(
+        MatchClassifications(
+            asks=[
+                _ask("have", [w for w in work if w % 2 == 0], ask="Python"),
+                *[
+                    AskClassification(
+                        ask=f"Kafka {i}",
+                        required=True,
+                        status="missing",
+                        line_indices=[],
+                        similar="",
+                        note="n",
+                        next_step="",
+                        could_show_in=[work[i]],
+                        terms=[f"Kafka{i}"],
+                    )
+                    for i in range(4)
+                ],
+            ]
+        ),
+        lines,
+    )
+    kinds = [t.kind for t in rows.tailoring]
+    assert kinds.count("move-up") <= 2 and kinds.count("ask") <= 2
+    asks = [t.title for t in rows.tailoring if t.kind == "ask"]
+    assert asks and all(
+        t.startswith("Used Kafka") and t.endswith(" here?") for t in asks
+    )

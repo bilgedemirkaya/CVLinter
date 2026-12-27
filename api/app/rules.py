@@ -186,15 +186,6 @@ _PARSE_RULES = [
         priority=10,
     ),
     _rule(
-        "low-confidence-field",
-        "parse",
-        "Software wasn't sure",
-        "When the software isn't sure about a part of your CV, it's the part hiring "
-        "systems most often get wrong.",
-        "Simplify that line: plain text, one fact per line, no decorative separators.",
-        priority=35,
-    ),
-    _rule(
         "projects-merged",
         "parse",
         "Two projects read as one",

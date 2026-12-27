@@ -117,6 +117,8 @@ def llm_lint_enabled() -> bool:
 def _bullet_payload(parsed: ParseResponse) -> list[dict]:
     payload = []
     for i, job in enumerate(parsed.work_experience):
+        if job.is_open_source_credit:
+            continue
         for j, bullet in enumerate(job.bullets):
             payload.append(
                 {

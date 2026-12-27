@@ -32,16 +32,12 @@ METHOD_VERSION, update that page in the same commit.
 from app.models import Deduction, Finding, ParseResponse, ParseScore, SectionScore
 from app.services.content_lint import has_own_skills_section
 
-METHOD_VERSION = "parse-score/v4"
+METHOD_VERSION = "parse-score/v5"
 
 # Base damage per signal, in section-fraction units: an "error" affecting the
 # whole section removes 55% of what remains of its score. Chosen, not yet
 # derived — provisional until calibrated against the CV corpus.
 SEVERITY_BASE = {"error": 0.55, "warning": 0.22, "info": 0.05}
-
-# Confidence-based signals scale by how low the confidence is: a read at the
-# flag threshold barely stings, a 40% read hits ~1.35x.
-CONFIDENCE_FLAG_THRESHOLD = 0.75
 
 # The parser choking on a section that clearly exists is the worst outcome.
 PARSE_FAILURE_DAMAGE = 0.95
@@ -94,11 +90,6 @@ def _section_of(field_path: str) -> str | None:
 def _signal_damage(signal: Finding, section_item_count: int) -> float:
     """Damage in section-fraction units (0.0-1.0), before compounding."""
     damage = SEVERITY_BASE[signal.severity]
-
-    # Low-confidence reads hurt proportionally to how unsure the parser was.
-    if signal.confidence is not None:
-        shortfall = max(0.0, CONFIDENCE_FLAG_THRESHOLD - signal.confidence)
-        damage *= 1.0 + shortfall
 
     # Coverage scaling: a problem on one item of N is 1/N of a section-wide
     # one, with N capped so long lists don't dilute real damage to nothing.

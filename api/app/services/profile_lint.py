@@ -88,7 +88,11 @@ def _metric_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
     severity: Severity = "info" if profile.level == "junior" else "warning"
     findings = []
     for i, job in enumerate(parsed.work_experience):
-        if len(job.bullets) < 2 or any(HAS_METRIC.search(b) for b in job.bullets):
+        if (
+            job.is_open_source_credit
+            or len(job.bullets) < 2
+            or any(HAS_METRIC.search(b) for b in job.bullets)
+        ):
             continue
         label = job.employer or job.title or f"role {i + 1}"
         findings.append(

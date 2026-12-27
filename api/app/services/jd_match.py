@@ -49,7 +49,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
 PROMPT_VERSION = (
-    "jd-match/v12"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v13"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -89,6 +89,10 @@ class AskClassification(BaseModel):
     # listed/missing: a work line about related work where they may have
     # done it, for "did you use it here?"
     could_show_in: list[int] = []
+    # tool, language or product names in the ask, as the post writes them;
+    # code looks for them in the work lines (see _named_in_work)
+    terms: list[str] = []
+    either_is_enough: bool = False  # "Terraform or Terragrunt"
 
 
 PayPeriod = Literal["year", "month", "day", "hour"]
@@ -152,6 +156,8 @@ class MatchedAsk(BaseModel):
     next_step: str | None  # None when they already have it
     # the work line the model thinks may show it, for tailoring only
     could_show_in: CVLine | None = Field(default=None, exclude=True)
+    # the ask's names no work line contains, for "Used X here?"
+    unshown: list[str] = Field(default=[], exclude=True)
 
 
 ReadinessLabel = Literal["mismatch", "stretch", "apply"]
@@ -214,17 +220,8 @@ _DOWNGRADE_NOTES: dict[MatchStatus, str] = {
 }
 
 
-# Used when the model gave no step, or wrote it for a group the code then
-# moved the ask out of.
-_DEFAULT_NEXT_STEPS: dict[MatchStatus, str] = {
-    "listed": "Use it in a project or task you can point to, so your work shows it.",
-    "close": "Build a small side project with it. Your similar experience gives you a head start.",
-    "missing": "Get hands-on with it: a small side project or a short course is a good start.",
-}
-
-
 # A step that talks about writing is CV advice in disguise ("add your years
-# to the CV summary", seen live 2026-12-26). Those get the plain default.
+# to the CV summary", seen live 2026-12-26). Those are dropped.
 _WRITING_ADVICE = re.compile(
     r"\b(cv|resume|summary|bullet|work experience|describe|document|"
     r"write|mention|highlight|list)\b",
@@ -234,12 +231,13 @@ _WRITING_ADVICE = re.compile(
 
 def _next_step(ask: AskClassification, status: MatchStatus) -> str | None:
     """Career advice for asks they don't fully have: actions to take, never
-    words to put in the CV."""
+    words to put in the CV. No step beats a generic one: "take a short
+    course" was offered for a degree and for mentoring (2026-12-27)."""
     if status == "have":
         return None
     step = ask.next_step.strip().replace("\u2014", ",")[:MAX_STEP_CHARS]
-    if not step or status != ask.status or _WRITING_ADVICE.search(step):
-        return _DEFAULT_NEXT_STEPS[status]
+    if not step or _WRITING_ADVICE.search(step):
+        return None
     return step
 
 
@@ -256,7 +254,8 @@ total years of experience.
 
 1. List what the job asks for: specific tools, kinds of experience, and
    things they'd be doing. Skip company blurb, benefits and legal text.
-   Merge duplicates. At most 15, fewer is better than padded. Write each
+   Merge duplicates. One thing per ask: "Python and PyTorch" is two asks.
+   At most 15, fewer is better than padded. Write each
    one in plain, short words, the way a person would say it. Mark it
    required unless the post says it's a plus, nice to have, or preferred.
 
@@ -273,6 +272,15 @@ total years of experience.
    For years of experience ("5+ years of backend work"), use the timeline:
    if their jobs add up to enough, it's have, citing a work line from the
    most relevant job.
+
+   Before calling something listed or missing, check every work line for
+   it by name. Cite the lines that most directly show each ask; don't cite
+   one line for many asks unless it truly shows each of them.
+
+   "terms": the tool, language or product names in the ask, exactly as
+   the post writes them (["Kafka"], ["Terraform", "Terragrunt"]). Empty
+   for asks with no names, like mentoring or a degree. "either_is_enough"
+   is true when any one of them would do ("Terraform or Terragrunt").
 
 Only use line numbers that exist. Be strict: calling something a match when
 it isn't hurts the candidate more than an honest gap.
@@ -444,6 +452,32 @@ def _status(ask: AskClassification, cited: list[CVLine]) -> MatchStatus:
     return "missing"
 
 
+MIN_TERM_CHARS = 2  # "C" or "R" would match too much
+
+
+def _named_in_work(
+    terms: list[str], lines: list[CVLine]
+) -> tuple[list[str], list[CVLine]]:
+    """Which of the ask's names a work line contains word for word, and the
+    lines that do. Short names (Go, AWS) must match their case."""
+    found: list[str] = []
+    proof: list[CVLine] = []
+    for term in dict.fromkeys(t.strip() for t in terms):
+        if len(term) < MIN_TERM_CHARS:
+            continue
+        pattern = re.compile(
+            rf"(?<![A-Za-z0-9]){re.escape(term)}(?![A-Za-z0-9])",
+            0 if len(term) <= 3 else re.IGNORECASE,
+        )
+        hits = [
+            line for line in lines if line.kind == "work" and pattern.search(line.text)
+        ]
+        if hits:
+            found.append(term)
+            proof.extend(h for h in hits if h not in proof)
+    return found, proof
+
+
 def _similar(ask: AskClassification, cited: list[CVLine]) -> str | None:
     """The similar thing the candidate used, only if a cited work line
     actually says it. A name the CV doesn't contain is never shown."""
@@ -574,7 +608,7 @@ def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobF
     )
 
 
-MAX_TAILOR_ASKS = 3
+MAX_STEPS_PER_KIND = 2  # 11 steps on one CV was a to-do list, not advice
 MIN_BULLETS_TO_CUT = 4
 
 
@@ -639,15 +673,22 @@ def tailoring_steps(rows: list[MatchedAsk], lines: list[CVLine]) -> list[TailorS
         TailorStep(
             kind="ask",
             where=row.could_show_in.entry,
-            title=f"Used {row.ask} here?",
+            title=f"Used {' or '.join(row.unshown[:2])} here?",
             reason="If you did, say so in this line, in your own words. "
             "If you didn't, leave it.",
             source=row.could_show_in.bullet,
         )
         for row in rows
-        if row.could_show_in and row.could_show_in.entry and row.could_show_in.bullet
-    ][:MAX_TAILOR_ASKS]
-    return moves + asks + cuts
+        # only for named tools: "Used collaborate on design decisions here?"
+        # isn't a question anyone can answer with a yes (seen 2026-12-27)
+        if row.unshown
+        and row.could_show_in
+        and row.could_show_in.entry
+        and row.could_show_in.bullet
+    ]
+    # entries come in CV order, so the first ones are the most recent jobs
+    n = MAX_STEPS_PER_KIND
+    return moves[:n] + asks[:n] + cuts[:n]
 
 
 def _could_show_in(
@@ -685,20 +726,38 @@ def _resolve(
             "listed": [line for line in cited if line.kind != "work"],
             "missing": [],
         }[status]
+        similar = _similar(ask, cited) if status == "close" else None
+        note = (
+            ask.note.strip()[:MAX_NOTE_CHARS]
+            if status == ask.status
+            else _DOWNGRADE_NOTES.get(status, ask.note.strip()[:MAX_NOTE_CHARS])
+        )
+        # The model can miss a tool a work line names outright ("CI/CD"
+        # filed as skills-only next to a CI/CD pipeline bullet, 2026-12-27).
+        # A name in a work line is proof code can check, so it lifts the row.
+        names = [t.strip() for t in ask.terms if len(t.strip()) >= MIN_TERM_CHARS]
+        found, proof = _named_in_work(names, lines)
+        unshown = [t for t in names if t not in found]
+        if found and status != "have":
+            if not unshown or ask.either_is_enough:
+                status, shown, similar = "have", proof[:2], None
+                note = "Your work names it."
+            elif status != "close":
+                # "Python and PyTorch" with only Python shown is close, not
+                # missing (seen live 2026-12-27)
+                status, shown, similar = "close", proof[:2], ", ".join(found)
+                note = f"Your work shows {', '.join(found)}, not {', '.join(unshown)}."
         rows.append(
             MatchedAsk(
                 ask=text,
                 required=ask.required,
                 status=status,
                 lines=shown,
-                similar=_similar(ask, cited) if status == "close" else None,
-                note=(
-                    ask.note.strip()[:MAX_NOTE_CHARS]
-                    if status == ask.status
-                    else _DOWNGRADE_NOTES.get(status, ask.note.strip()[:MAX_NOTE_CHARS])
-                ),
+                similar=similar,
+                note=note,
                 next_step=_next_step(ask, status),
                 could_show_in=_could_show_in(ask, status, by_index),
+                unshown=unshown,
             )
         )
 
