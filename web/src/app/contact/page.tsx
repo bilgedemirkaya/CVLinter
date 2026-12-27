@@ -17,9 +17,8 @@ export default function ContactPage() {
     <main className="mx-auto w-full max-w-2xl flex-1 px-6 py-16">
       <h1 className="text-2xl font-semibold tracking-tight">Contact</h1>
       <p className="mt-3 leading-relaxed text-ink-soft">
-        Built by an engineer and a working tech recruiter. Mail comes straight
-        to us and we read all of it. A check that got your CV wrong is the most
-        useful thing you can send.
+        Mail comes straight to us and we read all of it. A check that got your
+        CV wrong is the most useful thing you can send.
       </p>
       <div className="mt-6">
         <ContactForm />
