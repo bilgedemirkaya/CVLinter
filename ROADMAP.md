@@ -430,6 +430,22 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6o — Job-match prompt measured and trimmed (2026-12-27, jd-match/v15)
+
+- `scripts/eval_match.py`: runs fixed (CV, job post) pairs through the
+  prompt and the code checks, and with `--ablate` removes one rule at a
+  time. The pairs are real CVs and stay outside the repo.
+- Finding: at temperature 0 a rerun is identical, but any edit, even a
+  trailing newline, moves readiness by 1 to 3 points on some pairs. 15 of
+  18 rules couldn't be told apart from that. Without expected answers for
+  each pair there's no way to say which version is right, only which is
+  different.
+- Cut 58 words (752 to 694): the rules code now enforces (real line
+  numbers, "70k" read as 70000, names must be in the post, no em dashes,
+  no course sites) and a duplicate of the no-CV-advice rule. A deeper cut
+  to 562 words moved readiness up on 4 of 6 pairs (less strict), so it
+  waits for expected answers.
+
 ### 6n — Our reader as Affinda's backup (2026-12-27)
 
 - Affinda reads first. When it can't answer (out of credits, refused,

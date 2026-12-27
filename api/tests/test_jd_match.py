@@ -200,12 +200,21 @@ def test_no_step_beats_a_generic_one(lines):
     assert rows[0].next_step is None
 
 
-def test_next_step_never_carries_an_em_dash(lines):
+def test_notes_and_steps_never_carry_an_em_dash(lines):
+    """Enforced in code, so the prompt needn't spend words on it."""
+    ask = _ask("missing", [], ask="Go", next_step="Try Go \u2014 build a small API")
+    ask.note = "Not in your work \u2014 nor your skills"
+    row = _resolve([ask], lines).asks[0]
+    assert row.next_step == "Try Go, build a small API"
+    assert row.note == "Not in your work, nor your skills"
+
+
+def test_a_step_naming_a_course_site_is_dropped(lines):
     rows = _resolve(
-        [_ask("missing", [], ask="Go", next_step="Try Go \u2014 build a small API")],
+        [_ask("missing", [], ask="Go", next_step="Take the Go course on Udemy")],
         lines,
     ).asks
-    assert "\u2014" not in rows[0].next_step
+    assert rows[0].next_step is None
 
 
 def test_match_endpoint(client, monkeypatch, caplog):
@@ -324,6 +333,12 @@ def test_posted_pay_is_shown_only_when_the_post_has_those_numbers():
     assert jd_match.checked_pay(_pay(70000, 90000), post) is not None
     assert jd_match.checked_pay(_pay(75000, 90000), post) is None
     assert jd_match.checked_pay(NO_PAY, post) is None
+
+    # "£70k - £90k" read as 70 and 90: code scales it, the prompt doesn't
+    # have to explain thousands
+    shorthand = jd_match.checked_pay(_pay(70, 90), "Salary: £70k - £90k")
+    assert shorthand is not None
+    assert (shorthand.low, shorthand.high) == (70000, 90000)
 
 
 def _tailor_cv():
