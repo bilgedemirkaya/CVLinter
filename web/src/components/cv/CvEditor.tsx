@@ -72,6 +72,10 @@ function isTyping(event: KeyboardEvent): boolean {
   );
 }
 
+// How long the problem tooltip waits before closing once the pointer has
+// left both the flagged text and the tooltip.
+const TIP_GRACE_MS = 250;
+
 // A4 at 96dpi is 1123px; +2 for the pane's borders. The pane grows with the
 // document up to this, then scrolls, so one page is never taller than a page.
 const MAX_PANE_PX = 1125;
@@ -135,6 +139,7 @@ export function CvEditor({
   // the line whose problems the tooltip is showing, for its quick fixes
   const tipLineRef = useRef<HTMLElement | null>(null);
   const barRef = useRef<HTMLElement | null>(null);
+  const hideTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // shows the tooltip under a flagged line; set per projection
   const showTipRef = useRef<((line: HTMLElement) => void) | null>(null);
   // The one line being edited right now: starting an edit elsewhere commits
@@ -417,18 +422,46 @@ export function CvEditor({
     }
     showTipRef.current = showTip;
 
+    /* The tooltip has buttons, so it stays open while the pointer is on
+       the flagged text or on the tooltip, and closes a moment after it
+       leaves both: crossing the small gap between them must not close it.
+       A button inside it closes it at once. */
+    function cancelHide() {
+      if (hideTimerRef.current) clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
+    function hideSoon() {
+      cancelHide();
+      hideTimerRef.current = setTimeout(hideTip, TIP_GRACE_MS);
+    }
+
     function onMouseOver(event: Event) {
       const target = event.target as Element | null;
-      if (!tipRef.current || target?.closest?.(".prob-tip")) return;
+      if (!tipRef.current) return;
+      if (target?.closest?.(".prob-tip")) {
+        cancelHide();
+        return;
+      }
       const line = target?.closest?.("[data-prob-msg]") as HTMLElement | null;
-      if (line) showTip(line);
-      else hideTip();
+      if (line) {
+        cancelHide();
+        if (
+          tipLineRef.current !== line ||
+          tipRef.current.style.display !== "block"
+        ) {
+          showTip(line);
+        }
+      } else {
+        hideSoon();
+      }
     }
 
     if (!editWiredRef.current) {
       editWiredRef.current = true;
       root.addEventListener("click", onClick);
       root.addEventListener("mouseover", onMouseOver);
+      // leaving the document altogether
+      host.addEventListener("mouseleave", hideSoon);
     }
 
     focusPendingRef.current = () => {
