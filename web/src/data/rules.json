@@ -10,6 +10,16 @@
     "status": "stable"
   },
   {
+    "id": "misread-letters",
+    "lane": "parse",
+    "title": "Letters the PDF maps wrong",
+    "why": "The PDF's font tells software a different letter from the one on the page, so it reads \"B\u00dc!RA\" for \"B\u00dc\u015eRA\". Searches for the right spelling miss you.",
+    "bad": "Copying your name out of the PDF gives \"B\u00dc!RA\"",
+    "good": "Download the PDF from here, which maps every letter right. Or export again with XeLaTeX or LuaLaTeX, then copy your name out of the PDF to check it.",
+    "priority": 1,
+    "status": "stable"
+  },
+  {
     "id": "missing-email",
     "lane": "parse",
     "title": "No email found",

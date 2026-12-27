@@ -44,7 +44,8 @@ export function Landing({
       <header className="mb-8">
         <HeroLint />
         <p className="mt-4 text-base text-ink-soft">
-          Free, for software engineers. Read in memory, never stored.
+          It is built by a fellow engineer, for engineers. Read in memory,
+          nothing is stored.
         </p>
       </header>
 
