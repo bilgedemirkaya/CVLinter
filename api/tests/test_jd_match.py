@@ -389,3 +389,112 @@ def test_tailoring_steps_never_add_words():
     for step in result.tailoring:
         assert set(step.order) <= bullets
         assert step.source is None or step.source in bullets
+
+
+# --- calculate again with the user's edits ---------------------------------
+
+
+def test_lines_read_as_edited_but_keep_their_original_key():
+    from app.models import ApprovedFix
+    from app.services.text_match import role_label
+
+    acme = role_label("Acme", "Engineer")
+    fixes = [
+        ApprovedFix(
+            where=acme,
+            rule="edited",
+            original="Built payment APIs in Python serving 2M requests a day",
+            revised="Built payment APIs in **Python** and Kafka",
+        ),
+        ApprovedFix(
+            where=acme,
+            rule="deleted",
+            original="Ran the services on Google Cloud with Terraform",
+            revised="",
+        ),
+    ]
+    work = [line for line in build_cv_lines(_cv(), fixes) if line.kind == "work"]
+    # the model sees the edit, without bold markers; the deleted line is gone
+    assert [line.text for line in work] == ["Built payment APIs in Python and Kafka"]
+    # tailoring and the preview still know the line by its original text
+    assert work[0].bullet == "Built payment APIs in Python serving 2M requests a day"
+
+
+def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
+    from app.services.text_match import role_label
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    monkeypatch.setenv("DISK_CACHE", "")
+    seen: list[str] = []
+
+    def classify(jd, lines, timeline):
+        seen.extend(line.text for line in lines)
+        return MatchClassifications(asks=[_ask("missing", [], ask="Go")])
+
+    monkeypatch.setattr(jd_match, "_classify", classify)
+    fix = {
+        "where": role_label("Acme", "Engineer"),
+        "rule": "edited",
+        "original": "Ran the services on Google Cloud with Terraform",
+        "revised": "Ran the services on Google Cloud with Terraform and Go",
+    }
+    body = {"jd_text": JOB_POST, "result": _cv().model_dump(), "fixes": [fix]}
+    assert client.post("/match", json=body).status_code == 200
+    assert "Ran the services on Google Cloud with Terraform and Go" in seen
+
+
+# --- what the post says about the job ---------------------------------------
+
+POST = (
+    "Senior Backend Engineer at Lumen Pay, Berlin. You need 5+ years with "
+    "Python. Your hiring manager is Dana Kowalski. Questions? jobs@lumenpay.io"
+)
+
+
+def _place(**kw):
+    base = {
+        "company": "",
+        "country_code": "",
+        "city": "",
+        "years_asked": None,
+        "level": "",
+    }
+    return jd_match.JobPlace(**(base | kw))
+
+
+def test_job_facts_keep_only_what_the_post_says():
+    facts = jd_match.job_facts(
+        _place(company="Lumen Pay", country_code="de", city="Berlin", years_asked=5),
+        [
+            jd_match.JobContact(name="Dana Kowalski", role="hiring manager"),
+            # a first name can't be searched for; an invented name isn't shown
+            jd_match.JobContact(name="Dana", role=""),
+            jd_match.JobContact(name="Sam Lee", role="recruiter"),
+        ],
+        POST,
+    )
+    assert facts.company == "Lumen Pay"
+    assert facts.country_code == "DE"
+    assert facts.city == "Berlin"
+    assert facts.years == 5
+    assert [c.name for c in facts.contacts] == ["Dana Kowalski"]
+    # emails come from the text itself, not the model
+    assert facts.emails == ["jobs@lumenpay.io"]
+
+
+def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
+    facts = jd_match.job_facts(
+        _place(company="Stripe", city="Munich", country_code="Germany", years_asked=8),
+        [],
+        POST,
+    )
+    assert facts.company is None
+    assert facts.city is None
+    assert facts.country_code is None
+    # 8 isn't stated, and no level was given
+    assert facts.years is None
+
+
+def test_a_title_level_stands_in_for_unstated_years():
+    facts = jd_match.job_facts(_place(level="senior"), [], "Senior engineer, Berlin")
+    assert facts.years == jd_match.LEVEL_YEARS["senior"]

@@ -56,9 +56,10 @@ def _text(pdf_bytes: bytes) -> str:
 
 def _document_for(cv, fixes):
     """The PDF's own HTML (no editing handles), for asserting on real links."""
-    from app.services.export_pdf import _document, _fix_map, apply_fixes
+    from app.services.export_pdf import _document, apply_fixes
+    from app.services.text_match import fix_map
 
-    return _document(apply_fixes(cv, fixes), frozenset(), overrides=_fix_map(fixes))
+    return _document(apply_fixes(cv, fixes), frozenset(), overrides=fix_map(fixes))
 
 
 def test_export_renders_selectable_text():

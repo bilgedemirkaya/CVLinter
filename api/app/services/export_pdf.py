@@ -38,7 +38,10 @@ from app.services.content_lint import skills_section_text
 from app.services.text_match import (
     BOLD_MARKER,
     BOLD_PATTERN,
+    FixKey,
+    fix_map,
     project_label,
+    revision_for,
     role_label,
     without_bold,
 )
@@ -300,7 +303,7 @@ def apply_fixes(parsed: ParseResponse, fixes: list[ApprovedFix]) -> ParseRespons
     identical text, and a global swap would rewrite both."""
     if not fixes:
         return parsed
-    overrides = _fix_map(fixes)
+    overrides = fix_map(fixes)
 
     updated = parsed.model_copy(deep=True)
     for job in updated.work_experience:
@@ -420,34 +423,11 @@ def _date_range(start: str | None, end: str | None) -> str | None:
     return start_text or end_text
 
 
-# A fix is identified by WHERE it sits plus the text it replaces. Text alone
-# collides: two roles can both be titled "Software Engineer", and keying on
-# the title rewrote both when the user edited one. Live 2026-09-02.
-FixKey = tuple[str, str]  # (where, original)
-
-
-def _fix_map(fixes: list[ApprovedFix]) -> dict[FixKey, str]:
-    return {(fix.where, fix.original): fix.revised for fix in fixes}
-
-
-def _revision(source: str, where: str, overrides: Mapping[FixKey, str]) -> str | None:
-    """The user's revision for this piece, or None if they made none.
-
-    Distinct from _shown because "is there a fix for this?" and "what do I
-    render?" are different questions: the add-slot sentinels probe the first,
-    and answering with the source text would render the sentinel itself.
-
-    Falls back to an unscoped key, which is what a fix carries when the
-    client sent no location."""
-    revised = overrides.get((where, source))
-    return overrides.get(("", source)) if revised is None else revised
-
-
 def _shown(source: str, where: str, overrides: Mapping[FixKey, str]) -> str:
     """What to render for an editable piece: the user's revision if they made
     one, the original otherwise. An empty revision means they deleted the
     piece, so this returns "" and the caller renders nothing at all."""
-    revised = _revision(source, where, overrides)
+    revised = revision_for(source, where, overrides)
     return _clean(source if revised is None else revised)
 
 
@@ -572,7 +552,7 @@ def _editable_field(
     sentinel = _add_key(key)
     if src:
         source_key = src
-    elif _revision(sentinel, where, overrides):
+    elif revision_for(sentinel, where, overrides):
         source_key = sentinel
     elif sources is not None and label:
         return (
@@ -736,7 +716,7 @@ def _projects_html(
         )
         if link:
             # parentheses belong around a URL, not around the "+ link" prompt
-            has_url = bool(url_src or _revision(_add_key(url_key), where, overrides))
+            has_url = bool(url_src or revision_for(_add_key(url_key), where, overrides))
             left += f'  <span class="url">({link})</span>' if has_url else f"  {link}"
         head = _entry_head(
             left,
@@ -917,7 +897,7 @@ def _document(
     name = (
         _shown(name_key, "name", overrides)
         if name_src
-        else _clean(_revision(name_key, "name", overrides) or "")
+        else _clean(revision_for(name_key, "name", overrides) or "")
     )
     parts = [
         "<!doctype html><html><head><meta charset='utf-8'>",
@@ -999,7 +979,7 @@ def render_pdf(
     """The ATS-safe copy: user's content, one classical layout, real text,
     matching the source CV's page count whenever the ladder can."""
     cv = apply_fixes(apply_bullet_order(parsed, bullet_order or {}), fixes)
-    overrides = _fix_map(fixes)
+    overrides = fix_map(fixes)
     doc_html, _ = _document(cv, frozenset(), overrides=overrides, order=section_order)
     html = HTML(string=doc_html)
     font_config = FontConfiguration()
@@ -1037,7 +1017,7 @@ def render_preview(
     # none, so it only travels in overrides (where "" means "render nothing")
     marks = frozenset(f.revised for f in fixes if f.revised)
     sources = {f.revised: f.original for f in fixes if f.revised}
-    overrides = _fix_map(fixes)
+    overrides = fix_map(fixes)
     target = _source_pages(cv)
     fit_html, _ = _document(cv, marks, overrides=overrides, order=section_order)
     font_config = FontConfiguration()

@@ -429,9 +429,12 @@ export default function GuidePage() {
         company, the team or the person reading your CV, so treat it as a hint.
       </p>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
-        <span className="text-ink">Pay in the post.</span> If the post states a
-        pay range, we show it next to your own range. We only show numbers that
-        appear in the post itself.
+        <span className="text-ink">Pay for the job.</span> If the post states a
+        pay range, we show it, but only numbers that appear in the post itself.
+        If it doesn&apos;t, we show what developers typically earn in the
+        job&apos;s city for the years it asks for (or that its title implies),
+        from the same survey as your own range. If the post doesn&apos;t say
+        where the job is, we show nothing.
       </p>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
         <span className="text-ink">Tailoring your CV for the job.</span> Three
@@ -439,6 +442,17 @@ export default function GuidePage() {
         about most to the top of its job, cut a bullet nothing in the post
         points at from a long job, or open a line where you may have used
         something the job asks for, so you can say so yourself.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="text-ink">Calculate again.</span> After you edit your
+        CV, check the same job post again. The match reads your CV as you edited
+        it, and shows your old score next to the new one.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="text-ink">Reach out.</span> If the post names someone,
+        like the hiring manager, we link to a LinkedIn search for them, plus any
+        email address the post gives. We only show names written in the post,
+        and we never write the message for you.
       </p>
 
       <Eyebrow id="pay">How the pay range works</Eyebrow>

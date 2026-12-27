@@ -312,6 +312,22 @@ export interface TailorStep {
   source: string | null; // the line it is about (move: the new first line)
 }
 
+// A person the post names, such as the hiring manager.
+export interface JobContact {
+  name: string;
+  role: string;
+}
+
+// What the post says about the job itself, checked against its text.
+export interface JobFacts {
+  company: string | null;
+  country_code: string | null;
+  city: string | null;
+  years: number | null; // stated, or implied by the title's level
+  contacts: JobContact[];
+  emails: string[];
+}
+
 export interface JobMatch {
   asks: MatchedAsk[];
   have: number;
@@ -321,17 +337,20 @@ export interface JobMatch {
   readiness: Readiness;
   posted_pay: PostedPay | null;
   tailoring: TailorStep[];
+  job: JobFacts;
   method_version: string;
 }
 
+// With fixes, the CV is compared as the user edited it.
 export function matchJob(
   result: ParseResponse,
   jdText: string,
+  fixes: ApprovedFix[],
 ): Promise<JobMatch> {
   return request("/match", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ jd_text: jdText, result }),
+    body: JSON.stringify({ jd_text: jdText, result, fixes }),
   });
 }
 

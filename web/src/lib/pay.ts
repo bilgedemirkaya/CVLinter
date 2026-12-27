@@ -199,3 +199,22 @@ export function parsePay(text: string): number | null {
 export function bandLabel(band: string): string {
   return band.endsWith("+") ? `${band.slice(0, -1)}+ years` : `${band} years`;
 }
+
+// Typical pay for a job, from the post's country, city and years: the
+// survey's middle half for that band. No raise on top: this is what the
+// role pays, not what to ask for. Null when the survey can't say.
+export function rolePay(
+  country: string,
+  years: number,
+  city: string | null,
+): { currency: string; range: [number, number]; band: string } | null {
+  const data = COUNTRIES[country];
+  if (!data) return null;
+  const found = bandFor(data, Math.max(1, years));
+  if (!found) return null;
+  return {
+    currency: data.currency,
+    range: cityAdjusted(found.band.range, isBigCity(country, city)),
+    band: found.key,
+  };
+}
