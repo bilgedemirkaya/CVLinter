@@ -47,7 +47,7 @@ _ROLE_WORDS: dict[TargetRole, re.Pattern[str]] = {
 
 # Full-stack covers both halves: a full-stack CV is on target for frontend
 # and backend roles, and either half is on target for a full-stack role.
-_ALSO_ON_TARGET: dict[TargetRole, frozenset[TargetRole]] = {
+ALSO_ON_TARGET: dict[TargetRole, frozenset[TargetRole]] = {
     "frontend": frozenset({"fullstack"}),
     "backend": frozenset({"fullstack"}),
     "fullstack": frozenset({"frontend", "backend"}),
@@ -130,7 +130,9 @@ def _first_sentence(text: str) -> str:
     return re.split(r"(?<=[.!?])\s", text.strip(), maxsplit=1)[0]
 
 
-def _roles_named(text: str) -> set[TargetRole]:
+def roles_named(text: str) -> set[TargetRole]:
+    """The kinds of role a title or sentence names; empty for a generic
+    "Software Engineer"."""
     return {role for role, words in _ROLE_WORDS.items() if words.search(text)}
 
 
@@ -141,14 +143,14 @@ def _target_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
     target = profile.role
     if target is None:
         return []
-    on_target = {target} | _ALSO_ON_TARGET.get(target, frozenset())
+    on_target = {target} | ALSO_ON_TARGET.get(target, frozenset())
     latest = parsed.work_experience[0].title if parsed.work_experience else None
     candidates = [
         ("work_experience[0].title", "your latest title reads", latest or ""),
         ("summary", "your summary opens with", _first_sentence(parsed.summary or "")),
     ]
     for path, phrase, text in candidates:
-        named = _roles_named(text)
+        named = roles_named(text)
         if named and not named & on_target:
             quoted = text if len(text) <= 60 else text[:57].rstrip() + "..."
             return [

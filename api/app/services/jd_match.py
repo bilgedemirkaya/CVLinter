@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 from app.models import ApprovedFix, ParseResponse
 from app.services.content_lint import skills_section_items
 from app.services.disk_cache import disk_cache_enabled
+from app.services.profile_lint import ALSO_ON_TARGET, roles_named
 from app.services.text_match import (
     fix_map,
     project_label,
@@ -49,7 +50,7 @@ logger = logging.getLogger("cvlinter.jd_match")
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
 PROMPT_VERSION = (
-    "jd-match/v13"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v14"  # cache key: bump when prompt OR post-processing changes
 )
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
@@ -88,11 +89,11 @@ class AskClassification(BaseModel):
     next_step: str
     # listed/missing: a work line about related work where they may have
     # done it, for "did you use it here?"
-    could_show_in: list[int] = []
+    could_show_in: list[int]
     # tool, language or product names in the ask, as the post writes them;
     # code looks for them in the work lines (see _named_in_work)
-    terms: list[str] = []
-    either_is_enough: bool = False  # "Terraform or Terragrunt"
+    terms: list[str]
+    either_is_enough: bool  # "Terraform or Terragrunt"
 
 
 PayPeriod = Literal["year", "month", "day", "hour"]
@@ -107,9 +108,6 @@ class PostedPay(BaseModel):
     high: float
     currency: str  # ISO code, e.g. "GBP"
     period: PayPeriod
-
-
-_NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
 
 
 JobLevel = Literal["junior", "mid", "senior", "staff", ""]
@@ -132,16 +130,16 @@ class JobPlace(BaseModel):
     city: str
     years_asked: int | None  # minimum years the post states, if any
     level: JobLevel  # from the title, "" if it gives none
-
-
-_NO_PLACE = JobPlace(company="", country_code="", city="", years_asked=None, level="")
+    title: str  # the job's title as the post writes it
 
 
 class MatchClassifications(BaseModel):
     asks: list[AskClassification]
-    posted_pay: PostedPay = _NO_PAY
-    contacts: list[JobContact] = []
-    place: JobPlace = _NO_PLACE
+    # No defaults: the model skips optional fields at random, which dropped
+    # the job's place (title, city) on some calls (seen 2026-12-27).
+    posted_pay: PostedPay
+    contacts: list[JobContact]
+    place: JobPlace
 
 
 class MatchedAsk(BaseModel):
@@ -187,6 +185,15 @@ class TailorStep(BaseModel):
     source: str | None = None  # the line it's about (move-up: the new first)
 
 
+class TitleCheck(BaseModel):
+    """Your latest title next to the job's, when recruiter tools that filter
+    on the latest title could leave you out."""
+
+    cv_title: str
+    job_title: str
+    reason: str
+
+
 class JobFacts(BaseModel):
     """What the post says about the job itself, checked against its text."""
 
@@ -196,6 +203,8 @@ class JobFacts(BaseModel):
     years: int | None = None  # stated, or implied by the title's level
     contacts: list[JobContact] = []
     emails: list[str] = []
+    title: str | None = None  # the job's title, as the post writes it
+    level: str = ""  # from the title: junior, mid, senior, staff
     work_mode: str | None = None  # "Remote", "Hybrid, 3 days a week in office"
 
 
@@ -209,6 +218,7 @@ class JDMatchResult(BaseModel):
     posted_pay: PostedPay | None = None
     tailoring: list[TailorStep] = []
     job: JobFacts = JobFacts()
+    title_check: TitleCheck | None = None
     method_version: str = PROMPT_VERSION
 
 
@@ -317,7 +327,8 @@ jargon, plain punctuation, never an em dash.
    country as an ISO 3166 two-letter code (from the city if the post only
    names a city), the city, the minimum years of experience the post
    states (null if it states none), and the level its title gives
-   (junior, mid, senior, staff for staff, principal or lead, "" if none).
+   (junior, mid, senior, staff for staff, principal or lead, "" if none),
+   and the job's title exactly as the post writes it.
    Use "" for anything the post doesn't give.
 
 Never suggest wording, keywords, or things to add to the CV. The next step
@@ -573,12 +584,37 @@ def work_mode(jd_text: str) -> str | None:
     return None
 
 
+_JUNIOR_TITLE = re.compile(r"\b(junior|jr|intern|graduate|trainee)\b", re.I)
+
+
+def title_check(cv_title: str | None, job_title: str, level: str) -> TitleCheck | None:
+    """Recruiter tools often filter on the latest title only. Flag the two
+    misses that filter catches: a different kind of role (frontend title,
+    backend job) and a junior title for a senior job. Generic titles name no
+    kind of role and are never flagged."""
+    if not cv_title or not job_title:
+        return None
+    job_roles = roles_named(job_title)
+    on_target = set(job_roles)
+    for role in job_roles:
+        on_target |= ALSO_ON_TARGET.get(role, frozenset())
+    cv_roles = roles_named(cv_title)
+    if job_roles and cv_roles and not cv_roles & on_target:
+        reason = "a different kind of role"
+    elif level in ("senior", "staff") and _JUNIOR_TITLE.search(cv_title):
+        reason = "a more junior title"
+    else:
+        return None
+    return TitleCheck(cv_title=cv_title, job_title=job_title, reason=reason)
+
+
 def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobFacts:
     """The model's reading of the job, keeping only what the post really
     says: names and places must appear in it, years must be stated in it.
     Emails are found in the text by code, not by the model."""
     lowered = jd_text.lower()
     company = place.company.strip()
+    title = " ".join(place.title.split())
     city = place.city.strip()
     code = place.country_code.strip().upper()
     if place.years_asked is not None and _states_years(place.years_asked, jd_text):
@@ -604,6 +640,8 @@ def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobF
         years=years,
         contacts=people[:MAX_CONTACTS],
         emails=list(dict.fromkeys(_EMAIL.findall(jd_text)))[:MAX_CONTACTS],
+        title=title if title and title.lower() in lowered else None,
+        level=place.level,
         work_mode=work_mode(jd_text),
     )
 
@@ -705,8 +743,22 @@ def _could_show_in(
     return None
 
 
+def latest_title(
+    parsed: ParseResponse, fixes: list[ApprovedFix] | None = None
+) -> str | None:
+    """The most recent job title, as the user last edited it."""
+    job = next((j for j in parsed.work_experience if j.title), None)
+    if job is None or job.title is None:
+        return None
+    where = role_label(job.employer, job.title)
+    revised = revision_for(job.title, where, fix_map(fixes or []))
+    return job.title if revised is None else (without_bold(revised).strip() or None)
+
+
 def _resolve(
-    result: MatchClassifications, lines: list[CVLine], jd_text: str = ""
+    result: MatchClassifications,
+    lines: list[CVLine],
+    jd_text: str = "",
 ) -> JDMatchResult:
     by_index = {line.index: line for line in lines}
     rows: list[MatchedAsk] = []
@@ -776,6 +828,17 @@ def _resolve(
     )
 
 
+def _with_title_check(
+    result: JDMatchResult, parsed: ParseResponse, fixes: list[ApprovedFix] | None
+) -> JDMatchResult:
+    """Worked out on every call, never cached: an edited title must count
+    the moment the user checks again."""
+    check = title_check(
+        latest_title(parsed, fixes), result.job.title or "", result.job.level
+    )
+    return result.model_copy(update={"title_check": check})
+
+
 async def match_jd(
     jd_text: str, parsed: ParseResponse, fixes: list[ApprovedFix] | None = None
 ) -> JDMatchResult:
@@ -793,7 +856,9 @@ async def match_jd(
     cache_path = _cache_path(jd_text, lines, timeline)
     try:
         if disk_cache_enabled() and cache_path.exists():
-            return JDMatchResult(**json.loads(cache_path.read_text()))
+            return _with_title_check(
+                JDMatchResult(**json.loads(cache_path.read_text())), parsed, fixes
+            )
     except Exception:
         logger.exception("jd match cache read failed")
 
@@ -813,4 +878,4 @@ async def match_jd(
             cache_path.write_text(resolved.model_dump_json())
         except OSError:
             pass  # a read-only filesystem shouldn't break matching
-    return resolved
+    return _with_title_check(resolved, parsed, fixes)

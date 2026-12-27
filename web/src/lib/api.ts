@@ -326,6 +326,15 @@ export interface JobFacts {
   contacts: JobContact[];
   emails: string[];
   work_mode: string | null; // "Remote", "Hybrid, 3 days a week in office"
+  title: string | null; // the job's title, as the post writes it
+  level: string;
+}
+
+// Shown when recruiter tools filtering on the latest title could miss you.
+export interface TitleCheck {
+  cv_title: string;
+  job_title: string;
+  reason: string; // "a different kind of role" | "a more junior title"
 }
 
 export interface JobMatch {
@@ -338,6 +347,7 @@ export interface JobMatch {
   posted_pay: PostedPay | null;
   tailoring: TailorStep[];
   job: JobFacts;
+  title_check: TitleCheck | null;
   method_version: string;
 }
 
