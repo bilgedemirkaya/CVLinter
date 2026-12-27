@@ -44,12 +44,12 @@ export function Landing({
       <header className="mb-8">
         <HeroLint />
         <p className="mt-4 text-base text-ink-soft">
-          It is built by a fellow engineer, for engineers. Nothing is stored.
+          Free, for software engineers. Read in memory, never stored.
         </p>
       </header>
 
       <UploadZone onFile={onFile} onReject={onReject} disabled={!!parsing} />
-      <p className="mt-4 text-center">
+      <p className="mt-4">
         <button onClick={onSample} disabled={!!parsing} className={textAction}>
           see a sample report →
         </button>

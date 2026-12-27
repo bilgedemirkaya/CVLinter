@@ -203,7 +203,7 @@ Rules:
 - No spinners for loading — use a subtle pulse on placeholder content, or a quiet progress indication
 - Respect `prefers-reduced-motion`: disable all non-essential motion when set
 
-The one motion moment worth having: the parser-preview field-by-field reveal on first parse (subtle fade/slide, ~1.5s total, once). After that, static. Don't re-animate on every interaction.
+The one motion moment: the self-linting headline on the landing page (it types, squiggles a typo and fixes it, once, and honors `prefers-reduced-motion`). The report has no animation of its own. Don't re-animate on every interaction.
 
 ---
 

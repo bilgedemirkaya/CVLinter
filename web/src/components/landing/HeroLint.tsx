@@ -101,10 +101,12 @@ export function HeroLint() {
   return (
     /* The final headline is rendered invisibly in the same grid cell as the
        animated one: the h1 is its finished height from the first keystroke,
-       so typing never reflows the page. */
+       so typing never reflows the page. On a phone the tooltip hangs under
+       the whole headline from its left edge: centred on the word, it ran
+       off the screen. */
     <h1
       aria-label={`${BEFORE}${FIXED}${AFTER}`}
-      className="grid text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
+      className="relative grid text-4xl font-semibold leading-tight tracking-tight sm:text-5xl"
     >
       <span className="invisible col-start-1 row-start-1" aria-hidden>
         {BEFORE}
@@ -113,7 +115,7 @@ export function HeroLint() {
       </span>
       <span className="col-start-1 row-start-1" aria-hidden>
         {typing ? typedBefore : BEFORE}
-        <span className="relative inline-block">
+        <span className="inline-block sm:relative">
           <span
             onClick={stage === "done" ? play : undefined}
             title={stage === "done" ? "run the check again" : undefined}
@@ -127,7 +129,7 @@ export function HeroLint() {
           </span>
 
           {showTooltip && (
-            <span className="absolute left-1/2 top-full z-40 mt-4 block w-max max-w-[min(26rem,85vw)] -translate-x-1/2 rounded-md border border-line bg-elevated text-left shadow-sm">
+            <span className="absolute left-0 top-full z-40 mt-4 block w-max max-w-[min(26rem,85vw)] rounded-md sm:left-1/2 sm:-translate-x-1/2 border border-line bg-elevated text-left shadow-sm">
               <span className="block px-4 py-3 font-mono text-sm font-normal leading-relaxed tracking-normal text-ink-soft">
                 &quot;problms&quot; looks misspelled. Did you mean
                 &quot;problems&quot;?{" "}

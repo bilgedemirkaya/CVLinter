@@ -1,4 +1,5 @@
 import type { JobFacts } from "@/lib/api";
+import { eyebrow } from "@/components/ui/styles";
 
 const link = "text-accent hover:text-accent-hover";
 
@@ -15,7 +16,7 @@ export function PeopleToContact({ job }: { job: JobFacts }) {
   }
   return (
     <div className="mt-6">
-      <p className="text-sm font-medium text-ink">Reach out</p>
+      <p className={eyebrow}>Reach out</p>
       <ul className="mt-2 space-y-1.5 text-sm text-ink-soft">
         {job.contacts.map((person) => (
           <li key={person.name}>

@@ -17,9 +17,16 @@ export const smallOutlineButton = `shrink-0 rounded-md border border-accent px-3
 // Accent text that acts: "see a sample report", "change".
 export const textAction = `font-mono text-xs tracking-[0.02em] text-accent ${fade} hover:text-accent-hover ${focus} disabled:pointer-events-none disabled:opacity-50`;
 
+// Accent words inside a sentence: "details", "adjust", "how".
+export const inlineAction = `text-accent ${fade} hover:text-accent-hover ${focus}`;
+
 // Faint text that acts: "Reset", "undo", "close".
 export const quietAction = `shrink-0 font-mono text-xs tracking-[0.02em] text-ink-faint ${fade} hover:text-ink-soft ${focus}`;
 
 // Header and footer navigation.
 export const navLink = `text-ink-soft ${fade} hover:text-ink ${focus}`;
 export const footerLink = `${fade} hover:text-ink-soft ${focus}`;
+
+// A small section label inside a panel: "Tailor your CV", "Reach out".
+export const eyebrow =
+  "font-mono text-xs uppercase tracking-[0.02em] text-ink-faint";

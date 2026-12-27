@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { footerLink } from "@/components/ui/styles";
 
 const LINKS = [
@@ -21,6 +22,7 @@ export function SiteFooter() {
               </Link>
             </Fragment>
           ))}
+          <KeyboardShortcuts />
         </div>
       </div>
     </footer>

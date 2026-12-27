@@ -8,7 +8,6 @@ import {
   type ParseResponse,
   type Profile,
 } from "@/lib/api";
-import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { Landing } from "@/components/landing/Landing";
 import { Report } from "@/components/report/Report";
 import {
@@ -159,8 +158,6 @@ export default function Home() {
           onCancel={() => setConfirmReset(false)}
         />
       )}
-
-      <KeyboardShortcuts />
     </main>
   );
 }

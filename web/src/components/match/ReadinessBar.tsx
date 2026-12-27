@@ -6,7 +6,8 @@ const LOOK: Record<
 > = {
   apply: { label: "Apply", bar: "bg-good", text: "text-good" },
   stretch: { label: "Stretch", bar: "bg-warn", text: "text-warn" },
-  mismatch: { label: "Mismatch", bar: "bg-error", text: "text-error" },
+  // a verdict on the fit, not the person: red stays on the bar
+  mismatch: { label: "Mismatch", bar: "bg-error", text: "text-ink" },
 };
 
 // Ten cells filled up to the score: a thermometer, not a grade.

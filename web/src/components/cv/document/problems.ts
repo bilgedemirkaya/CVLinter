@@ -43,6 +43,12 @@ export const PROBLEMS_CSS = `
     color: #1c1a18;
   }
   .prob-tip .tip-rule { color: #98928a; white-space: nowrap; }
+  .prob-tip .tip-kind {
+    margin-right: 6px;
+    font-family: "Liberation Mono", Menlo, monospace;
+    font-size: 7.5pt;
+    color: var(--prob-color);
+  }
   .prob-tip .tip-good {
     margin: 5px 0 0;
     padding-top: 5px;
@@ -77,6 +83,41 @@ export const PROBLEMS_CSS = `
   li.verdict { list-style: none; }
   li.verdict::before { content: none; }
 `;
+
+// The CV line a job-match row points at, lit up while the pointer is on it.
+export const HIGHLIGHT_CSS = `
+  .line-highlight {
+    background: rgba(201, 130, 30, 0.16);
+    box-shadow: 0 0 0 2px rgba(201, 130, 30, 0.16);
+    border-radius: 2px;
+  }
+`;
+
+const squash = (text: string) => text.replace(/\s+/g, " ").trim();
+
+/* The rendered line a job-match row means. Tailoring steps name a line by
+   its original text (data-source); ask rows quote it as the user edited it
+   and cut to 300 characters, so those match on the shown text's start. A
+   skill is quoted alone ("Go"), so it lights the skills line holding it. */
+export function lineForText(
+  root: ParentNode,
+  text: string,
+): HTMLElement | null {
+  const lines = [...root.querySelectorAll<HTMLElement>("[data-source]")];
+  const want = squash(text);
+  const start = want.slice(0, 120);
+  const skill = new RegExp(
+    `(^|[^\\w])${want.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`,
+  );
+  return (
+    lines.find((el) => el.dataset.source === text) ??
+    lines.find((el) => squash(el.textContent ?? "").startsWith(start)) ??
+    [...root.querySelectorAll<HTMLElement>(".skills [data-source]")].find(
+      (el) => skill.test(el.textContent ?? ""),
+    ) ??
+    null
+  );
+}
 
 /* Verdicts answer an action the user just took, so unlike findings they are
    visible without hovering. Inside a list they must be list items. */
@@ -343,12 +384,20 @@ function tipButton(
    reads. */
 export function fillTooltip(tip: HTMLElement, line: HTMLElement) {
   tip.replaceChildren();
-  for (const message of (line.dataset.probMsg ?? "").split("\n")) {
+  // the squiggle colour in a word: errors and warnings are worth fixing,
+  // notes are worth a thought
+  const severity = line.dataset.probSeverity ?? "warning";
+  tip.className = `prob-tip prob-${severity}`;
+  const kind = document.createElement("span");
+  kind.className = "tip-kind";
+  kind.textContent = severity === "info" ? "consider" : "fix";
+  (line.dataset.probMsg ?? "").split("\n").forEach((message, i) => {
     const row = document.createElement("p");
     row.style.margin = "0";
-    row.textContent = message;
+    if (i === 0) row.appendChild(kind);
+    row.append(message);
     tip.appendChild(row);
-  }
+  });
   const fixPattern = line.dataset.probFix;
   if (fixPattern) {
     const better = document.createElement("p");
