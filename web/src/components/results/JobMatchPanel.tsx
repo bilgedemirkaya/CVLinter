@@ -9,12 +9,13 @@ import {
   type JobMatch,
   type MatchStatus,
   type MatchedAsk,
+  type JobFacts,
   type ParseResponse,
   type PostedPay,
   type Readiness,
   type TailorStep,
 } from "@/lib/api";
-import { formatPay } from "@/lib/pay";
+import { countryInSentence, formatPay, rolePay } from "@/lib/pay";
 import type { LineRef } from "./ExportPreview";
 
 /* Paste a job post, get a table: each thing the post asks for, which of four
@@ -137,7 +138,13 @@ const READINESS: Record<
 };
 
 // Ten cells filled up to the score: a thermometer, not a grade.
-function ReadinessBar({ readiness }: { readiness: Readiness }) {
+function ReadinessBar({
+  readiness,
+  previous,
+}: {
+  readiness: Readiness;
+  previous: number | null; // the score before the last re-check
+}) {
   const look = READINESS[readiness.label];
   return (
     <div>
@@ -149,6 +156,11 @@ function ReadinessBar({ readiness }: { readiness: Readiness }) {
         <span className={`font-mono text-sm font-medium ${look.text}`}>
           {look.label}
         </span>
+        {previous !== null && previous !== readiness.score && (
+          <span className="font-mono text-xs text-ink-faint">
+            was {previous}/10
+          </span>
+        )}
       </div>
       <div
         className="mt-2 flex gap-1"
@@ -192,9 +204,30 @@ function money(amount: number, currency: string): string {
   }
 }
 
-function PostedPayLine({ pay }: { pay: PostedPay | null }) {
+function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
   if (!pay) {
-    return <p className="text-sm text-ink-soft">This post lists no pay.</p>;
+    const typical =
+      job.country_code && job.years !== null
+        ? rolePay(job.country_code, job.years, job.city)
+        : null;
+    if (!typical) {
+      return <p className="text-sm text-ink-soft">This post lists no pay.</p>;
+    }
+    const [low, high] = typical.range;
+    return (
+      <p className="text-sm text-ink-soft">
+        This post lists no pay. Developers with {typical.band} years in{" "}
+        {job.city ?? countryInSentence(job.country_code!)} typically earn{" "}
+        <span className="text-ink">
+          {money(low, typical.currency)} to {money(high, typical.currency)}
+        </span>{" "}
+        a year (a rough estimate from the{" "}
+        <a href="/guide#pay" className="text-accent hover:text-accent-hover">
+          Stack Overflow survey
+        </a>
+        ).
+      </p>
+    );
   }
   const range =
     pay.low === pay.high
@@ -256,7 +289,7 @@ function Tailoring({
       </p>
       <ul className="mt-3 divide-y divide-line rounded-md border border-line bg-base">
         {steps.map((step) => {
-          const key = `${step.kind}|${step.where}|${step.source ?? ""}`;
+          const key = `${step.kind}|${step.where}|${step.title}|${step.source ?? ""}`;
           return (
             <li
               key={key}
@@ -372,6 +405,68 @@ function StepAction({
   );
 }
 
+function linkedInSearch(words: string): string {
+  return `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(words)}`;
+}
+
+/* People the post names, and its contact emails. A short note to the
+   hiring manager can get an application read; we link to a LinkedIn
+   search rather than guess at a profile. */
+function PeopleToContact({ job }: { job: JobFacts }) {
+  if (job.contacts.length === 0 && job.emails.length === 0 && !job.company) {
+    return null;
+  }
+  const link = "text-accent hover:text-accent-hover";
+  return (
+    <div className="mt-6">
+      <p className="text-sm font-medium text-ink">Reach out</p>
+      <p className="mt-1 text-xs text-ink-faint">
+        A short, specific message to someone on the team can get your
+        application read sooner.
+      </p>
+      <ul className="mt-3 space-y-1.5 text-sm text-ink-soft">
+        {job.contacts.map((person) => (
+          <li key={person.name}>
+            <span className="text-ink">{person.name}</span>
+            {person.role && `, ${person.role}`}:{" "}
+            <a
+              href={linkedInSearch(
+                [person.name, job.company].filter(Boolean).join(" "),
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={link}
+            >
+              find on LinkedIn
+            </a>
+          </li>
+        ))}
+        {job.emails.map((email) => (
+          <li key={email}>
+            Email:{" "}
+            <a href={`mailto:${email}`} className={link}>
+              {email}
+            </a>
+          </li>
+        ))}
+        {job.contacts.length === 0 && job.company && (
+          <li>
+            The post names no one.{" "}
+            <a
+              href={linkedInSearch(`${job.company} recruiter`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={link}
+            >
+              Find recruiters at {job.company} on LinkedIn
+            </a>
+          </li>
+        )}
+      </ul>
+    </div>
+  );
+}
+
 function Summary({ match }: { match: JobMatch }) {
   const total = match.asks.length;
   const parts = [
@@ -407,12 +502,20 @@ export function JobMatchPanel({
   const [match, setMatch] = useState<JobMatch | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // the edits the current match was made with, to know when it's out of
+  // date, and the score before the last re-check
+  const [matchedFixes, setMatchedFixes] = useState("");
+  const [previous, setPrevious] = useState<number | null>(null);
+  const fixesKey = JSON.stringify(fixes);
 
   async function compare() {
     setLoading(true);
     setError(null);
     try {
-      setMatch(await matchJob(result, jdText));
+      const next = await matchJob(result, jdText, fixes);
+      setPrevious(match ? match.readiness.score : null);
+      setMatch(next);
+      setMatchedFixes(fixesKey);
     } catch (err) {
       setError(
         err instanceof ApiError
@@ -426,10 +529,12 @@ export function JobMatchPanel({
 
   return (
     <section className="rounded-lg border border-line bg-surface p-6">
-      <p className="mb-4 text-sm text-ink-soft">
-        Paste a job post. We list what it asks for, show where your CV covers
-        it, and what to change for this role.
-      </p>
+      {!match && (
+        <p className="mb-4 text-sm text-ink-soft">
+          Paste a job post. We list what it asks for, show where your CV covers
+          it, and what to change for this role.
+        </p>
+      )}
 
       {!match && (
         <>
@@ -466,10 +571,23 @@ export function JobMatchPanel({
 
       {match && (
         <>
-          <ReadinessBar readiness={match.readiness} />
+          {fixesKey !== matchedFixes && (
+            <div className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-accent/40 bg-accent/5 px-4 py-2.5 text-sm text-ink">
+              <span>You&apos;ve changed your CV since this check.</span>
+              <button
+                type="button"
+                onClick={compare}
+                disabled={loading}
+                className={stepButton}
+              >
+                {loading ? "calculating…" : "calculate again with my changes"}
+              </button>
+            </div>
+          )}
+          <ReadinessBar readiness={match.readiness} previous={previous} />
           <div className="mt-5 space-y-1">
             <Summary match={match} />
-            <PostedPayLine pay={match.posted_pay} />
+            <PostedPayLine pay={match.posted_pay} job={match.job} />
           </div>
           <Tailoring
             steps={match.tailoring}
@@ -481,6 +599,7 @@ export function JobMatchPanel({
             onFocusLine={onFocusLine}
           />
           <WhereToFocus match={match} />
+          <PeopleToContact job={match.job} />
 
           <ul className="mt-4 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
             {ORDER.map((status) => (
@@ -540,7 +659,10 @@ export function JobMatchPanel({
             </button>
             <button
               type="button"
-              onClick={() => setMatch(null)}
+              onClick={() => {
+                setMatch(null);
+                setPrevious(null);
+              }}
               className="font-mono text-xs tracking-[0.02em] text-accent transition-colors duration-120 ease-out hover:text-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               try another job post

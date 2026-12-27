@@ -7,6 +7,9 @@ suffixes, and acronym expansions all count as the same term.
 """
 
 import re
+from collections.abc import Mapping
+
+from app.models import ApprovedFix
 
 
 def tokens(text: str) -> set[str]:
@@ -70,3 +73,28 @@ def role_label(employer: str | None, title: str | None) -> str:
 def project_label(name: str | None) -> str:
     """role_label's counterpart for a project."""
     return _collapsed(name) or "project"
+
+
+# A fix is identified by WHERE it sits plus the text it replaces. Text alone
+# collides: two roles can both be titled "Software Engineer", and keying on
+# the title rewrote both when the user edited one. Live 2026-09-02.
+FixKey = tuple[str, str]  # (where, original)
+
+
+def fix_map(fixes: list[ApprovedFix]) -> dict[FixKey, str]:
+    return {(fix.where, fix.original): fix.revised for fix in fixes}
+
+
+def revision_for(
+    source: str, where: str, overrides: Mapping[FixKey, str]
+) -> str | None:
+    """The user's revision for this piece, or None if they made none.
+
+    Distinct from export_pdf._shown because "is there a fix for this?" and "what do I
+    render?" are different questions: the add-slot sentinels probe the first,
+    and answering with the source text would render the sentinel itself.
+
+    Falls back to an unscoped key, which is what a fix carries when the
+    client sent no location."""
+    revised = overrides.get((where, source))
+    return overrides.get(("", source)) if revised is None else revised

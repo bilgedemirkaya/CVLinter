@@ -13,6 +13,7 @@ from pydantic import BaseModel
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.models import (  # noqa: E402
+    ApprovedFix,
     ExportRequest,
     Finding,
     ParseResponse,
@@ -275,6 +276,8 @@ class MatchRequest(BaseModel):
 
     jd_text: str
     result: ParseResponse
+    # the user's edits so far, so "calculate again" compares the CV as fixed
+    fixes: list[ApprovedFix] = []
 
 
 @app.post("/match")
@@ -299,7 +302,7 @@ async def match_cv_to_job(request: Request, body: MatchRequest) -> JDMatchResult
         raise HTTPException(
             status_code=503, detail="Job matching isn't available right now."
         )
-    if not build_cv_lines(body.result):
+    if not build_cv_lines(body.result, body.fixes):
         raise HTTPException(
             status_code=422,
             detail="We couldn't find any work lines or skills in your CV to compare.",
@@ -307,7 +310,7 @@ async def match_cv_to_job(request: Request, body: MatchRequest) -> JDMatchResult
 
     started = time.perf_counter()
     try:
-        result = await match_jd(jd_text, body.result)
+        result = await match_jd(jd_text, body.result, body.fixes)
     except JDMatchError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     log_match_metrics(result, time.perf_counter() - started)

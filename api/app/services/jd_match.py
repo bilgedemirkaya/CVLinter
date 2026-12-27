@@ -33,16 +33,24 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from app.models import ParseResponse
+from app.models import ApprovedFix, ParseResponse
 from app.services.content_lint import skills_section_items
 from app.services.disk_cache import disk_cache_enabled
-from app.services.text_match import project_label, role_label
+from app.services.text_match import (
+    fix_map,
+    project_label,
+    revision_for,
+    role_label,
+    without_bold,
+)
 
 logger = logging.getLogger("cvlinter.jd_match")
 
 MODEL = "claude-haiku-4-5-20251001"
 MATCH_TIMEOUT_SECONDS = 60.0
-PROMPT_VERSION = "jd-match/v9"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = (
+    "jd-match/v10"  # cache key: bump when prompt OR post-processing changes
+)
 MAX_ASKS = 15
 MAX_NOTE_CHARS = 140
 MAX_STEP_CHARS = 180
@@ -100,9 +108,36 @@ class PostedPay(BaseModel):
 _NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
 
 
+JobLevel = Literal["junior", "mid", "senior", "staff", ""]
+
+
+class JobContact(BaseModel):
+    """A person the post names, such as the hiring manager. Kept only when
+    the full name is in the post."""
+
+    name: str
+    role: str  # "hiring manager", "recruiter", or "" when the post doesn't say
+
+
+class JobPlace(BaseModel):
+    """Where the job is and how senior, for a typical pay range when the
+    post states none. Checked against the post in code."""
+
+    company: str
+    country_code: str  # ISO 3166 alpha-2, e.g. "DE"; "" if unknown
+    city: str
+    years_asked: int | None  # minimum years the post states, if any
+    level: JobLevel  # from the title, "" if it gives none
+
+
+_NO_PLACE = JobPlace(company="", country_code="", city="", years_asked=None, level="")
+
+
 class MatchClassifications(BaseModel):
     asks: list[AskClassification]
     posted_pay: PostedPay = _NO_PAY
+    contacts: list[JobContact] = []
+    place: JobPlace = _NO_PLACE
 
 
 class MatchedAsk(BaseModel):
@@ -146,6 +181,17 @@ class TailorStep(BaseModel):
     source: str | None = None  # the line it's about (move-up: the new first)
 
 
+class JobFacts(BaseModel):
+    """What the post says about the job itself, checked against its text."""
+
+    company: str | None = None
+    country_code: str | None = None
+    city: str | None = None
+    years: int | None = None  # stated, or implied by the title's level
+    contacts: list[JobContact] = []
+    emails: list[str] = []
+
+
 class JDMatchResult(BaseModel):
     asks: list[MatchedAsk]
     have: int
@@ -155,6 +201,7 @@ class JDMatchResult(BaseModel):
     readiness: Readiness
     posted_pay: PostedPay | None = None
     tailoring: list[TailorStep] = []
+    job: JobFacts = JobFacts()
     method_version: str = PROMPT_VERSION
 
 
@@ -253,6 +300,17 @@ jargon, plain punctuation, never an em dash.
    gives them, "70k" is 70000. If the post states no pay, stated is false
    and the rest is 0, "" and "year".
 
+6. "contacts": people the post names by full name, such as a hiring
+   manager or recruiter, with their role as the post gives it ("" if it
+   doesn't). Copy each name exactly. Never guess a name. Empty if none.
+
+7. "place": the hiring company's name as the post writes it, the job's
+   country as an ISO 3166 two-letter code (from the city if the post only
+   names a city), the city, the minimum years of experience the post
+   states (null if it states none), and the level its title gives
+   (junior, mid, senior, staff for staff, principal or lead, "" if none).
+   Use "" for anything the post doesn't give.
+
 Never suggest wording, keywords, or things to add to the CV. The next step
 is something to do, not something to write."""
 
@@ -261,8 +319,18 @@ def jd_match_enabled() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
-def build_cv_lines(parsed: ParseResponse) -> list[CVLine]:
+def build_cv_lines(
+    parsed: ParseResponse, fixes: list[ApprovedFix] | None = None
+) -> list[CVLine]:
+    """The CV as numbered lines for the model. With fixes, each line reads
+    as the user edited it (deleted lines drop out), while `bullet` keeps the
+    original text: tailoring keys on it, like the preview and the export."""
     lines: list[CVLine] = []
+    overrides = fix_map(fixes or [])
+
+    def shown(original: str, where: str) -> str:
+        revised = revision_for(original, where, overrides)
+        return original if revised is None else without_bold(revised)
 
     def add(
         kind: LineKind,
@@ -284,19 +352,19 @@ def build_cv_lines(parsed: ParseResponse) -> list[CVLine]:
             )
 
     if parsed.summary:
-        add("summary", "summary", parsed.summary)
+        add("summary", "summary", shown(parsed.summary, "summary"))
     for job in parsed.work_experience:
         where = job.employer or job.title or "work experience"
         entry = role_label(job.employer, job.title)
         for bullet in job.bullets:
-            add("work", where, bullet, entry, bullet)
+            add("work", where, shown(bullet, entry), entry, bullet)
     for project in parsed.projects:
         where = f"Project: {project.name}" if project.name else "Projects"
         entry = project_label(project.name)
         if project.description:
-            add("work", where, project.description, entry)
+            add("work", where, shown(project.description, entry), entry)
         for bullet in project.bullets:
-            add("work", where, bullet, entry, bullet)
+            add("work", where, shown(bullet, entry), entry, bullet)
     # the skills section as written, not the parser's renamed or inferred
     # list ("Python (Programming Language)", "Water Supply")
     for item in skills_section_items(parsed.raw):
@@ -439,6 +507,51 @@ def checked_pay(pay: PostedPay, jd_text: str) -> PostedPay | None:
     return pay.model_copy(update={"currency": pay.currency.upper()})
 
 
+# Years a title implies when the post states none: the low end of the
+# survey's bands, so the pay range matches the level.
+LEVEL_YEARS: dict[str, int] = {"junior": 1, "mid": 3, "senior": 6, "staff": 10}
+MAX_CONTACTS = 3
+_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _states_years(years: int, jd_text: str) -> bool:
+    return bool(re.search(rf"\b{years}\s*\+?\s*(?:years|yrs)", jd_text, re.IGNORECASE))
+
+
+def job_facts(place: JobPlace, contacts: list[JobContact], jd_text: str) -> JobFacts:
+    """The model's reading of the job, keeping only what the post really
+    says: names and places must appear in it, years must be stated in it.
+    Emails are found in the text by code, not by the model."""
+    lowered = jd_text.lower()
+    company = place.company.strip()
+    city = place.city.strip()
+    code = place.country_code.strip().upper()
+    if place.years_asked is not None and _states_years(place.years_asked, jd_text):
+        years: int | None = place.years_asked
+    else:
+        years = LEVEL_YEARS.get(place.level)
+
+    people: list[JobContact] = []
+    for person in contacts:
+        name = " ".join(person.name.split())
+        # a full name, word for word from the post: a first name alone
+        # can't be searched for, and a name not in the post is invented
+        if len(name.split()) < 2 or len(name) > 60 or name not in jd_text:
+            continue
+        if any(p.name == name for p in people):
+            continue
+        people.append(JobContact(name=name, role=person.role.strip()[:40]))
+
+    return JobFacts(
+        company=company if company and company.lower() in lowered else None,
+        country_code=code if re.fullmatch(r"[A-Z]{2}", code) else None,
+        city=city if city and city.lower() in lowered else None,
+        years=years,
+        contacts=people[:MAX_CONTACTS],
+        emails=list(dict.fromkeys(_EMAIL.findall(jd_text)))[:MAX_CONTACTS],
+    )
+
+
 MAX_TAILOR_ASKS = 3
 MIN_BULLETS_TO_CUT = 4
 
@@ -578,15 +691,18 @@ def _resolve(
         readiness=readiness(rows),
         posted_pay=checked_pay(result.posted_pay, jd_text),
         tailoring=tailoring_steps(rows, lines),
+        job=job_facts(result.place, result.contacts, jd_text),
     )
 
 
-async def match_jd(jd_text: str, parsed: ParseResponse) -> JDMatchResult:
+async def match_jd(
+    jd_text: str, parsed: ParseResponse, fixes: list[ApprovedFix] | None = None
+) -> JDMatchResult:
     """Match a job post against a parsed CV. Raises JDMatchError on failure."""
     if not jd_match_enabled():
         logger.error("jd match unavailable: ANTHROPIC_API_KEY is not set")
         raise JDMatchError("Job matching isn't available right now.")
-    lines = build_cv_lines(parsed)
+    lines = build_cv_lines(parsed, fixes)
     if not lines:
         raise JDMatchError(
             "We couldn't find any work lines or skills in your CV to compare."

@@ -430,6 +430,18 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6j — Calculate again, reach out, typical pay (2026-12-27, jd-match/v10)
+
+- "Calculate again with my changes": `/match` takes the user's fixes; the
+  model sees lines as edited (deletions drop out) while tailoring keys
+  stay the original text. Shows the previous score next to the new one.
+- Reach out: full names the post gives (checked verbatim), linked to a
+  LinkedIn people search with the company, never a guessed profile; emails
+  found in the post text by code.
+- Typical pay when the post states none: the survey band for the job's
+  country (code), city (must be in the post) and years (stated in the post,
+  else implied by the title's level). Null when any of it is missing.
+
 ### 6i — One story, tailoring, readiness (2026-12-26, jd-match/v9)
 
 The report is four numbered steps on one page: 1 what software reads,
