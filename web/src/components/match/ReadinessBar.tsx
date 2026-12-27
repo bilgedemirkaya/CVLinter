@@ -24,7 +24,7 @@ export function ReadinessBar({
       <div className="flex items-baseline gap-3">
         <span className={`text-2xl font-semibold tabular-nums ${look.text}`}>
           {readiness.score}
-          <span className="text-base font-normal text-ink-faint">/10</span>
+          <span className="text-lg font-normal text-ink-faint">/10</span>
         </span>
         <span className={`font-mono text-sm font-medium ${look.text}`}>
           {look.label}

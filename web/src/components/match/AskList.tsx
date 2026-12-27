@@ -10,15 +10,24 @@ import { clip } from "./clip";
    never claims more than the CV shows. Gaps come first, so the top of the
    list is the work to do; each gap carries its own next step. */
 
-// A mark and a word for each group: the colour is never the only signal.
+// A mark and a word for each group, on a tinted pill: the colour is never
+// the only signal.
 const GROUPS: Record<
   MatchStatus,
   { mark: string; label: string; tone: string }
 > = {
-  missing: { mark: "✗", label: "not in your CV", tone: "text-error" },
-  listed: { mark: "~", label: "listed, not shown", tone: "text-warn" },
-  close: { mark: "~", label: "close match", tone: "text-info" },
-  have: { mark: "✓", label: "you have it", tone: "text-good" },
+  missing: {
+    mark: "✗",
+    label: "not in your CV",
+    tone: "bg-error/10 text-error",
+  },
+  listed: {
+    mark: "~",
+    label: "listed, not shown",
+    tone: "bg-warn/10 text-warn",
+  },
+  close: { mark: "~", label: "close match", tone: "bg-info/10 text-info" },
+  have: { mark: "✓", label: "you have it", tone: "bg-good/10 text-good" },
 };
 
 const ORDER = Object.keys(GROUPS) as MatchStatus[];
@@ -49,8 +58,10 @@ export function AskList({ asks }: { asks: MatchedAsk[] }) {
                     </span>
                   )}
                 </p>
-                <span className="shrink-0 whitespace-nowrap font-mono text-xs text-ink-soft">
-                  <span className={`mr-1.5 ${group.tone}`} aria-hidden>
+                <span
+                  className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-0.5 font-mono text-xs ${group.tone}`}
+                >
+                  <span className="mr-1.5" aria-hidden>
                     {group.mark}
                   </span>
                   {group.label}
@@ -95,7 +106,7 @@ function Proof({ row }: { row: MatchedAsk }) {
       {row.lines.length === 0 && <p className="text-ink-soft">{row.note}</p>}
       {row.next_step && (
         <p className="text-ink-soft">
-          <span className="mr-1.5 font-mono text-xs text-accent">
+          <span className="mr-2 inline-block rounded-full bg-accent/15 px-2.5 py-0.5 font-mono text-xs font-medium text-accent">
             next step
           </span>
           {row.next_step}
