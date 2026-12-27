@@ -42,6 +42,8 @@ def test_a_real_typo_is_flagged_with_its_spelling(text, word, suggestion):
         "Filtering, sorting, com\u2011 menting and competi\u2011 tions",
         # links and file names
         "github.com/someone/visprobe and config.yamll",
+        # ML words flagged on real CVs (2026-12-27): "recommended", "evil"
+        "Built a recommender system and its eval harness",
     ],
 )
 def test_vocabulary_that_was_a_false_alarm_passes(text):

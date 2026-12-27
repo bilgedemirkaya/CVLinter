@@ -113,6 +113,10 @@ const PAY = [
   ],
   ["From your current pay", "Your pay plus 25% to 40%"],
   ["Big city", "London, Berlin, New York and similar add 10% to 15%"],
+  [
+    "Türkiye",
+    "ASELSAN's 2026 engineer pay scale, 16 salaries a year, with private companies taken as 20% higher",
+  ],
 ] as const;
 
 const h2 = "mt-14 scroll-mt-6 text-lg font-semibold tracking-tight text-ink";

@@ -430,6 +430,24 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6m — Own parser (behind a switch), Türkiye pay, four-CV check (2026-12-27)
+
+- Own parser: pdfplumber / python-docx pull the text, one Haiku call sorts
+  it into the same shape Affinda returns, and code checks every field
+  against the text (names and employers word for word, dates by year,
+  email, phone and links by pattern). Off by default; `PARSER=own` turns
+  it on. `scripts/compare_parsers.py` compares both parsers.
+  Before switching: a two-column read check from word positions, a
+  broken-glyph check (both parsers read "AY!E"-style names), guards for a
+  thesis listed as a project and a dropped "Co-Founder" title, and the
+  privacy page naming Anthropic as the reader of the whole CV.
+- Türkiye in the pay range, from ASELSAN's 2026 engineer scale (monthly
+  pay x 16 salaries), private companies taken as 20% higher; Istanbul is
+  the big city. Each country shows its own source.
+- Fewer false alarms from four real CVs: "eval" and "recommender" are not
+  typos; profile sites (LinkedIn, GitHub) and phrases from a sentence are
+  not tools to add to the skills section.
+
 ### 6l — Match accuracy and report noise (2026-12-27, jd-match/v13, parse-score/v5)
 
 From running 6 cached CVs against 6 real job posts:

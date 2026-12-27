@@ -1071,6 +1071,52 @@
      "answers": 33
     }
    }
+  },
+  "TR": {
+   "currency": "TRY",
+   "bands": {
+    "0-2": {
+     "range": [
+      1230000,
+      1366000,
+      1640000
+     ],
+     "answers": 0
+    },
+    "3-5": {
+     "range": [
+      1410000,
+      1566000,
+      1880000
+     ],
+     "answers": 0
+    },
+    "6-9": {
+     "range": [
+      1822000,
+      2024000,
+      2429000
+     ],
+     "answers": 0
+    },
+    "10-14": {
+     "range": [
+      2290000,
+      2544000,
+      3053000
+     ],
+     "answers": 0
+    },
+    "15+": {
+     "range": [
+      2462000,
+      2736000,
+      3283000
+     ],
+     "answers": 0
+    }
+   },
+   "source": "ASELSAN 2026 engineer pay scale, 16 salaries a year. Private companies assumed 20% higher"
   }
  }
 }
