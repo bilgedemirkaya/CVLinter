@@ -138,8 +138,8 @@ def main() -> None:
     if candidate:
         score(candidate, "candidate prompt")
     if args.controls:
-        # Edits that change no meaning. At temperature 0 a rerun is
-        # identical, so these, not reruns, show how much any edit moves it.
+        # Edits that change no meaning: how much any edit moves the
+        # answers, to compare a real change against.
         for label, variant in (
             ("control: trailing newline", current + "\n"),
             ("control: 'Input:' -> 'Given:'", current.replace("Input:", "Given:")),

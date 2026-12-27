@@ -13,7 +13,7 @@ Design constraints, all deliberate:
   output) logs and returns [] — deterministic findings always survive.
 - **Cached by content hash** beside the parse cache, so re-parses are free.
 - One batched call per CV on Haiku (cost routing per CLAUDE.md);
-  temperature 0 for stable classification.
+  high effort, which flagged the fewest false tense problems when measured.
 
 Disclosed on /guide.
 """
@@ -35,10 +35,10 @@ from app.services.disk_cache import disk_cache_enabled
 
 logger = logging.getLogger("cvlinter.llm_lint")
 
-MODEL = "claude-haiku-4-5-20251001"
+MODEL = "claude-haiku-5-5"
 LLM_TIMEOUT_SECONDS = 60.0  # a 35+-bullet CV can exceed 30s in one batched call
 MAX_NOTE_CHARS = 140
-PROMPT_VERSION = "llm-lint/v7"  # cache key: bump when prompt OR post-processing changes
+PROMPT_VERSION = "llm-lint/v8"  # cache key: bump when prompt OR post-processing changes
 
 
 class BulletClassification(BaseModel):
@@ -65,6 +65,8 @@ Classify each bullet against exactly three rules:
 - tense-inconsistent: the bullet's tense contradicts the role's status
   (past tense in a current role is acceptable for completed work; present
   tense in a past role is not; mixed tenses within one bullet are not).
+  Present tense that describes what a system does or still does ("a
+  service that runs", "used by 100+ people") is not a tense problem.
 
 Only flag clear cases. A bullet may match multiple rules or none; most
 bullets should match none. Never flag tense-inconsistent for completed work
@@ -146,8 +148,8 @@ def _classify(payload: list[dict]) -> LintClassifications:
     client = anthropic.Anthropic()
     response = client.messages.parse(
         model=MODEL,
-        max_tokens=2000,
-        temperature=0,
+        max_tokens=16000,  # thinking counts toward it
+        output_config={"effort": "high"},
         system=SYSTEM_PROMPT,
         messages=[{"role": "user", "content": json.dumps(payload)}],
         output_format=LintClassifications,

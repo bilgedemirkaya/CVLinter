@@ -43,7 +43,7 @@ See ROADMAP.md for the phase plan and locked decisions. The bar now is productio
 - **Frontend:** Next.js 15 (App Router) + TypeScript + Tailwind CSS. pnpm.
 - **Backend:** Python 3.12 + FastAPI + Pydantic v2. uv for packages.
 - **Parsing:** Affinda API (EU region — `api.eu1.affinda.com`).
-- **LLM:** Anthropic Claude API. Route by cost: Haiku (`claude-haiku-4-5-20251001`) for high-volume classification; larger models only with a reason.
+- **LLM:** Anthropic Claude API. Route by cost: Haiku (`claude-haiku-5-5`) for high-volume classification; larger models only with a reason.
 - **DB/Auth (later):** Supabase (Postgres + pgvector + Auth). Use Supabase locally too, NOT SQLite — dev/prod parity matters.
 - **Embeddings (later):** OpenAI text-embedding-3-small.
 - **Streaming (later):** Server-Sent Events, NOT WebSocket.
