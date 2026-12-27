@@ -10,7 +10,9 @@ from app.models import ParseResponse
 from app.services import jd_match
 from app.services.jd_match import (
     AskClassification,
+    JobPlace,
     MatchClassifications,
+    PostedPay,
     build_cv_lines,
 )
 
@@ -37,6 +39,19 @@ def _cv() -> ParseResponse:
     )
 
 
+NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
+NO_PLACE = JobPlace(
+    company="", country_code="", city="", years_asked=None, level="", title=""
+)
+
+
+def _classes(asks, **fields):
+    return MatchClassifications(
+        **{"asks": asks, "posted_pay": NO_PAY, "contacts": [], "place": NO_PLACE}
+        | fields
+    )
+
+
 def _ask(
     status,
     indices,
@@ -51,6 +66,7 @@ def _ask(
     return AskClassification(
         terms=list(terms),
         either_is_enough=either,
+        could_show_in=[],
         ask=ask,
         required=required,
         status=status,
@@ -68,7 +84,7 @@ def lines():
 
 
 def _resolve(asks, lines):
-    return jd_match._resolve(MatchClassifications(asks=asks), lines)
+    return jd_match._resolve(_classes(asks), lines)
 
 
 def test_have_needs_a_work_line(lines):
@@ -198,7 +214,7 @@ def test_match_endpoint(client, monkeypatch, caplog):
     monkeypatch.setattr(
         jd_match,
         "_classify",
-        lambda jd, lines, timeline: MatchClassifications(
+        lambda jd, lines, timeline: _classes(
             asks=[
                 _ask("have", [1], ask="Python APIs"),
                 _ask("close", [2], ask="AWS", similar="Google Cloud"),
@@ -307,7 +323,7 @@ def test_posted_pay_is_shown_only_when_the_post_has_those_numbers():
     post = "Salary: £70,000 - £90k plus equity."
     assert jd_match.checked_pay(_pay(70000, 90000), post) is not None
     assert jd_match.checked_pay(_pay(75000, 90000), post) is None
-    assert jd_match.checked_pay(jd_match._NO_PAY, post) is None
+    assert jd_match.checked_pay(NO_PAY, post) is None
 
 
 def _tailor_cv():
@@ -331,7 +347,7 @@ def _tailor_cv():
 def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
     lines = build_cv_lines(_tailor_cv())  # 0-3: Acme bullets
     result = jd_match._resolve(
-        MatchClassifications(
+        _classes(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
                 _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
@@ -354,9 +370,7 @@ def test_tailoring_moves_matching_bullets_up_and_cuts_one_nothing_needs():
 
 def test_no_move_when_the_matching_bullet_already_leads():
     lines = build_cv_lines(_tailor_cv())
-    result = jd_match._resolve(
-        MatchClassifications(asks=[_ask("have", [0], ask="Team events")]), lines
-    )
+    result = jd_match._resolve(_classes([_ask("have", [0], ask="Team events")]), lines)
     assert all(step.kind != "move-up" for step in result.tailoring)
 
 
@@ -364,7 +378,7 @@ def test_no_cut_from_a_short_role():
     cv = _tailor_cv()
     cv.work_experience[0].bullets = cv.work_experience[0].bullets[:3]
     result = jd_match._resolve(
-        MatchClassifications(asks=[_ask("have", [0], ask="x")]), build_cv_lines(cv)
+        _classes([_ask("have", [0], ask="x")]), build_cv_lines(cv)
     )
     assert all(step.kind != "cut" for step in result.tailoring)
 
@@ -374,7 +388,7 @@ def test_ask_needs_a_real_work_bullet():
     edit."""
     lines = build_cv_lines(_cv())  # 3 and 4 are skills lines
     result = jd_match._resolve(
-        MatchClassifications(
+        _classes(
             asks=[
                 _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
                     update={"could_show_in": [4, 99]}
@@ -392,7 +406,7 @@ def test_tailoring_steps_never_add_words():
     cv = _tailor_cv()
     bullets = set(cv.work_experience[0].bullets)
     result = jd_match._resolve(
-        MatchClassifications(
+        _classes(
             asks=[
                 _ask("have", [2], ask="Payment APIs"),
                 _ask("missing", [], ask="Kafka", terms=["Kafka"]).model_copy(
@@ -445,7 +459,7 @@ def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
 
     def classify(jd, lines, timeline):
         seen.extend(line.text for line in lines)
-        return MatchClassifications(asks=[_ask("missing", [], ask="Go")])
+        return _classes([_ask("missing", [], ask="Go")])
 
     monkeypatch.setattr(jd_match, "_classify", classify)
     fix = {
@@ -474,6 +488,7 @@ def _place(**kw):
         "city": "",
         "years_asked": None,
         "level": "",
+        "title": "",
     }
     return jd_match.JobPlace(**(base | kw))
 
@@ -584,7 +599,7 @@ def test_tailoring_is_capped_and_asks_name_the_tool():
     lines = build_cv_lines(ParseResponse.model_validate(data))
     work = [line.index for line in lines if line.kind == "work"]
     rows = jd_match._resolve(
-        MatchClassifications(
+        _classes(
             asks=[
                 _ask("have", [w for w in work if w % 2 == 0], ask="Python"),
                 *[
@@ -598,6 +613,7 @@ def test_tailoring_is_capped_and_asks_name_the_tool():
                         next_step="",
                         could_show_in=[work[i]],
                         terms=[f"Kafka{i}"],
+                        either_is_enough=False,
                     )
                     for i in range(4)
                 ],
@@ -611,3 +627,45 @@ def test_tailoring_is_capped_and_asks_name_the_tool():
     assert asks and all(
         t.startswith("Used Kafka") and t.endswith(" here?") for t in asks
     )
+
+
+def _titled(title):
+    data = _cv().model_dump()
+    data["work_experience"][0]["title"] = title
+    return ParseResponse.model_validate(data)
+
+
+def test_latest_title_of_a_different_kind_is_flagged():
+    """Recruiter tools often filter on the latest title only."""
+    check = jd_match.title_check(
+        "Frontend Engineer", "Senior Backend Engineer", "senior"
+    )
+    assert check is not None
+    assert check.reason == "a different kind of role"
+
+
+def test_full_stack_and_generic_titles_are_not_flagged():
+    assert jd_match.title_check("Full-stack Engineer", "Backend Engineer", "") is None
+    assert jd_match.title_check("Software Engineer", "Backend Engineer", "") is None
+
+
+def test_a_junior_title_for_a_senior_job_is_flagged():
+    check = jd_match.title_check(
+        "Junior Developer", "Senior Software Engineer", "senior"
+    )
+    assert check is not None
+    assert check.reason == "a more junior title"
+
+
+def test_the_check_reads_the_title_as_edited():
+    from app.models import ApprovedFix
+    from app.services.text_match import role_label
+
+    cv = _titled("Frontend Engineer")
+    assert jd_match.latest_title(cv) == "Frontend Engineer"
+    fix = ApprovedFix(
+        where=role_label("Acme", "Frontend Engineer"),
+        original="Frontend Engineer",
+        revised="Full-stack Engineer",
+    )
+    assert jd_match.latest_title(cv, [fix]) == "Full-stack Engineer"

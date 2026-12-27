@@ -312,6 +312,11 @@ export default function GuidePage() {
           you edit, see your new score next to the old one.
         </li>
         <li>
+          <span className="font-medium text-ink">Latest title:</span> recruiter
+          tools often filter on your latest job title only. If yours is a
+          different kind of role, or more junior, than the job, we say so.
+        </li>
+        <li>
           <span className="font-medium text-ink">Reach out:</span> names in the
           post get a LinkedIn search link. We never write the message.
         </li>

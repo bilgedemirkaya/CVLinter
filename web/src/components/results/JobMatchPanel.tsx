@@ -10,6 +10,7 @@ import {
   type MatchStatus,
   type MatchedAsk,
   type JobFacts,
+  type TitleCheck,
   type ParseResponse,
   type PostedPay,
   type Readiness,
@@ -429,6 +430,18 @@ function PeopleToContact({ job }: { job: JobFacts }) {
   );
 }
 
+// Recruiter tools often search the latest title only.
+function LatestTitle({ check }: { check: TitleCheck | null }) {
+  if (!check) return null;
+  return (
+    <p className="text-sm text-warn">
+      Your latest title, &quot;{check.cv_title}&quot;, is {check.reason} than
+      &quot;{check.job_title}&quot;. Recruiter tools often filter on the latest
+      title.
+    </p>
+  );
+}
+
 // Where and how the job is done, from the post's own words.
 function WorkMode({ job }: { job: JobFacts }) {
   const parts = [job.work_mode, job.city].filter(Boolean);
@@ -556,6 +569,7 @@ export function JobMatchPanel({
           <div className="mt-5 space-y-1">
             <Summary match={match} />
             <WorkMode job={match.job} />
+            <LatestTitle check={match.title_check} />
             <PostedPayLine pay={match.posted_pay} job={match.job} />
           </div>
           <Tailoring
