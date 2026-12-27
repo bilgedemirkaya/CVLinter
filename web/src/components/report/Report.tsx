@@ -18,9 +18,9 @@ import { PayCheck } from "./PayCheck";
 import { useReportEdits } from "./ReportEdits";
 import { ScoreCard } from "./ScoreCard";
 
-/* The report, top to bottom: what was read and how, the read score, the
-   CV with the job match beside it, then the pay range. The CV is why
-   people came, so nothing big sits above it. */
+/* The report, top to bottom: what was read and how, the pay range (the
+   part people want to see first), the read score, then the CV with the
+   job match beside it. */
 export function Report({
   filename,
   result,
@@ -119,8 +119,12 @@ export function Report({
         )}
       </header>
 
+      <div className="mt-4">
+        <PayCheck inputs={result.pay_inputs} level={profile.level} />
+      </div>
+
       {result.score && (
-        <div className="mt-4">
+        <div className="mt-6">
           <ScoreCard score={result.score} />
         </div>
       )}
@@ -152,10 +156,6 @@ export function Report({
         >
           <JobMatchPanel result={result} onClose={toggleMatch} />
         </div>
-      </div>
-
-      <div className="mt-6">
-        <PayCheck inputs={result.pay_inputs} level={profile.level} />
       </div>
     </div>
   );

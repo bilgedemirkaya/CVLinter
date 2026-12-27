@@ -43,7 +43,7 @@ export function Landing({
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col justify-center pb-24">
       <header className="mb-8">
         <HeroLint />
-        <p className="mt-4 text-base text-ink-soft">
+        <p className="mt-4 text-ink-soft">
           It is built by a fellow engineer, for engineers. Read in memory,
           nothing is stored.
         </p>
