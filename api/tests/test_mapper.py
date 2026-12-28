@@ -3,25 +3,23 @@
 from app.parsing.mapper import map_resume
 
 
-def test_maps_real_fixture(sample_doc):
+def test_maps_the_sample_cv(sample_doc):
     p = map_resume(sample_doc)
 
     assert p.contact.name == "Jordan Reyes"
     assert p.contact.email == "jordan.reyes@example.com"
+    assert p.contact.location == "Berlin, Germany"
     assert len(p.contact.websites) == 2
-    assert (p.summary or "").startswith("Senior Full-Stack Engineer")
+    assert (p.summary or "").startswith("Passionate full-stack engineer")
 
-    assert len(p.work_experience) == 4
+    assert len(p.work_experience) == 2
     job = p.work_experience[0]
-    assert (job.employer, job.title) == ("Chess.com", "Senior Frontend Engineer")
+    assert (job.employer, job.title) == ("Nova Analytics", "Senior Software Engineer")
     assert job.end_date == "Present"
-    assert len(job.bullets) == 5
+    assert len(job.bullets) == 3
 
-    # majors arrive as mangled fragments; mapping cleans the punctuation
-    assert p.education[1].field_of_study == "Engineering, Computer"
-
-    # single-bullet project descriptions lose their "• " prefix
-    assert p.projects[0].description.startswith("Open-source")
+    assert p.education[0].field_of_study == "Computer Science"
+    assert p.projects[0].name == "Meshpad"
 
     # skills are deduplicated for display
     assert len(p.skills_flat) == len({s.lower() for s in p.skills_flat})

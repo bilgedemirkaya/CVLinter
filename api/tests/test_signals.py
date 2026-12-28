@@ -1,5 +1,7 @@
 """Mis-parse detection: the rules that make the preview worth showing."""
 
+import copy
+
 import pytest
 
 from app.checks.parse_signals import detect_signals
@@ -10,16 +12,12 @@ def _signals(doc):
     return detect_signals(doc, map_resume(doc))
 
 
-def test_real_fixture_signals(sample_doc):
+def test_sample_cv_signals(sample_doc):
     signals = _signals(sample_doc)
     by_path = {s.field_path for s in signals}
 
-    # missing essentials
+    # missing essentials: the sample CV has no phone number
     assert "contact.phone" in by_path
-    assert any(
-        s.field_path == "contact.location" and s.severity == "info" for s in signals
-    )
-    assert "education[2].dates" in by_path  # undated Hacettepe entry
 
     # The parser's own confidence is not a finding: across 31 CVs it fired
     # 33 times, nearly always on a correct read (2026-12-27).
@@ -59,11 +57,15 @@ def test_no_swap_false_positive_on_real_cv(sample_doc):
     assert not any("reads like a job title" in m for m in messages)
 
 
-def test_skill_renames_are_never_findings(baris_doc):
-    """Corpus CV #2 lists "LLMs", which this parser files as "LMMS" (a music
+def test_skill_renames_are_never_findings(sample_doc):
+    """A real CV listed "LLMs", which this parser files as "LMMS" (a music
     app). A taxonomy quirk the candidate can't fix and most ATSs never apply:
     never reported, never scored."""
-    signals = _signals(baris_doc)
+    doc = copy.deepcopy(sample_doc)
+    doc["data"]["skill"].append(
+        {"raw": "LLMs", "parsed": {"name": "LMMS", "isSoftware": True}}
+    )
+    signals = _signals(doc)
     assert not any("LMMS" in s.message for s in signals)
     assert not any(s.field_path.startswith("skills") for s in signals)
 

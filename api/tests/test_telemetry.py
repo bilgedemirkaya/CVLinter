@@ -20,7 +20,7 @@ def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     assert "parse_metrics" in line
     assert "file_type=pdf" in line
     assert "parser=affinda" in line
-    assert "score=94" in line
+    assert "score=96" in line
     assert "method=parse-score/v5" in line
     # keyed by rule id (app/rules.py), which is what per-rule precision
     # tracking needs; still counts only, no indices or values
@@ -30,9 +30,9 @@ def test_metrics_line_is_aggregate_only(sample_doc, caplog):
     for content in (
         parsed.contact.name,
         parsed.contact.email,
-        "Chess.com",  # employer
-        "Northeastern",  # institution
-        "Vercel",  # a skill the signals mention by name
+        "Nova Analytics",  # employer
+        "TU Berlin",  # institution
+        "Postgres",  # a skill
         "Jordan_Resume",  # filename
     ):
         assert content not in line, f"CV content leaked into telemetry: {content}"

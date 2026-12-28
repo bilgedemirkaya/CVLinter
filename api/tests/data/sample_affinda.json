@@ -1,0 +1,235 @@
+{
+  "data": {
+    "rawText": "Jordan Reyes\nBerlin, Germany · jordan.reyes@example.com · jordanreyes.dev · github.com/jordanreyes\n\nSUMMARY\nPassionate full-stack engineer with a proven track record of building scalable products.\n\nSKILLS\nLanguages: TypeScript, Python, Go\nFrontend: React, Next.js\nInfrastructure: AWS, Docker, Terraform\n\nEXPERIENCE\nSenior Software Engineer, Nova Analytics — Mar 2022 to Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them\n\nSoftware Engineer, Brightcart — Jun 2019 to Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost\n\nPROJECTS\nMeshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)\n\nEDUCATION\nBSc Computer Science, TU Berlin — Oct 2015 to May 2019\n",
+    "candidateName": {
+      "raw": "Jordan Reyes",
+      "parsed": {
+        "firstName": "Jordan",
+        "familyName": "Reyes"
+      }
+    },
+    "email": [
+      {
+        "raw": "jordan.reyes@example.com"
+      }
+    ],
+    "phoneNumber": [],
+    "location": {
+      "raw": "Berlin, Germany",
+      "parsed": {
+        "formatted": "Berlin, Germany",
+        "city": "Berlin",
+        "countryCode": "DE"
+      }
+    },
+    "totalYearsExperience": {
+      "parsed": 7.5
+    },
+    "website": [
+      {
+        "raw": "jordanreyes.dev"
+      },
+      {
+        "raw": "github.com/jordanreyes"
+      }
+    ],
+    "summary": {
+      "raw": "Passionate full-stack engineer with a proven track record of building scalable products."
+    },
+    "workExperience": [
+      {
+        "raw": "Senior Software Engineer\nNova Analytics\nMar 2022 – Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them",
+        "parsed": {
+          "jobTitle": {
+            "raw": "Senior Software Engineer"
+          },
+          "organization": {
+            "raw": "Nova Analytics"
+          },
+          "jobDescription": {
+            "raw": "• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them"
+          },
+          "dates": {
+            "startDate": "2022-03-01",
+            "isCurrent": true
+          }
+        }
+      },
+      {
+        "raw": "Software Engineer\nBrightcart\nJun 2019 – Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost",
+        "parsed": {
+          "jobTitle": {
+            "raw": "Software Engineer"
+          },
+          "organization": {
+            "raw": "Brightcart"
+          },
+          "jobDescription": {
+            "raw": "• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
+          },
+          "dates": {
+            "startDate": "2019-06-01",
+            "endDate": "2022-02-28"
+          }
+        }
+      }
+    ],
+    "education": [
+      {
+        "raw": "BSc Computer Science, TU Berlin — Oct 2015 to May 2019",
+        "parsed": {
+          "organization": {
+            "raw": "TU Berlin"
+          },
+          "accreditation": {
+            "raw": "BSc"
+          },
+          "educationMajor": [
+            {
+              "raw": "Computer Science"
+            }
+          ],
+          "dates": {
+            "startDate": "2015-10-01",
+            "endDate": "2019-05-31"
+          }
+        }
+      }
+    ],
+    "project": [
+      {
+        "raw": "Meshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)",
+        "parsed": {
+          "title": {
+            "raw": "Meshpad"
+          },
+          "description": {
+            "raw": "• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)"
+          }
+        }
+      }
+    ],
+    "skill": [
+      {
+        "raw": "TypeScript",
+        "parsed": {
+          "name": "TypeScript",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Python",
+        "parsed": {
+          "name": "Python (Programming Language)",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Go",
+        "parsed": {
+          "name": "Go (Programming Language)",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "React",
+        "parsed": {
+          "name": "React.js",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Next.js",
+        "parsed": {
+          "name": "Next.js",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "AWS",
+        "parsed": {
+          "name": "Amazon Web Services",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Docker",
+        "parsed": {
+          "name": "Docker (Software)",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Terraform",
+        "parsed": {
+          "name": "Terraform",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "skills"
+          }
+        }
+      },
+      {
+        "raw": "Postgres",
+        "parsed": {
+          "name": "Postgres",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "workExperience"
+          }
+        }
+      },
+      {
+        "raw": "Lovable",
+        "parsed": {
+          "name": "Water Supply",
+          "type": "Specialized Skill",
+          "isSoftware": true,
+          "source": {
+            "section": "workExperience"
+          },
+          "category": "Energy and Utilities"
+        }
+      }
+    ]
+  },
+  "meta": {
+    "pages": [
+      {
+        "pageIndex": 0
+      }
+    ],
+    "isOcrd": false,
+    "ready": true
+  }
+}

@@ -56,11 +56,7 @@ def _load_fixture(name: str) -> dict:
 
 @pytest.fixture(scope="session")
 def sample_doc() -> dict:
-    """A real (saved) Affinda parse of a real CV."""
-    return _load_fixture("sample_parse.json")
-
-
-@pytest.fixture(scope="session")
-def baris_doc() -> dict:
-    """Corpus CV #2: no dedicated skills section, all skills prose-derived."""
-    return _load_fixture("baris_parse.json")
+    """A made-up CV shaped like an Affinda response, committed so every test
+    runs in CI. The landing page's sample report is built from it too."""
+    with open(Path(__file__).parent / "data" / "sample_affinda.json") as f:
+        return json.load(f)
