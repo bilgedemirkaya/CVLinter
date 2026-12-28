@@ -8,7 +8,7 @@ const REPO_URL = "https://github.com/bilgedemirkaya/CVLinter";
 
 /* The logo goes home, but a report in progress holds unsaved edits. Rather
    than know about that state, the logo announces the intent and lets the
-   page cancel it (page.tsx confirms, then resets). */
+   page cancel it (CvApp.tsx confirms, then resets). */
 function goHome(event: React.MouseEvent) {
   const allowed = window.dispatchEvent(
     new CustomEvent("cvlinter:home", { cancelable: true }),

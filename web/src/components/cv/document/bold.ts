@@ -4,7 +4,7 @@
    the markers into <strong>. You see the markers while typing and real bold
    the moment the line is saved, the way editing markdown works.
 
-   MARKER must match BOLD_MARKER in api/app/services/export_pdf.py. */
+   MARKER must match BOLD_MARKER in api/app/checks/text_match.py. */
 const MARKER = "**";
 
 /* The line's text with its bold turned back into markers, so reopening a

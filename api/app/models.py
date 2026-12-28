@@ -63,18 +63,6 @@ class Project(BaseModel):
     end_date: str | None = None
 
 
-class SkillCategory(BaseModel):
-    category: str | None = None  # "Languages", "Frontend", "ML & Data"
-    skills: list[str] = []
-
-
-class OriginalSection(BaseModel):
-    """A section of the CV as the parser originally extracted it (raw text)."""
-
-    title: str  # "Summary", "Experience", ...
-    blocks: list[str] = []  # one block per entry, in CV order
-
-
 class QuickFix(BaseModel):
     """A one-click change for problems with exactly one right answer: a
     typo's correction, or a leading "I" dropped. Replace the first `find`
@@ -127,14 +115,12 @@ class Deduction(BaseModel):
 class SectionScore(BaseModel):
     section: str  # "contact" | "experience" | "education" | "skills" | "projects"
     score: int  # 0-100
-    grade: str  # A / B / C / D / F
     weight: float  # share of the overall score (present sections sum to 1)
     deductions: list[Deduction] = []
 
 
 class ParseScore(BaseModel):
     overall: int  # 0-100, weighted mean of section scores
-    grade: str
     sections: list[SectionScore]
     advisories: list[str] = []  # genuine absences: noted, never penalized
     method_version: str  # bump when weights/points change; /guide matches
@@ -146,13 +132,12 @@ class ApprovedFix(BaseModel):
     `where` is part of the key, not decoration. Two roles can carry the same
     title text ("Software Engineer" at two employers), so matching on the
     text alone rewrote both: editing one role's title silently changed the
-    other's. Confirmed live 2026-09-02. Empty means unscoped, which is what
-    a fix made before this existed looks like.
+    other's. Confirmed live 2026-09-02.
     """
 
     original: str
     revised: str
-    where: str = ""
+    where: str
 
 
 class ExportRequest(BaseModel):
@@ -256,9 +241,7 @@ class ParseResponse(BaseModel):
     work_experience: list[WorkExperience] = []
     education: list[Education] = []
     projects: list[Project] = []
-    skill_categories: list[SkillCategory] = []
     skills_flat: list[str] = []  # all skills flattened, for keyword matching
-    original_sections: list[OriginalSection] = []  # left column of the preview
     findings: list[Finding] = []  # both lanes; see Finding.lane
     pay_inputs: PayInputs = PayInputs()
     score: ParseScore | None = None  # computed from parse-lane findings

@@ -29,17 +29,12 @@ def disk_cache_enabled() -> bool:
     return os.environ.get("DISK_CACHE", "").lower() in ("1", "true", "yes")
 
 
-def cache_key(*parts: Any) -> str:
+def cache_key(value: Any) -> str:
     """A stable hash of everything that changes the answer: the input, the
     prompt version, the model. Bytes are hashed as they are."""
-    digest = hashlib.sha256()
-    for part in parts:
-        digest.update(
-            part
-            if isinstance(part, bytes)
-            else json.dumps(part, sort_keys=True).encode()
-        )
-    return digest.hexdigest()
+    if not isinstance(value, bytes):
+        value = json.dumps(value, sort_keys=True).encode()
+    return hashlib.sha256(value).hexdigest()
 
 
 def _path(kind: str, key: str) -> Path:

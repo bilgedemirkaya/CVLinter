@@ -23,7 +23,13 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 MAX_LINE_CHARS = 2000
 
 
-@router.post("/parse", dependencies=[Depends(rate_limit("parse"))])
+# the file plus the multipart wrapping around it; refused before it's read,
+# and before the rate limit runs (the form is parsed first)
+@router.post(
+    "/parse",
+    dependencies=[Depends(rate_limit("parse"))],
+    max_body_size=MAX_FILE_SIZE + 64 * 1024,
+)
 async def parse_upload(file: UploadFile) -> ParseResponse:
     extension = Path(file.filename or "").suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
@@ -33,15 +39,9 @@ async def parse_upload(file: UploadFile) -> ParseResponse:
             "Upload a PDF or DOCX.",
         )
 
-    # Read at most one byte past the limit: an oversized body must not be
-    # buffered whole just to be rejected.
-    content = await file.read(MAX_FILE_SIZE + 1)
+    content = await file.read()
     if not content:
         raise HTTPException(status_code=400, detail="The uploaded file is empty.")
-    if len(content) > MAX_FILE_SIZE:
-        raise HTTPException(
-            status_code=413, detail="File is larger than 10MB. Upload a smaller CV."
-        )
 
     started = time.perf_counter()
     raw, parser = await read_cv(content, file.filename or f"cv{extension}")

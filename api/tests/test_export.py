@@ -49,6 +49,21 @@ def _cv(raw=None):
     )
 
 
+def _fix(original: str, revised: str, where: str | None = None) -> ApprovedFix:
+    """A fix located the way the web locates one: by the data-where the test
+    CV's preview puts on the line it edits, unless the test names it."""
+    import html
+    import re
+
+    from app.export.pdf import render_preview
+
+    if where is None:
+        page = render_preview(_cv(), []).html
+        found = re.findall(r'data-source="([^"]*)" data-where="([^"]*)"', page)
+        where = {html.unescape(src): html.unescape(w) for src, w in found}[original]
+    return ApprovedFix(original=original, revised=revised, where=where)
+
+
 def _text(pdf_bytes: bytes) -> str:
     assert pdf_bytes.startswith(b"%PDF"), "not a PDF"
     reader = PdfReader(io.BytesIO(pdf_bytes))
@@ -80,7 +95,7 @@ def test_dates_render_human_readable():
 
 def test_approved_fixes_are_applied():
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Built a CI/CD pipeline deploying 8 QA environments",
             revised="Built a CI/CD pipeline deploying 8 QA environments, saving 5 min per deploy",
         )
@@ -90,7 +105,7 @@ def test_approved_fixes_are_applied():
 
 
 def test_unmatched_fix_is_ignored():
-    fixes = [ApprovedFix(original="not a real bullet", revised="should not appear")]
+    fixes = [_fix("not a real bullet", "should not appear", "document")]
     text = _text(render_pdf(_cv(), fixes))
     assert "should not appear" not in text
 
@@ -167,7 +182,7 @@ def test_preview_is_the_same_document_with_fixes_marked():
     from app.export.pdf import render_preview
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Built a CI/CD pipeline deploying 8 QA environments",
             revised="Built a CI/CD pipeline deploying 8 QA environments, saving 5 min per deploy",
         )
@@ -200,7 +215,7 @@ def test_preview_lines_carry_their_source_for_inline_editing():
     from app.export.pdf import render_preview
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Built a CI/CD pipeline deploying 8 QA environments",
             revised="Built a CI/CD pipeline deploying 8 QA environments, saving 5 min per deploy",
         )
@@ -271,9 +286,9 @@ def test_rendered_string_edits_apply_to_the_pdf():
     """Dates, entry headers, and section headings are edited as their
     rendered strings, overridden at render time in preview AND download."""
     fixes = [
-        ApprovedFix(original="Nov 2021 – Present", revised="Nov 2021 – Dec 2024"),
-        ApprovedFix(original="Senior Frontend Engineer", revised="Staff Engineer"),
-        ApprovedFix(original="EXPERIENCE", revised="Work history"),
+        _fix(original="Nov 2021 – Present", revised="Nov 2021 – Dec 2024"),
+        _fix(original="Senior Frontend Engineer", revised="Staff Engineer"),
+        _fix(original="EXPERIENCE", revised="Work history"),
     ]
     text = _text(render_pdf(_cv(), fixes))
     assert "Nov 2021 – Dec 2024" in text
@@ -308,7 +323,7 @@ def test_missing_contact_fields_can_be_added_via_fixes():
     html = render_preview(cv, []).html
     assert 'class="add-slot" data-source="__add-phone__"' in html
 
-    fixes = [ApprovedFix(original="__add-phone__", revised="+31 6 1234 5678")]
+    fixes = [_fix("__add-phone__", "+31 6 1234 5678", "contact")]
     filled = render_preview(cv, fixes).html
     assert "+31 6 1234 5678" in filled
 
@@ -319,7 +334,7 @@ def test_missing_contact_fields_can_be_added_via_fixes():
 
 
 def test_name_edit_applies_everywhere():
-    fixes = [ApprovedFix(original="Jordan Reyes", revised="J. Reyes")]
+    fixes = [_fix(original="Jordan Reyes", revised="J. Reyes")]
     text = _text(render_pdf(_cv(), fixes))
     assert "J. Reyes" in text
     assert "Jordan Reyes" not in text
@@ -342,19 +357,20 @@ def test_skills_lines_are_editable_and_overridable():
     assert 'data-where="skills"' in html
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Languages: Python, TypeScript",
             revised="Languages: Python, TypeScript, Rust",
+            where="skills",
         )
     ]
     text = _text(render_pdf(_cv(raw=raw), fixes))
     assert "Languages: Python, TypeScript, Rust" in text
 
 
-def _deleted(original: str) -> ApprovedFix:
+def _deleted(original: str, where: str | None = None) -> ApprovedFix:
     """Clearing a line in the preview is a fix with nothing on the other
     side: an empty revision means remove this, not "keep the original"."""
-    return ApprovedFix(original=original, revised="")
+    return _fix(original, "", where)
 
 
 def test_deleting_a_bullet_removes_it():
@@ -441,7 +457,10 @@ def test_deleting_every_skills_line_drops_the_skills_section():
             "Languages: Python, TypeScript\nFrontend: Tailwind"
         }
     }
-    fixes = [_deleted("Languages: Python, TypeScript"), _deleted("Frontend: Tailwind")]
+    fixes = [
+        _deleted("Languages: Python, TypeScript", "skills"),
+        _deleted("Frontend: Tailwind", "skills"),
+    ]
     text = _text(render_pdf(_cv(raw=raw), fixes))
     assert "Python" not in text
     assert "SKILLS" not in text
@@ -467,7 +486,7 @@ def test_project_link_is_editable_and_lands_in_the_pdf():
     assert 'data-where="VisProbe"' in html
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="github.com/jordan/visprobe", revised="github.com/jordan/visprobe2"
         )
     ]
@@ -488,9 +507,7 @@ def test_project_without_a_link_offers_an_add_slot():
     assert "(+ link)" not in html
     assert "+ link" not in _text(render_pdf(cv, []))
 
-    fixes = [
-        ApprovedFix(original="__add-project-url-0__", revised="github.com/jordan/new")
-    ]
+    fixes = [_fix("__add-project-url-0__", "github.com/jordan/new", "VisProbe")]
     pdf_html, _ = _document_for(cv, fixes)
     assert 'href="https://github.com/jordan/new"' in pdf_html
     assert "(" in render_preview(cv, fixes).html  # a real URL gets parentheses
@@ -521,7 +538,7 @@ def test_bold_markers_become_real_bold_in_both_renderings():
     from app.export.pdf import render_preview
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Built a CI/CD pipeline deploying 8 QA environments",
             revised="Built a **CI/CD pipeline** deploying 8 QA environments",
         )
@@ -543,9 +560,7 @@ def test_a_bolded_line_still_keys_on_its_pre_fix_original():
     stacking a second one."""
     from app.export.pdf import render_preview
 
-    fixes = [
-        ApprovedFix(original="Senior Frontend Engineer", revised="**Staff** Engineer")
-    ]
+    fixes = [_fix(original="Senior Frontend Engineer", revised="**Staff** Engineer")]
     html = render_preview(_cv(), fixes).html
     assert 'data-source="Senior Frontend Engineer"' in html
     assert '<strong class="bold">Staff</strong> Engineer' in html
@@ -557,7 +572,7 @@ def test_bold_markers_cannot_smuggle_markup():
     from app.export.pdf import render_preview
 
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Senior engineer with 5+ years at consumer scale.",
             revised="**<script>alert(1)</script>** and <b>plain</b>",
         )
@@ -570,7 +585,7 @@ def test_bold_markers_cannot_smuggle_markup():
 
 
 def test_pdf_metadata_carries_no_markers():
-    fixes = [ApprovedFix(original="Jordan Reyes", revised="**Jordan** Reyes")]
+    fixes = [_fix(original="Jordan Reyes", revised="**Jordan** Reyes")]
     pdf_html, _ = _document_for(_cv(), fixes)
     assert "<title>Jordan Reyes CV</title>" in pdf_html
     assert "content='Jordan Reyes'" in pdf_html
@@ -598,9 +613,7 @@ def test_an_added_skills_row_renders_and_exports():
     from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
-    fixes = [
-        ApprovedFix(original="__add-skills-0__", revised="Testing: pytest, Vitest")
-    ]
+    fixes = [_fix("__add-skills-0__", "Testing: pytest, Vitest", "skills")]
     html = render_preview(cv, fixes).html
     # the label bolds like the CV's own rows do, so the text is split by the tag
     assert "<strong>Testing:</strong> pytest, Vitest" in html
@@ -617,8 +630,8 @@ def test_added_skills_rows_keep_their_order_and_can_be_deleted():
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [
-        ApprovedFix(original="__add-skills-0__", revised="Testing: pytest"),
-        ApprovedFix(original="__add-skills-1__", revised="Cloud: Fly.io"),
+        _fix("__add-skills-0__", "Testing: pytest", "skills"),
+        _fix("__add-skills-1__", "Cloud: Fly.io", "skills"),
     ]
     html = render_preview(cv, fixes).html
     assert html.index("<strong>Testing:</strong>") < html.index(
@@ -627,7 +640,9 @@ def test_added_skills_rows_keep_their_order_and_can_be_deleted():
     assert 'data-source="__add-skills-2__"' in html
 
     # clearing one drops it, and its key stays spent
-    dropped = render_preview(cv, [*fixes[:1], _deleted("__add-skills-1__")]).html
+    dropped = render_preview(
+        cv, [*fixes[:1], _deleted("__add-skills-1__", "skills")]
+    ).html
     assert "Fly.io" not in dropped
     assert "<strong>Testing:</strong> pytest" in dropped
     assert 'data-source="__add-skills-2__"' in dropped
@@ -638,9 +653,10 @@ def test_explicit_bold_wins_over_the_inferred_category_label():
 
     cv = _cv(raw=_SKILLS_RAW)
     fixes = [
-        ApprovedFix(
+        _fix(
             original="Languages: Python, TypeScript",
             revised="Languages: **Python**, TypeScript",
+            where="skills",
         )
     ]
     html = render_preview(cv, fixes).html
@@ -655,7 +671,10 @@ def test_deleting_every_skills_row_removes_the_section_from_the_preview_too():
     from app.export.pdf import render_preview
 
     cv = _cv(raw=_SKILLS_RAW)
-    fixes = [_deleted("Languages: Python, TypeScript"), _deleted("Frontend: Tailwind")]
+    fixes = [
+        _deleted("Languages: Python, TypeScript", "skills"),
+        _deleted("Frontend: Tailwind", "skills"),
+    ]
     preview = render_preview(cv, fixes)
     assert "skills" not in preview.sections
     assert "add a line" not in preview.html
@@ -677,9 +696,7 @@ def test_a_title_the_user_ends_with_a_comma_does_not_get_a_second():
     a comma the user types themselves. Asserted on the document, not the
     extracted text: pypdf reads the space after a comma as positioning and
     drops it."""
-    fixes = [
-        ApprovedFix(original="Senior Frontend Engineer", revised="Staff Engineer,")
-    ]
+    fixes = [_fix(original="Senior Frontend Engineer", revised="Staff Engineer,")]
     pdf_html, _ = _document_for(_cv(), fixes)
     assert "Staff Engineer," in pdf_html
     assert ",," not in pdf_html

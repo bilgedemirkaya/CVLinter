@@ -7,12 +7,8 @@ rule that isn't specific to one CV:
 - what it's called and why it matters
 - the fix pattern: what a bad line looks like and what a good one looks like
 - how urgent it is relative to other findings (`priority`, low = fix first)
-- whether it's proven or still earning its place (`status`)
 
-Two things depend on that being centralized. The report shows the fix
-pattern next to the finding, because "opens with 'responsible for'" tells
-someone the problem and only an example tells them the answer. And the
-public /guide rule list is generated from this file
+The public /guide rule list is generated from this file
 (`scripts/build_rule_catalog.py`), so the page can't drift from the code.
 
 Word lists behind the judgment-ish rules (buzzwords, weak verbs) belong to
@@ -24,7 +20,6 @@ from typing import Literal
 from pydantic import BaseModel
 
 Lane = Literal["parse", "content"]
-Status = Literal["stable", "experimental"]
 
 
 class Rule(BaseModel):
@@ -33,7 +28,7 @@ class Rule(BaseModel):
     id: str
     lane: Lane
     title: str
-    # Why an ATS or a recruiter cares. Shown under the finding.
+    # Why an ATS or a recruiter cares. Shown on /guide.
     why: str
     # The fix pattern. `bad` is optional: some rules (a missing phone
     # number) have nothing to show as "before".
@@ -42,7 +37,6 @@ class Rule(BaseModel):
     # Fix order across the whole report, lower first. Parse errors that
     # break keyword matching outrank writing notes.
     priority: int
-    status: Status = "stable"
 
 
 def _rule(
@@ -53,7 +47,6 @@ def _rule(
     good: str,
     priority: int,
     bad: str | None = None,
-    status: Status = "stable",
 ) -> Rule:
     return Rule(
         id=id,
@@ -63,7 +56,6 @@ def _rule(
         bad=bad,
         good=good,
         priority=priority,
-        status=status,
     )
 
 

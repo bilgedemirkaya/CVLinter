@@ -1,11 +1,10 @@
 import Link from "next/link";
 import type { JobFacts, JobMatch, PostedPay, TitleCheck } from "@/lib/api";
 import { countryInSentence, formatPay, rolePay } from "@/lib/pay";
+import { inlineAction } from "@/components/ui/styles";
 
 /* The short lines under the summary: where the job is, whether the latest
    title fits, and the pay. */
-
-const link = "text-xs text-accent hover:text-accent-hover";
 
 export function MatchFacts({ match }: { match: JobMatch }) {
   return (
@@ -79,7 +78,7 @@ function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
         {money(low, typical.currency)} to {money(high, typical.currency)}
       </span>{" "}
       a year{" "}
-      <Link href="/guide#pay" className={link}>
+      <Link href="/guide#pay" className={`text-xs ${inlineAction}`}>
         (estimate)
       </Link>
     </p>

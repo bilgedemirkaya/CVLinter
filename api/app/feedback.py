@@ -44,13 +44,8 @@ def feedback_enabled() -> bool:
 
 async def send_feedback(name: str, email: str, message: str) -> None:
     """Relay one message. Raises FeedbackError on anything the user should
-    hear about."""
-    api_key = os.environ.get("RESEND_API_KEY")
-    if not api_key:
-        raise FeedbackError(
-            "The contact form isn't configured on this server. "
-            "Mail us directly instead."
-        )
+    hear about. The route checks feedback_enabled() before calling."""
+    api_key = os.environ["RESEND_API_KEY"]
 
     payload = {
         "from": os.environ.get("FEEDBACK_FROM", DEFAULT_FROM),

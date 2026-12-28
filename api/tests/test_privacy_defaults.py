@@ -125,12 +125,15 @@ def test_pdf_routes_run_off_the_event_loop():
 
 
 def test_oversized_json_bodies_are_refused(client):
-    from app.routes.body_limit import MAX_JSON_BYTES
+    from main import MAX_JSON_BYTES
 
     big = '{"jd_text": "' + "x" * MAX_JSON_BYTES + '"}'
-    r = client.post("/match", content=big, headers={"content-type": "application/json"})
+    json_type = {"content-type": "application/json"}
+    r = client.post("/match", content=big, headers=json_type)
     assert r.status_code == 413
-    assert r.json() == {"detail": "That request is too large."}
+    # Misfire: a chunked body (no Content-Length) used to get a 400, not 413
+    chunked = client.post("/match", content=iter([big.encode()]), headers=json_type)
+    assert chunked.status_code == 413
 
 
 def test_a_real_sized_body_passes_the_limit(client):

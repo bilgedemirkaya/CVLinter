@@ -53,28 +53,6 @@
       "end_date": null
     }
   ],
-  "skill_categories": [
-    {
-      "category": null,
-      "skills": [
-        "TypeScript",
-        "Python (Programming Language)",
-        "Go (Programming Language)",
-        "React.js",
-        "Next.js",
-        "Amazon Web Services",
-        "Docker (Software)",
-        "Terraform",
-        "Postgres"
-      ]
-    },
-    {
-      "category": "Energy and Utilities",
-      "skills": [
-        "Water Supply"
-      ]
-    }
-  ],
   "skills_flat": [
     "TypeScript",
     "Python (Programming Language)",
@@ -86,49 +64,6 @@
     "Terraform",
     "Postgres",
     "Water Supply"
-  ],
-  "original_sections": [
-    {
-      "title": "Contact",
-      "blocks": [
-        "Jordan Reyes",
-        "jordan.reyes@example.com",
-        "jordanreyes.dev",
-        "github.com/jordanreyes",
-        "Berlin, Germany"
-      ]
-    },
-    {
-      "title": "Summary",
-      "blocks": [
-        "Passionate full-stack engineer with a proven track record of building scalable products."
-      ]
-    },
-    {
-      "title": "Experience",
-      "blocks": [
-        "Senior Software Engineer\nNova Analytics\nMar 2022 – Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them",
-        "Software Engineer\nBrightcart\nJun 2019 – Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
-      ]
-    },
-    {
-      "title": "Education",
-      "blocks": [
-        "BSc Computer Science, TU Berlin — Oct 2015 to May 2019"
-      ]
-    },
-    {
-      "title": "Projects",
-      "blocks": [
-        "Meshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)"
-      ]
-    },
-    {
-      "title": "Skills",
-      "blocks": [
-        "Languages: TypeScript, Python, Go\nFrontend: React, Next.js\nInfrastructure: AWS, Docker, Terraform\n\nEXPERIENCE\nSenior Software Engineer, Nova Analytics — Mar 2022 to Present\n• Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views\n• Responsible for the ingestion pipeline and the weekly on-call rotation\n• Built internal prototypes with Lovable so support teams could test admin flows before engineering built them\n\nSoftware Engineer, Brightcart — Jun 2019 to Feb 2022\n• I designed the checkout A/B testing framework used by three product teams\n• Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost\n\nPROJECTS\nMeshpad\n• Open source collaborative whiteboard with CRDT sync and offline support (github.com/jordanreyes/meshpad)\n\nEDUCATION\nBSc Computer Science, TU Berlin — Oct 2015 to May 2019"
-      ]
-    }
   ],
   "findings": [
     {
@@ -230,12 +165,10 @@
   },
   "score": {
     "overall": 96,
-    "grade": "A",
     "sections": [
       {
         "section": "contact",
         "score": 78,
-        "grade": "B",
         "weight": 0.1818,
         "deductions": [
           {
@@ -249,28 +182,24 @@
       {
         "section": "experience",
         "score": 100,
-        "grade": "A",
         "weight": 0.3636,
         "deductions": []
       },
       {
         "section": "education",
         "score": 100,
-        "grade": "A",
         "weight": 0.1364,
         "deductions": []
       },
       {
         "section": "skills",
         "score": 100,
-        "grade": "A",
         "weight": 0.2273,
         "deductions": []
       },
       {
         "section": "projects",
         "score": 100,
-        "grade": "A",
         "weight": 0.0909,
         "deductions": []
       }

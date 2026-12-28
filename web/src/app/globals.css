@@ -67,24 +67,6 @@ body {
   background: color-mix(in srgb, #c9821e 18%, transparent);
 }
 
-/* First-load reveal for the structured extraction. Runs once per mount;
-   delays are set inline per field, capped at ~1.5s total. */
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.reveal {
-  opacity: 0;
-  animation: reveal 280ms ease-out forwards;
-}
-
 /* Quiet pulse for the parsing state — no spinners. */
 @keyframes pulse-soft {
   0%,
@@ -101,10 +83,6 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reveal {
-    animation: none;
-    opacity: 1;
-  }
   .pulse-soft {
     animation: none;
   }

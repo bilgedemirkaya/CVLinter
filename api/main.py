@@ -14,7 +14,6 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from app.parsing.errors import ReadError  # noqa: E402
 from app.routes import export, feedback, flag, match, parse  # noqa: E402
-from app.routes.body_limit import BodyLimit  # noqa: E402
 
 # Telemetry logs to stdout (Fly captures it); uvicorn doesn't configure app
 # loggers, so give the root logger a handler.
@@ -24,8 +23,13 @@ DEFAULT_ORIGINS = (
     "http://localhost:3000,https://cvlinter.com,https://cv-linter.vercel.app"
 )
 
-app = FastAPI(title="Cvlinter API")
-app.add_middleware(BodyLimit)
+# /export, /match, /recheck and the rest receive the whole parsed CV back.
+# The largest real parse in our corpus is about 190 KB, so 1 MB leaves room
+# for any real CV while a huge body is refused before it's read. /parse sets
+# its own, larger limit for the file upload.
+MAX_JSON_BYTES = 1024 * 1024
+
+app = FastAPI(title="Cvlinter API", max_body_size=MAX_JSON_BYTES)
 
 # Origins must match the browser's Origin header exactly, so strip whitespace
 # and trailing slashes that would silently break CORS.

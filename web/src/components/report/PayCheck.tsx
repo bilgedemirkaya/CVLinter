@@ -14,6 +14,7 @@ import {
   isBigCity,
   parsePay,
 } from "@/lib/pay";
+import { inlineAction } from "@/components/ui/styles";
 
 /* The first thing on the report, and the biggest: people want to know
    what they could earn before they read anything about their CV.
@@ -205,7 +206,7 @@ export function PayCheck({
           ? `, ${estimate.basis.answers.toLocaleString("en")} answers`
           : ""}
         .{" "}
-        <Link href="/guide#pay" className="text-accent hover:text-accent-hover">
+        <Link href="/guide#pay" className={inlineAction}>
           How
         </Link>
       </p>

@@ -104,18 +104,9 @@ class JDMatchError(Exception):
     """The match couldn't run. The message is for the visitor; the endpoint
     answers with `status`."""
 
-    status = 502
-
-    def __init__(self, message: str, status: int | None = None) -> None:
+    def __init__(self, message: str, status: int = 502) -> None:
         super().__init__(message)
-        if status is not None:
-            self.status = status
-
-
-class MatchPausedError(JDMatchError):
-    """Today's AI spending limit is reached; matches start again tomorrow."""
-
-    status = 503
+        self.status = status
 
 
 MATCH_PAUSED = "Job match is paused for today. It's back tomorrow."
@@ -321,7 +312,7 @@ async def match_jd(
     if (hit := cached("jd", key)) is not None:
         return _with_title_check(JDMatchResult(**hit), parsed, fixes)
     if not ai_budget_left():
-        raise MatchPausedError(MATCH_PAUSED)
+        raise JDMatchError(MATCH_PAUSED, status=503)
 
     try:
         result = await classify(jd_text, lines, timeline)

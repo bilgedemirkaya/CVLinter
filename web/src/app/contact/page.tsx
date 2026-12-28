@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ContactForm } from "@/components/ContactForm";
+import { inlineAction } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -27,7 +28,7 @@ export default function ContactPage() {
         If you attach a CV so we can reproduce something, it goes no further
         than us: no dataset, no training. Swap in fake names first if you like.
         We can still see the problem. What the product itself keeps is on the{" "}
-        <Link href="/privacy" className="text-accent hover:text-accent-hover">
+        <Link href="/privacy" className={inlineAction}>
           privacy page
         </Link>
         : nothing.
