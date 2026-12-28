@@ -7,6 +7,11 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from app.match.jd_match import JDMatchError, match_jd
 from app.match.models import JDMatchResult
+from app.match.questions import (
+    InterviewQuestions,
+    QuestionsRequest,
+    interview_questions,
+)
 from app.models import MatchRequest
 from app.routes.limits import rate_limit
 from app.telemetry import log_match_metrics
@@ -40,3 +45,16 @@ async def match_cv_to_job(body: MatchRequest) -> JDMatchResult:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     log_match_metrics(result, time.perf_counter() - started)
     return result
+
+
+@router.post("/match/questions", dependencies=[Depends(rate_limit("match"))])
+async def questions_for_job(body: QuestionsRequest) -> InterviewQuestions:
+    jd_text = body.jd_text.strip()
+    if not MIN_JD_CHARS <= len(jd_text) <= MAX_JD_CHARS or not body.asks:
+        raise HTTPException(status_code=400, detail="Run the match first.")
+    try:
+        return await interview_questions(
+            jd_text, body.result, body.asks, body.fixes, body.profile
+        )
+    except JDMatchError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc

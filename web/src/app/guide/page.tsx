@@ -385,6 +385,12 @@ export default function GuidePage() {
           tools often filter on your latest job title only. If yours is a
           different kind of role, or more junior, than the job, we say so.
         </li>
+        <li>
+          <span className="font-medium text-ink">Interview prep:</span>{" "}
+          questions an interviewer would ask about your lines that match the
+          job, and scenarios for its gaps, each with what they&apos;re checking.
+          No model answers: you prepare your own.
+        </li>
       </ul>
 
       <h2 id="rules" className={h2}>

@@ -17,6 +17,7 @@ import {
   textAction,
 } from "@/components/ui/styles";
 import { AskList } from "./AskList";
+import { InterviewPrep } from "./InterviewPrep";
 import { MatchFacts } from "./MatchFacts";
 import { MatchSummary } from "./MatchSummary";
 import { Tailoring } from "./Tailoring";
@@ -104,6 +105,14 @@ export function JobMatchPanel({
           <MatchFacts match={match} />
           <AskList asks={match.asks} findings={result.findings} />
           <Tailoring steps={match.tailoring} />
+          {/* keyed by the match, so a re-check drops the old questions */}
+          <InterviewPrep
+            key={match.method_version + match.readiness + match.asks.length}
+            result={result}
+            jdText={jdText}
+            match={match}
+            profile={profile}
+          />
           <button
             type="button"
             onClick={startAgain}
