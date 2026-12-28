@@ -109,9 +109,19 @@ describe("hasWord and applyQuickFix", () => {
 });
 
 describe("verdictFor", () => {
-  const BULLET = ["weak-opener", "long-bullet", "fragment-bullet", "first-person", "typo"];
+  const BULLET = [
+    "weak-opener",
+    "long-bullet",
+    "fragment-bullet",
+    "first-person",
+    "typo",
+  ];
   const lint = (rules: string[], has_metric = false) => ({
-    hits: rules.map((rule) => ({ rule, severity: "warning" as const, message: `${rule}.` })),
+    hits: rules.map((rule) => ({
+      rule,
+      severity: "warning" as const,
+      message: `${rule}.`,
+    })),
     checked: BULLET,
     has_metric,
   });
