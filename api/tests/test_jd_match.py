@@ -123,6 +123,24 @@ def test_close_needs_a_work_line_and_names_only_what_it_says(lines):
     assert [line.where for line in rows[1].lines] == ["Acme"]
 
 
+def test_skills_read_as_the_user_edited_them():
+    """Misfire: a skill added to the skills row showed in the PDF, but
+    "calculate again" still said it was missing. Job match now reads the
+    skills section exactly as the export renders it."""
+    from app.models import ApprovedFix
+
+    added = ApprovedFix(
+        where="skills", original="Python, Kafka", revised="Python, Rust"
+    )
+    new_row = ApprovedFix(where="skills", original="__add-skills-0__", revised="Go")
+    skills = [
+        line.text
+        for line in build_cv_lines(_cv(), [added, new_row])
+        if line.kind == "skill"
+    ]
+    assert skills == ["Python", "Rust", "Go"]
+
+
 def test_skills_are_quoted_as_the_candidate_wrote_them(lines):
     """Not the parser's names ("Python (Programming Language)"), and never
     a skill it inferred from prose ("Water Supply")."""

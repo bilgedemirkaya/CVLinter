@@ -11,6 +11,7 @@ import {
   type PreviewResponse,
 } from "@/lib/api";
 import { inlineAction, quietAction } from "@/components/ui/styles";
+import { isTyping } from "@/lib/keys";
 import { useReportEdits, type LineRef } from "@/components/report/ReportEdits";
 import { CvToolbar, type ViewMode } from "./CvToolbar";
 import { markerText, placeBoldBar, toggleBold } from "./document/bold";
@@ -61,20 +62,6 @@ function startMode(result: ParseResponse): ViewMode {
   return result.findings.length > 0 ? "problems" : "preview";
 }
 
-// n and p belong to the page, not to text being typed.
-function isTyping(event: KeyboardEvent): boolean {
-  const target = event.target as HTMLElement | null;
-  return (
-    event.metaKey ||
-    event.ctrlKey ||
-    event.altKey ||
-    target?.tagName === "INPUT" ||
-    target?.tagName === "TEXTAREA" ||
-    target?.tagName === "SELECT" ||
-    !!target?.isContentEditable
-  );
-}
-
 // How long the problem tooltip waits before closing once the pointer has
 // left both the flagged text and the tooltip.
 const TIP_GRACE_MS = 250;
@@ -121,8 +108,10 @@ export function CvEditor({
   const mode = viewMode === "diff" && fixes.length === 0 ? "preview" : viewMode;
   const deletions = fixes.filter((f) => !f.revised);
   const findings = liveFindings(result.findings, fixes);
+  // a line with a verdict shows the verdict, not its old problems
   const visibleProblems = findings.filter(
-    (f) => !ignored.has(findingKey(f)),
+    (f) =>
+      !ignored.has(findingKey(f)) && !feedbackRef.current.has(f.detected_value),
   ).length;
 
   const hostRef = useRef<HTMLDivElement>(null);
@@ -163,12 +152,6 @@ export function CvEditor({
       if (!live.has(original)) feedbackRef.current.delete(original);
     }
   }, [fixes]);
-
-  // verdicts describe lines of THIS parse; a new CV starts clean
-  useEffect(() => {
-    feedbackRef.current = new Map();
-    setViewMode(startMode(result));
-  }, [result]);
 
   useEffect(() => {
     let stale = false;
@@ -237,7 +220,8 @@ export function CvEditor({
               (f.rule === "typo" && hasWord(original, f.detected_value))),
         )
         .map((f) => f.rule);
-      lintLine(revised)
+      const kind = line.dataset.where === "summary" ? "summary" : "bullet";
+      lintLine(revised, kind, resultRef.current.skills_flat)
         .then((lint) => {
           feedbackRef.current.set(original, verdictFor(priorRules, lint));
           setLintTick((t) => t + 1);
@@ -661,7 +645,7 @@ export function CvEditor({
   }, [focusLine]);
 
   return (
-    <aside className="mt-8 lg:mt-0 lg:flex lg:flex-col">
+    <aside data-kbd="problems" className="mt-8 lg:mt-0 lg:flex lg:flex-col">
       <CvToolbar
         preview={preview}
         updating={updating}
@@ -694,21 +678,25 @@ export function CvEditor({
         </p>
       )}
 
-      {error ? (
-        <div className="rounded-md border border-line bg-surface px-4 py-6 text-center text-sm text-ink-soft">
+      {/* The error sits above the document, never in its place: the host
+          keeps its shadow root and the editing handlers wired to it. */}
+      {error && (
+        <p
+          role="alert"
+          className="mb-2 rounded-md border border-line bg-surface px-4 py-3 text-sm text-ink-soft"
+        >
           {error}
-        </div>
-      ) : (
-        <div
-          ref={hostRef}
-          role="document"
-          aria-label="Preview of the PDF download"
-          // Height is set from the scaled document (see applyZoom); this is
-          // the pre-paint placeholder. The stable scrollbar gutter keeps the
-          // width fixed, so a scrollbar appearing can't re-trigger the fit.
-          className="h-[60vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated [scrollbar-gutter:stable] lg:h-[1125px]"
-        />
+        </p>
       )}
+      <div
+        ref={hostRef}
+        role="document"
+        aria-label="Preview of the PDF download"
+        // Height is set from the scaled document (see applyZoom); this is
+        // the pre-paint placeholder. The stable scrollbar gutter keeps the
+        // width fixed, so a scrollbar appearing can't re-trigger the fit.
+        className={`h-[60vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated [scrollbar-gutter:stable] lg:h-[1125px] ${error && !preview ? "hidden" : ""}`}
+      />
 
       {mode === "problems" && <OffPageNotes notes={offPageNotes} />}
     </aside>

@@ -6,7 +6,7 @@ check was being built.
 
 import pytest
 
-from app.checks.content import lint_line
+from app.checks.content import known_words, lint_line
 from app.checks.report import deterministic_findings
 from app.checks.score import compute_score
 from app.checks.spelling import misspellings
@@ -90,7 +90,17 @@ def test_report_gives_one_finding_per_word_and_never_moves_the_score():
 
 def test_the_inline_recheck_flags_and_clears_a_typo():
     """Fixing the word in the editor clears it, the same rule both places."""
-    assert [
-        h.rule for h in lint_line("Built the Sofware pipeline for card payments").hits
-    ] == ["typo"]
-    assert lint_line("Built the Software pipeline for card payments").hits == []
+
+    def rules(text: str) -> list[str]:
+        return [h.rule for h in lint_line(text, "bullet", frozenset()).hits]
+
+    assert rules("Built the Sofware pipeline for card payments") == ["typo"]
+    assert rules("Built the Software pipeline for card payments") == []
+
+
+def test_the_inline_recheck_trusts_the_cvs_own_skills():
+    """Misfire: a listed skill was called a typo on re-check ("Scala" as
+    "scale"), which the report never said."""
+    line = "Built the Scala pipeline for card payments"
+    assert [h.rule for h in lint_line(line, "bullet", frozenset()).hits] == ["typo"]
+    assert lint_line(line, "bullet", known_words(["Scala", "Go"])).hits == []

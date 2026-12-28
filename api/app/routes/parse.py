@@ -5,7 +5,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 
-from app.checks.content import LineLint, lint_line
+from app.checks.content import LineLint, known_words, lint_line
 from app.checks.llm import detect_llm_content
 from app.checks.profile import PROFILE_RULES, detect_profile
 from app.checks.report import deterministic_findings
@@ -66,10 +66,10 @@ async def recheck_for_profile(body: RecheckRequest) -> list[Finding]:
 
 @router.post("/lint/line", dependencies=[Depends(rate_limit("check"))])
 async def lint_single_line(body: LintLineRequest) -> LineLint:
-    """Re-evaluate one rewritten line with the deterministic bullet rules,
-    so the preview can answer "is it better now?" the moment an inline
-    edit is saved. No LLM, no storage."""
+    """Re-evaluate one rewritten bullet or summary with the report's own
+    rules, so the preview can answer "is it better now?" the moment an
+    inline edit is saved. No LLM, no storage."""
     text = body.text.strip()
     if not text or len(text) > MAX_LINE_CHARS:
         raise HTTPException(status_code=400, detail="Send one line of text.")
-    return lint_line(text)
+    return lint_line(text, body.kind, known_words(body.skills))

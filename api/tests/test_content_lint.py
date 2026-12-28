@@ -306,24 +306,30 @@ def test_lint_line_reevaluates_a_rewrite():
     time, so 'is it better now?' has an honest answer."""
     from app.checks.content import lint_line
 
-    before = lint_line("Responsible for maintaining the ingestion pipeline")
+    before = lint_line(
+        "Responsible for maintaining the ingestion pipeline", "bullet", frozenset()
+    )
     assert [h.rule for h in before.hits] == ["weak-opener"]
     assert before.has_metric is False
 
-    after = lint_line("Rebuilt the ingestion pipeline, cutting failures 40%")
+    after = lint_line(
+        "Rebuilt the ingestion pipeline, cutting failures 40%", "bullet", frozenset()
+    )
     assert after.hits == []
     assert after.has_metric is True
 
 
 def test_lint_line_endpoint(client):
+    line = {"kind": "bullet", "skills": []}
     r = client.post(
-        "/lint/line", json={"text": "I designed the checkout testing framework"}
+        "/lint/line", json={"text": "I designed the checkout testing framework", **line}
     )
     assert r.status_code == 200
     body = r.json()
     assert [h["rule"] for h in body["hits"]] == ["first-person"]
+    assert "weak-opener" in body["checked"]
     assert body["has_metric"] is False
-    assert client.post("/lint/line", json={"text": "  "}).status_code == 400
+    assert client.post("/lint/line", json={"text": "  ", **line}).status_code == 400
 
 
 def test_bold_markers_do_not_hide_a_rule_from_the_recheck():
@@ -331,8 +337,41 @@ def test_bold_markers_do_not_hide_a_rule_from_the_recheck():
     must not make weak-opener stop firing on the rewrite."""
     from app.checks.content import lint_line
 
-    hits = lint_line("**Responsible for** the ingestion pipeline and on-call")
+    hits = lint_line(
+        "**Responsible for** the ingestion pipeline and on-call", "bullet", frozenset()
+    )
     assert [h.rule for h in hits.hits] == ["weak-opener"]
+
+
+def test_a_summary_edit_is_checked_with_the_summary_rules():
+    """Misfire: an edited summary was judged by the bullet rules, so one that
+    still said "Passionate" got "Looks good now." and a 46-word one was told
+    to split. The summary rules run now, with the summary's own limit."""
+    from app.checks.content import lint_line
+
+    summary = "Passionate backend engineer " + "building payment systems " * 14
+    lint = lint_line(summary, "summary", frozenset())
+    assert [h.rule for h in lint.hits] == ["summary-buzzword"]
+    assert "weak-opener" not in lint.checked
+
+
+def test_the_recheck_and_the_report_say_the_same_thing():
+    """One rule set: every line rule the report raises on a bullet is what
+    the one-line check raises on the same text."""
+    from app.checks.content import lint_line
+
+    bullets = [
+        "Responsible for the ingestion pipeline",
+        "I built the billing service in Go, cutting latency 30%",
+        "Kafka consumers",
+    ]
+    findings, _ = _lint(_doc(bullets))
+    for bullet in bullets:
+        report = sorted(
+            f.rule for f in findings if f.detected_value == bullet and f.rule != "typo"
+        )
+        line = sorted(h.rule for h in lint_line(bullet, "bullet", frozenset()).hits)
+        assert report == line, bullet
 
 
 def test_a_typo_carries_its_one_click_fix_in_the_words_case():

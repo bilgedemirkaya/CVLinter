@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import type { JobMatch } from "@/lib/api";
 import { inlineAction } from "@/components/ui/styles";
@@ -70,9 +71,9 @@ export function MatchSummary({
           <p className="mt-2 text-xs leading-relaxed text-ink-faint">
             Each ask earns 1 if you have it, 0.6 if close, 0.4 if only listed.
             Must-haves count double.{" "}
-            <a href="/guide#job-match" className={inlineAction}>
+            <Link href="/guide#job-match" className={inlineAction}>
               how
-            </a>
+            </Link>
           </p>
         </div>
       )}

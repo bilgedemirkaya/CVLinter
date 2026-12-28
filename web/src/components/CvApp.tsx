@@ -69,10 +69,16 @@ export function CvApp({ sample = false }: { sample?: boolean }) {
   // The report as /parse returns it, re-judged for any answers already given.
   // A failed recheck keeps the unanswered report rather than losing it.
   async function withProfile(result: ParseResponse): Promise<ParseResponse> {
-    const answers = profileRef.current;
+    let answers = profileRef.current;
     if (!answers.level && !answers.role) return result;
     try {
-      return { ...result, findings: await recheck(result, answers) };
+      let findings = await recheck(result, answers);
+      // an answer changed while that was in flight: check again for it
+      while (profileRef.current !== answers) {
+        answers = profileRef.current;
+        findings = await recheck(result, answers);
+      }
+      return { ...result, findings };
     } catch {
       setProfileError("Couldn't apply your answers. Change one to try again.");
       return result;

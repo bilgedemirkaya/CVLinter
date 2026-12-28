@@ -292,6 +292,9 @@ class RecheckRequest(BaseModel):
 
 class LintLineRequest(BaseModel):
     text: str
+    kind: Literal["bullet", "summary"]
+    # the CV's skills, so a listed tool isn't called a typo
+    skills: list[str]
 
 
 class MatchRequest(BaseModel):

@@ -457,6 +457,17 @@ def _skills_html(
 _ADDED_SKILL_KEY = re.compile("^" + _add_key(r"skills-(\d+)") + "$")
 
 
+def skills_rows(cv: ParseResponse, overrides: Mapping[FixKey, str]) -> list[str]:
+    """The skills section as it reads after the user's edits: the CV's own
+    rows, minus deleted ones, then the rows they added. What the export
+    shows, and what job match compares against."""
+    rows = [shown_text(line, "skills", overrides) for line in _own_skills_text(cv)]
+    rows += [
+        shown_text(key, "skills", overrides) for key in _added_skill_keys(overrides)
+    ]
+    return [row for row in rows if row]
+
+
 def _added_skill_keys(overrides: Mapping[FixKey, str]) -> list[str]:
     """The sentinels for skills rows the user added, lowest index first."""
     keyed = sorted(

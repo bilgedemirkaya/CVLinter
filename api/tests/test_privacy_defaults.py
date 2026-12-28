@@ -134,5 +134,8 @@ def test_oversized_json_bodies_are_refused(client):
 
 
 def test_a_real_sized_body_passes_the_limit(client):
-    r = client.post("/lint/line", json={"text": "Built a payments service in Go"})
+    r = client.post(
+        "/lint/line",
+        json={"text": "Built a payments service in Go", "kind": "bullet", "skills": []},
+    )
     assert r.status_code == 200

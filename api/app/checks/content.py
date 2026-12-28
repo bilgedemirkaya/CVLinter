@@ -13,7 +13,7 @@ The word lists are placeholders for the recruiter co-founder to own.
 """
 
 import re
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -159,71 +159,120 @@ def drop_sentence_i(text: str) -> QuickFix | None:
     return QuickFix(find=text, replace=fixed)
 
 
+LineKind = Literal["bullet", "summary"]
+
+# What the one-line re-check runs, per kind. A rule outside this list (the
+# AI checks, the role-level number check) can't be judged from one line.
+LINE_RULES: dict[LineKind, tuple[str, ...]] = {
+    "bullet": ("weak-opener", "long-bullet", "fragment-bullet", "first-person", "typo"),
+    "summary": ("summary-buzzword", "summary-length", "first-person", "typo"),
+}
+
+
 class LineHit(BaseModel):
     """One deterministic rule firing on a single line of text."""
 
     rule: str
-    severity: str
+    severity: Severity
     message: str
 
 
 class LineLint(BaseModel):
-    """POST /lint/line response: the same deterministic bullet rules the
-    report runs, on one line, so an inline rewrite gets re-evaluated the
-    moment it's saved."""
+    """POST /lint/line response: the report's own line rules on one line, so
+    an inline rewrite gets re-evaluated the moment it's saved."""
 
     hits: list[LineHit]
+    checked: tuple[str, ...]
     has_metric: bool
 
 
-def lint_line(text: str) -> LineLint:
-    """The per-bullet deterministic rules, phrased line-local (no role
-    label: the caller is looking at the line). Same constants as the
-    report's rules; a rewrite that clears a rule here clears it there."""
+def line_hits(text: str, kind: LineKind) -> list[LineHit]:
+    """The writing rules for one bullet or the summary. The report and the
+    one-line re-check both call this, so they can't disagree."""
     # the editor's bold markers are formatting, not words: a bolded opener
     # is still an opener
     line = " ".join(without_bold(text).split())
-    hits: list[LineHit] = []
     lowered = line.lower()
-    opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
-    if opener:
-        hits.append(
-            LineHit(
-                rule="weak-opener",
-                severity="warning",
-                message=f'Opens with "{opener}". That describes a duty, not a result.',
-            )
-        )
     words = len(line.split())
-    if words > LONG_BULLET_WORDS:
-        hits.append(
-            LineHit(
-                rule="long-bullet",
-                severity="info",
-                message=f"Runs {words} words. Think about splitting it.",
+    hits: list[LineHit] = []
+    if kind == "summary":
+        buzz = [b for b in SUMMARY_BUZZWORDS if b in lowered]
+        if buzz:
+            shown = ", ".join(f'"{b}"' for b in dict.fromkeys(buzz))
+            hits.append(
+                LineHit(
+                    rule="summary-buzzword",
+                    severity="warning",
+                    message=f"Leans on {shown}, words a recruiter can't check.",
+                )
             )
-        )
-    elif words <= FRAGMENT_MAX_WORDS and len(line) >= 20:
-        hits.append(
-            LineHit(
-                rule="fragment-bullet",
-                severity="info",
-                message="Not a full sentence. It uses up a line without saying what you did.",
+        if words > LONG_SUMMARY_WORDS:
+            hits.append(
+                LineHit(
+                    rule="summary-length",
+                    severity="info",
+                    message=f"Runs {words} words. Two or three short sentences "
+                    "is the norm.",
+                )
             )
-        )
+    else:
+        opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
+        if opener:
+            hits.append(
+                LineHit(
+                    rule="weak-opener",
+                    severity="warning",
+                    message=f'Opens with "{opener}". That describes a duty, '
+                    "not a result.",
+                )
+            )
+        if words > LONG_BULLET_WORDS:
+            hits.append(
+                LineHit(
+                    rule="long-bullet",
+                    severity="info",
+                    message=f"Runs {words} words. Think about splitting it.",
+                )
+            )
+        # short-but-not-mangled: the parse lane owns <20-char fragments
+        elif words <= FRAGMENT_MAX_WORDS and len(line) >= 20:
+            hits.append(
+                LineHit(
+                    rule="fragment-bullet",
+                    severity="info",
+                    message="Not a full sentence. It uses up a line without "
+                    "saying what you did.",
+                )
+            )
     if _FIRST_PERSON.search(line):
         hits.append(
             LineHit(
                 rule="first-person",
                 severity="info",
-                message='Uses "I". CVs leave it out by convention.',
+                message='Uses "I" or "my". CVs leave them out by convention.',
             )
         )
-    hits.extend(
+    return hits
+
+
+def lint_line(text: str, kind: LineKind, known: frozenset[str]) -> LineLint:
+    """One rewritten line, judged by the same rules as the report. `known`
+    is the CV's own skill words, which the report doesn't call typos."""
+    line = " ".join(without_bold(text).split())
+    typos = [
         LineHit(rule="typo", severity="warning", message=_typo_message(word, fix))
-        for word, fix in misspellings(line)
+        for word, fix in misspellings(line, known)
+    ]
+    return LineLint(
+        hits=line_hits(text, kind) + typos,
+        checked=LINE_RULES[kind],
+        has_metric=bool(HAS_METRIC.search(line)),
     )
-    return LineLint(hits=hits, has_metric=bool(HAS_METRIC.search(line)))
+
+
+def known_words(skills: list[str]) -> frozenset[str]:
+    """A word the candidate lists as a skill is vouched for, however odd."""
+    return frozenset(w.lower() for skill in skills for w in skill.split())
 
 
 # --- bullet rules -------------------------------------------------------------
@@ -232,65 +281,26 @@ def lint_line(text: str) -> LineLint:
 def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
     findings = []
     for i, job in enumerate(parsed.work_experience):
-        label = job.employer or job.title or f"role {i + 1}"
         if job.is_open_source_credit:
             continue
-
         for j, bullet in enumerate(job.bullets):
             # the bullet's own index, and its full text as the detected value:
             # the web finds the line by exact text, so two bullets that open
             # the same way never get each other's problems
             path = f"work_experience[{i}].bullets[{j}]"
-            lowered = bullet.lower()
-            opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
-            if opener:
-                findings.append(
-                    content_finding(
-                        "weak-opener",
-                        path,
-                        "warning",
-                        bullet,
-                        f'A bullet under {label} opens with "{opener}". That '
-                        "describes a duty, not a result.",
-                    )
+            findings += [
+                content_finding(
+                    hit.rule,
+                    path,
+                    hit.severity,
+                    bullet,
+                    hit.message,
+                    quick_fix=drop_leading_i(bullet)
+                    if hit.rule == "first-person"
+                    else None,
                 )
-
-            words = len(bullet.split())
-            if words > LONG_BULLET_WORDS:
-                findings.append(
-                    content_finding(
-                        "long-bullet",
-                        path,
-                        "info",
-                        bullet,
-                        f"A bullet under {label} runs {words} words. "
-                        "Think about splitting it.",
-                    )
-                )
-            # short-but-not-mangled: the parse lane owns <20-char fragments
-            elif words <= FRAGMENT_MAX_WORDS and len(bullet) >= 20:
-                findings.append(
-                    content_finding(
-                        "fragment-bullet",
-                        path,
-                        "info",
-                        bullet,
-                        f'"{bullet}" under {label} isn\'t a full sentence.',
-                    )
-                )
-
-            if _FIRST_PERSON.search(bullet):
-                findings.append(
-                    content_finding(
-                        "first-person",
-                        path,
-                        "info",
-                        bullet,
-                        f'A bullet under {label} uses "I" or "my".',
-                        quick_fix=drop_leading_i(bullet),
-                    )
-                )
-
+                for hit in line_hits(bullet, "bullet")
+            ]
     return findings
 
 
@@ -322,8 +332,7 @@ def _prose(parsed: ParseResponse) -> list[tuple[str, str]]:
 def _typo_findings(parsed: ParseResponse) -> list[Finding]:
     """One finding per misspelled word, anchored on the word itself: the
     preview marks the first line that contains it."""
-    # a word the candidate lists as a skill is vouched for, however odd
-    known = frozenset(w.lower() for skill in parsed.skills_flat for w in skill.split())
+    known = known_words(parsed.skills_flat)
     findings: dict[str, Finding] = {}
     for path, text in _prose(parsed):
         for word, suggestion in misspellings(text, known):
@@ -347,47 +356,17 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
     summary = (parsed.summary or "").strip()
     if not summary:
         return []
-    findings = []
-    lowered = summary.lower()
-
-    hits = [b for b in SUMMARY_BUZZWORDS if b in lowered]
-    if hits:
-        shown = ", ".join(f'"{h}"' for h in dict.fromkeys(hits))
-        findings.append(
-            content_finding(
-                "summary-buzzword",
-                "summary",
-                "warning",
-                summary,
-                f"Your summary leans on {shown}, words a recruiter can't check.",
-            )
+    return [
+        content_finding(
+            hit.rule,
+            "summary",
+            hit.severity,
+            summary,
+            hit.message,
+            quick_fix=drop_sentence_i(summary) if hit.rule == "first-person" else None,
         )
-
-    words = len(summary.split())
-    if words > LONG_SUMMARY_WORDS:
-        findings.append(
-            content_finding(
-                "summary-length",
-                "summary",
-                "info",
-                summary,
-                f"Your summary runs {words} words. Two or three short "
-                "sentences is the norm.",
-            )
-        )
-
-    if _FIRST_PERSON.search(summary):
-        findings.append(
-            content_finding(
-                "first-person",
-                "summary",
-                "info",
-                summary,
-                'Your summary uses "I" or "my".',
-                quick_fix=drop_sentence_i(summary),
-            )
-        )
-    return findings
+        for hit in line_hits(summary, "summary")
+    ]
 
 
 # --- skills coherence ---------------------------------------------------------
@@ -461,16 +440,11 @@ def skills_section_text(doc: dict[str, Any]) -> str | None:
     return raw_text[start:end]
 
 
-def skills_section_items(doc: dict[str, Any]) -> list[str]:
-    """The candidate's own skills entries, as written, heading excluded:
-    "Languages: Python", "Go", "Docker". Empty when they wrote no skills
-    section; skills the parser inferred from prose never count as listed."""
-    span = _skills_section_span(doc)
-    if span is None:
-        return []
-    raw_text, _, body, end = span
-    items = re.split(r"[\n,;|•·]+", raw_text[body:end])
-    return [item.strip(" :-\t") for item in items if 1 < len(item.strip(" :-\t")) <= 80]
+def split_skill_items(text: str) -> list[str]:
+    """Skills text split into its entries: "Languages: Python, Go" gives
+    "Languages: Python" and "Go"."""
+    items = (item.strip(" :-\t") for item in re.split(r"[\n,;|•·]+", text))
+    return [item for item in items if 1 < len(item) <= 80]
 
 
 def has_own_skills_section(doc: dict[str, Any]) -> bool:

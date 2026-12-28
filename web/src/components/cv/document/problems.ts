@@ -329,22 +329,30 @@ export function transformToProblems(
   return endNotes;
 }
 
+const METRIC_RULES = ["no-metric", "vague-claim", "responsibility-phrasing"];
+
 /* "Is it better now?" — composed from what the line's parse-time rules
    said versus what the re-run says about the rewrite. */
 export function verdictFor(
   priorRules: string[],
   lint: LineLintResponse,
 ): string {
+  // only a rule the one-line check ran can count as fixed; the number
+  // rules are judged by whether the line now has a number in it
   const resolved = priorRules.filter(
-    (rule) => !lint.hits.some((hit) => hit.rule === rule),
+    (rule) =>
+      lint.checked.includes(rule) &&
+      !lint.hits.some((hit) => hit.rule === rule),
   );
-  const wantsMetric = priorRules.some((rule) =>
-    ["no-metric", "vague-claim", "responsibility-phrasing"].includes(rule),
+  const wantsMetric = priorRules.some((rule) => METRIC_RULES.includes(rule));
+  const unchecked = priorRules.filter(
+    (rule) => !lint.checked.includes(rule) && !METRIC_RULES.includes(rule),
   );
   if (lint.hits.length === 0) {
     if (wantsMetric && !lint.has_metric) {
       return "Better. Still no number in it.";
     }
+    if (unchecked.length > 0) return "Saved. We can't re-check this one here.";
     return "Looks good now.";
   }
   const still = lint.hits.map((hit) => hit.message).join(" ");
