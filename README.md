@@ -32,7 +32,7 @@ api/   Python 3.12, FastAPI, Pydantic (deployed on Fly.io)
 - **Checks:** every check is listed in `api/app/rules.py`, and /guide shows the same list. Most are plain Python; three use one batched Haiku call that judges every bullet.
 - **Job match:** one Haiku call classifies the job's asks; code then checks every claim against the CV and drops anything it can't back.
 - **Interview prep:** one more Haiku call, only when you ask, writes questions from the lines the match already backed. Code drops any question that points at a line the match didn't cite.
-- **Pay:** Stack Overflow Developer Survey data, with US states and 52 countries, bundled into the web app. Your current pay never leaves the browser.
+- **Pay:** Stack Overflow Developer Survey data, with US states and 35 countries, bundled into the web app. Your current pay never leaves the browser.
 - **PDF:** the preview and the download come from the same HTML template, rendered with WeasyPrint.
 
 ## Run it yourself

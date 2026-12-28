@@ -119,6 +119,10 @@ const PAY = [
   ],
   ["From your current pay", "Your pay plus 25% to 40%"],
   [
+    "No experience yet",
+    "A first job: the better half of what developers in their first two years earn in your country, no switch raise",
+  ],
+  [
     "US state",
     `Your state's developer pay against the US as a whole, from government wage data: California runs about ${pct(US_STATES.CA.factor)} above, Mississippi about ${pct(US_STATES.MS.factor)} below`,
   ],
@@ -341,7 +345,8 @@ export default function GuidePage() {
           Stack Overflow Developer Survey
         </a>{" "}
         2025 and 2026 (Open Database License), for countries with at least{" "}
-        {MIN_COUNTRY_ANSWERS} answers. US states:{" "}
+        {MIN_COUNTRY_ANSWERS} answers and at least one experience band with{" "}
+        {MIN_PAY_ANSWERS} of its own. US states:{" "}
         <a href="https://www.bls.gov/oes/" className={inlineAction}>
           BLS wage statistics
         </a>{" "}

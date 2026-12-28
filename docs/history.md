@@ -429,6 +429,17 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6w — A first job's pay range; thin countries dropped (2026-12-28)
+
+- With under a year of experience the pay card said "Too early for a
+  range". It now shows a first job's range: from the median to where the
+  top quarter starts for developers in their first two years, with the
+  same state and big-city adjustments and no job-switch raise.
+- Countries where every experience band was scaled from too few answers
+  (none with 30 of its own) are gone: BD, CL, CN, CO, EE, HR, ID, LT, LV,
+  PH, RO, RS, RU, SG, SI, SK, TW. 35 countries remain. Rebuilt from the
+  survey files; no other number moved.
+
 ### 6v — Extraction table, and a sidebar fix in our reader (2026-12-28)
 
 - `docs/extraction-table.md`: Affinda, pdfplumber, our reader and
