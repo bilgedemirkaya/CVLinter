@@ -2,7 +2,7 @@
 
 A CV checker for software engineers. Like ESLint, but for your CV.
 
-**Try it: [cvlinter.com](https://cvlinter.com).** Free, no account, and we don't store your CV. Or open the [sample report](https://cvlinter.com/sample), which comes with a job already matched.
+**Try it: [cvlinter.com](https://cvlinter.com).** Free, no account, and we don't store your CV. Or open the [sample report](https://cvlinter.com/sample).
 
 ## What it does
 

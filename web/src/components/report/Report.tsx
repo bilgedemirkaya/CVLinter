@@ -6,7 +6,6 @@ import {
   exportCV,
   type ParseResponse,
   type Profile,
-  type SampleMatch,
 } from "@/lib/api";
 import {
   ProfileQuestions,
@@ -29,7 +28,6 @@ export function Report({
   onProfileChange,
   profileError,
   onReset,
-  sampleMatch,
 }: {
   filename: string;
   result: ParseResponse;
@@ -37,12 +35,10 @@ export function Report({
   onProfileChange: (next: Profile) => void;
   profileError: string | null;
   onReset: () => void;
-  // /sample opens with a made-up job already matched
-  sampleMatch?: SampleMatch;
 }) {
   const edits = useReportEdits();
   const [editingProfile, setEditingProfile] = useState(false);
-  const [matchOpen, setMatchOpen] = useState(sampleMatch !== undefined);
+  const [matchOpen, setMatchOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const profileText = describeProfile(profile);
@@ -162,7 +158,6 @@ export function Report({
             result={result}
             profile={profile}
             onClose={toggleMatch}
-            sample={sampleMatch}
           />
         </div>
       </div>
