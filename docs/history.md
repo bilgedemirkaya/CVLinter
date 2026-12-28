@@ -429,6 +429,22 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6v — Extraction table, and a sidebar fix in our reader (2026-12-28)
+
+- `docs/extraction-table.md`: Affinda, pdfplumber, our reader and
+  pymupdf4llm scored on three made-up CVs (`docs/extraction/`), built and
+  measured by `api/scripts/extraction_table.py`. 3 Affinda credits, cached.
+- Findings: Affinda kept 6 of 15 bullets whole; plain pdfplumber mixes a
+  sidebar into bullets (1 of 5 whole); spaced-out headings break every text
+  reader; names, accents and contact details survive everywhere.
+- It caught two bugs in our column reading, both on a sidebar that holds
+  the name: a split through the sidebar's top lines also "worked", so the
+  top six lines read across; and a big name beside the first heading put
+  the header boundary through it, dropping "Experience". Now the split with
+  the shallowest header wins, and only lines that end above a column count
+  as header. The 4 real CVs still read as one column.
+- pymupdf4llm is AGPL, so it is never a dependency: `uv run --with`.
+
 ### 6u — Interview prep in job match (2026-12-28, questions/v1)
 
 - After a match, "show likely questions" asks Haiku for questions an

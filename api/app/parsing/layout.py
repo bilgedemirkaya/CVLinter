@@ -98,7 +98,10 @@ def _columns_at(
     # a centered name can sit over one column without crossing the gap: the
     # lines above where the later column starts are the header too
     later = max(min(w["top"] for w in left), min(w["top"] for w in right))
-    above = [w for w in words if w["top"] < later - LINE_TOLERANCE]
+    # only lines that end before it starts: a big name beside the first
+    # heading is part of its column, and a header boundary through that
+    # heading would drop it from both parts of the page
+    above = [w for w in words if w["bottom"] <= later]
     if above and later <= header_limit:
         header_bottom = max(header_bottom, max(w["bottom"] for w in above))
         body = [ln for ln in body if ln[0]["top"] > header_bottom]
@@ -118,19 +121,32 @@ def find_columns(page: Any) -> Columns | None:
     height = max(w["bottom"] for w in words) - top
     width = float(page.width)
 
+    xs = [
+        width * GAP_RANGE[0] + i
+        for i in range(int(width * GAP_RANGE[1] - width * GAP_RANGE[0]) + 1)
+    ]
+    found = {x: _columns_at(x, lines, top, height) for x in xs}
+    splits_at = [c.header_bottom for c in found.values() if c]
+    if not splits_at:
+        return None
+    # A split through a sidebar's top lines also "works": those lines just
+    # become header. Only the splits with the shallowest header are the
+    # real gap; the rest cut into a column (2026-12-28, made-up sidebar CV
+    # read its first six lines across both columns).
+    shallowest = min(splits_at) + LINE_TOLERANCE
+
     # the widest run of positions where a gap splits the page
     best: tuple[float, float] | None = None
     run_start: float | None = None
-    x = width * GAP_RANGE[0]
-    while x <= width * GAP_RANGE[1] + 1:
-        splits = x <= width * GAP_RANGE[1] and _columns_at(x, lines, top, height)
+    for x in [*xs, xs[-1] + 1]:
+        columns = found.get(x)
+        splits = columns is not None and columns.header_bottom <= shallowest
         if splits and run_start is None:
             run_start = x
         elif not splits and run_start is not None:
             if best is None or x - run_start > best[1] - best[0]:
                 best = (run_start, x - 1)
             run_start = None
-        x += 1
     if best is None or best[1] - best[0] < MIN_GAP:
         return None
     return _columns_at((best[0] + best[1]) / 2, lines, top, height)
