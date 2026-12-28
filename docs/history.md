@@ -429,6 +429,19 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6u — Interview prep in job match (2026-12-28, questions/v1)
+
+- After a match, "show likely questions" asks Haiku for questions an
+  interviewer for this job would ask this person: dig-in questions on the
+  lines the job cares about (have/close), and scenario questions for its
+  gaps (listed/missing). Each says what the interviewer is checking.
+- Built to set Cvlinter apart from keyword matchers: questions come from the
+  person's own lines, not a generic list.
+- Code checks every question: a dig-in must cite a line the match already
+  cited for that ask; scenarios only on gaps; at most 4 + 3. No answers are
+  ever written (principle 2).
+- One extra Haiku call, only on click; counts toward the daily AI limit.
+
 ### 6t — Direction debate: misread bullets, honest copy, field changes (2026-12-28, jd-match/v19)
 
 A four-round debate between two agents (an evidence lead and a friend who

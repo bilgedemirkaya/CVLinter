@@ -84,7 +84,7 @@ _PROVIDER = re.compile(
 )
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """The model's text with em dashes turned into commas (UI copy rule)."""
     return text.strip().replace(" \u2014 ", ", ").replace("\u2014", ",")
 
@@ -95,7 +95,7 @@ def _next_step(ask: AskClassification, status: MatchStatus) -> str | None:
     course" was offered for a degree and for mentoring (2026-12-27)."""
     if status == "have":
         return None
-    step = _plain(ask.next_step)[:MAX_STEP_CHARS]
+    step = plain(ask.next_step)[:MAX_STEP_CHARS]
     if not step or WRITING_ADVICE.search(step) or _PROVIDER.search(step):
         return None
     return step
@@ -228,9 +228,9 @@ def resolve(
         }[status]
         similar = _similar(ask, cited) if status == "close" else None
         note = (
-            _plain(ask.note)[:MAX_NOTE_CHARS]
+            plain(ask.note)[:MAX_NOTE_CHARS]
             if status == ask.status
-            else _DOWNGRADE_NOTES.get(status, _plain(ask.note)[:MAX_NOTE_CHARS])
+            else _DOWNGRADE_NOTES.get(status, plain(ask.note)[:MAX_NOTE_CHARS])
         )
         # The model can miss a tool a work line names outright ("CI/CD"
         # filed as skills-only next to a CI/CD pipeline bullet, 2026-12-27).
@@ -283,8 +283,8 @@ def _field_change(change: FieldChange) -> FieldChange | None:
         return None
     return FieldChange(
         is_change=True,
-        from_field=_plain(change.from_field)[:60],
-        to_field=_plain(change.to_field)[:60],
+        from_field=plain(change.from_field)[:60],
+        to_field=plain(change.to_field)[:60],
     )
 
 

@@ -357,6 +357,32 @@ export function matchJob(
   return postJson("/match", { jd_text: jdText, result, fixes, profile });
 }
 
+// Likely interview questions for a finished match: each points at a CV line
+// the job cares about, or sets a scenario for a gap. Never an answer.
+export interface InterviewQuestion {
+  kind: "dig-in" | "scenario";
+  ask: string;
+  question: string;
+  checking: string;
+  line: CVLine | null;
+}
+
+export function interviewQuestions(
+  result: ParseResponse,
+  jdText: string,
+  match: JobMatch,
+  fixes: ApprovedFix[],
+  profile: Profile,
+): Promise<{ questions: InterviewQuestion[] }> {
+  return postJson("/match/questions", {
+    jd_text: jdText,
+    result,
+    asks: match.asks,
+    fixes,
+    profile,
+  });
+}
+
 // What the candidate tells us before the report. Unset means the checks
 // don't assume a level or a role.
 export type Level = "junior" | "mid" | "senior" | "staff";
