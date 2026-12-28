@@ -12,18 +12,23 @@ export DYLD_FALLBACK_LIBRARY_PATH="/opt/homebrew/lib${DYLD_FALLBACK_LIBRARY_PATH
 
 if [[ "$part" == all || "$part" == api ]]; then
   echo "== api"
+  # the files the web reads from the API's rule catalog must be current:
+  # regenerating them must change nothing
+  before=$(cat web/src/data/rules.json web/src/data/sample-report.json | shasum)
   (
     cd api
     uv run pytest -q
     uv run ruff check .
     uv run ruff format --check .
     uv run mypy
-    # the files the web reads from the API's rule catalog must be current
     uv run python scripts/build_rule_catalog.py >/dev/null
     uv run python scripts/build_sample_report.py >/dev/null
   )
-  git diff --exit-code -- web/src/data \
-    || { echo "web/src/data is stale: commit the regenerated files" >&2; exit 1; }
+  after=$(cat web/src/data/rules.json web/src/data/sample-report.json | shasum)
+  if [[ "$before" != "$after" ]]; then
+    echo "web/src/data was stale and has been regenerated: review and commit it" >&2
+    exit 1
+  fi
 fi
 
 if [[ "$part" == all || "$part" == web ]]; then

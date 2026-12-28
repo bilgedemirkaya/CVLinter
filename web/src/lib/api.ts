@@ -64,7 +64,6 @@ export interface Finding {
   severity: "error" | "warning" | "info";
   detected_value: string;
   message: string;
-  why_it_matters: string;
   affects_single_item: boolean;
   // From the server's rule catalog (api/app/rules.py): what a good version
   // of this line looks like.

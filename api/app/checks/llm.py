@@ -92,21 +92,6 @@ _RULE_MESSAGE = {
     "tense-inconsistent": "mixes past and present tense",
 }
 
-_RULE_WHY = {
-    "responsibility-phrasing": (
-        "Recruiters skim for results. A duty reads like a job ad, not "
-        "something you did."
-    ),
-    "vague-claim": (
-        "A claim with no proof reads as filler. A number or a specific "
-        "detail makes it believable."
-    ),
-    "tense-inconsistent": (
-        "Use present tense for your current job and past tense for "
-        "finished work. Mixing them reads as unedited."
-    ),
-}
-
 
 def llm_lint_enabled() -> bool:
     return os.environ.get("CONTENT_LLM", "").lower() in ("1", "true", "yes") and bool(
@@ -180,13 +165,12 @@ def _to_findings(result: LintClassifications, parsed: ParseResponse) -> list[Fin
         findings.append(
             content_finding(
                 c.rule,
-                f"work_experience[{c.role_index}].bullets",
+                f"work_experience[{c.role_index}].bullets[{c.bullet_index}]",
                 RULE_SEVERITY[c.rule],
-                job.bullets[c.bullet_index][:60],
+                job.bullets[c.bullet_index],
                 f"A bullet under {label} {_RULE_MESSAGE[c.rule]}"
                 + (f" ({note})" if note else "")
                 + ".",
-                _RULE_WHY[c.rule],
             )
         )
     return findings

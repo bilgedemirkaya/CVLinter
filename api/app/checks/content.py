@@ -105,7 +105,6 @@ def content_finding(
     severity: Severity,
     detected: Any,
     message: str,
-    why: str,
     *,
     per_item: bool = True,
     quick_fix: QuickFix | None = None,
@@ -118,7 +117,6 @@ def content_finding(
         severity=severity,
         detected_value=str(detected) if detected is not None else "(empty)",
         message=message,
-        why_it_matters=why,
         affects_single_item=per_item,
         quick_fix=quick_fix,
     )
@@ -235,11 +233,14 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
     findings = []
     for i, job in enumerate(parsed.work_experience):
         label = job.employer or job.title or f"role {i + 1}"
-        path = f"work_experience[{i}].bullets"
         if job.is_open_source_credit:
             continue
 
-        for bullet in job.bullets:
+        for j, bullet in enumerate(job.bullets):
+            # the bullet's own index, and its full text as the detected value:
+            # the web finds the line by exact text, so two bullets that open
+            # the same way never get each other's problems
+            path = f"work_experience[{i}].bullets[{j}]"
             lowered = bullet.lower()
             opener = next((w for w in WEAK_OPENERS if lowered.startswith(w)), None)
             if opener:
@@ -248,11 +249,9 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "weak-opener",
                         path,
                         "warning",
-                        bullet[:60],
+                        bullet,
                         f'A bullet under {label} opens with "{opener}". That '
                         "describes a duty, not a result.",
-                        "Recruiters skim for results. Opening with a duty hides "
-                        "yours behind filler.",
                     )
                 )
 
@@ -263,10 +262,9 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "long-bullet",
                         path,
                         "info",
-                        bullet[:60],
+                        bullet,
                         f"A bullet under {label} runs {words} words. "
                         "Think about splitting it.",
-                        "Past a couple of lines, people stop reading a bullet.",
                     )
                 )
             # short-but-not-mangled: the parse lane owns <20-char fragments
@@ -278,7 +276,6 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "info",
                         bullet,
                         f'"{bullet}" under {label} isn\'t a full sentence.',
-                        "It uses up a line without saying what you did.",
                     )
                 )
 
@@ -288,9 +285,8 @@ def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
                         "first-person",
                         path,
                         "info",
-                        bullet[:60],
+                        bullet,
                         f'A bullet under {label} uses "I" or "my".',
-                        'CVs leave out "I" by convention. Writing it reads as unedited.',
                         quick_fix=drop_leading_i(bullet),
                     )
                 )
@@ -339,8 +335,6 @@ def _typo_findings(parsed: ParseResponse) -> list[Finding]:
                 "warning",
                 word,
                 _typo_message(word, suggestion),
-                "A careful reader notices a typo first, and it reads as a CV "
-                "nobody proofread.",
                 quick_fix=typo_quick_fix(word, suggestion),
             )
     return list(findings.values())
@@ -364,10 +358,8 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary-buzzword",
                 "summary",
                 "warning",
-                summary[:60],
+                summary,
                 f"Your summary leans on {shown}, words a recruiter can't check.",
-                "Your summary is the most-read part of your CV. Generic "
-                "adjectives use it up without saying anything.",
             )
         )
 
@@ -378,11 +370,9 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "summary-length",
                 "summary",
                 "info",
-                summary[:60],
+                summary,
                 f"Your summary runs {words} words. Two or three short "
                 "sentences is the norm.",
-                "Recruiters give the summary a few seconds. Past a short "
-                "paragraph, they stop reading.",
             )
         )
 
@@ -392,9 +382,8 @@ def _summary_findings(parsed: ParseResponse) -> list[Finding]:
                 "first-person",
                 "summary",
                 "info",
-                summary[:60],
+                summary,
                 'Your summary uses "I" or "my".',
-                'CVs leave out "I" by convention. Writing it reads as unedited.',
                 quick_fix=drop_sentence_i(summary),
             )
         )
@@ -557,8 +546,6 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 f"Listed in skills but not shown in any bullet: {shown}"
                 + (f" (+{more} more)" if more > 0 else "")
                 + ".",
-                "A recruiter can't trust a skill no job or project shows. The "
-                "best skills sections are backed up by your bullets.",
                 per_item=False,
             )
         )
@@ -625,8 +612,6 @@ def _skills_coherence(doc: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 "info",
                 shown,
                 f"In your bullets but not your skills section: {shown}.",
-                "Recruiters usually search the skills section, so a tool "
-                "that only appears in a sentence can be missed.",
                 per_item=False,
             )
         )
@@ -646,8 +631,6 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
                 "info",
                 "two-column layout",
                 "Your CV appears to use a two-column layout.",
-                "Some hiring software reads two columns fine and some mixes "
-                "them up. One column is the safe choice.",
                 per_item=False,
             )
         )
