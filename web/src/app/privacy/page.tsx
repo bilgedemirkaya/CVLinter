@@ -82,14 +82,16 @@ export default function PrivacyPage() {
 
         <Service name="Anthropic" role="AI checks">
           <p>
-            Three things send text to Anthropic&apos;s Claude AI. Our backup
+            Four things send text to Anthropic&apos;s Claude AI. Our backup
             reader, only when Affinda can&apos;t answer or today&apos;s limit is
             used up, sends your CV&apos;s text to be sorted into fields. The
             writing checks send your bullets and summary, and the AI only labels
             them (for example &quot;describes a duty, not a result&quot;). Job
             match sends the job post you paste along with your CV&apos;s lines,
             and the AI only sorts the post&apos;s asks and points at your lines.
-            Neither can send back rewritten text. Anthropic does not train its
+            Interview prep, only when you ask for it, sends the same post and
+            lines, and the AI writes questions an interviewer might ask. None of
+            them can send back rewritten CV text. Anthropic does not train its
             models on this data, and deletes it within 30 days.
           </p>
         </Service>

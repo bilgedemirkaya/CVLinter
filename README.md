@@ -64,6 +64,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Project context and design rules are in 
 
 CVs are personal data. The live site keeps them in memory only, never on disk, and logs only counts of which checks fired. See [cvlinter.com/privacy](https://cvlinter.com/privacy).
 
+## Support
+
+Cvlinter is free. The AI calls cost a little each, so if it helped, you can [buy me a coffee](https://buymeacoffee.com/bilgedemirkaya).
+
 ## License
 
 [MIT](LICENSE)
