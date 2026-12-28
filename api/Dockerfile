@@ -1,4 +1,4 @@
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # WeasyPrint (PDF export) renders text through Pango; harfbuzz-subset
 # embeds only the glyphs the document uses.
