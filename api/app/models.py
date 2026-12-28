@@ -229,6 +229,7 @@ class PayInputs(BaseModel):
     years_experience: float | None = None
     country_code: str | None = None  # ISO 3166 alpha-2, e.g. "GB"
     city: str | None = None
+    us_state: str | None = None  # two-letter code, only for the US
 
 
 # which parser read the uploaded file

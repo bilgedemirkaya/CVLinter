@@ -131,6 +131,7 @@ class JobFacts(BaseModel):
 
     country_code: str | None = None
     city: str | None = None
+    us_state: str | None = None  # two-letter code, only for US jobs
     years: int | None = None  # stated, or implied by the title's level
     title: str | None = None  # the job's title, as the post writes it
     level: str = ""  # from the title: junior, mid, senior, staff

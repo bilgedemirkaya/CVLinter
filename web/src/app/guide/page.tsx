@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import payTable from "@/data/pay-table.json";
 import rules from "@/data/rules.json";
 import { inlineAction } from "@/components/ui/styles";
 
@@ -19,6 +20,10 @@ export const metadata: Metadata = {
 
 // Mirrors MIN_ANSWERS in api/scripts/build_pay_table.py.
 const MIN_PAY_ANSWERS = 30;
+const MIN_COUNTRY_ANSWERS = 40;
+const US_STATES = payTable.countries.US.states;
+// a state's factor as a distance from the national level: 1.28 -> "28%"
+const pct = (factor: number) => `${Math.round(Math.abs(factor - 1) * 100)}%`;
 
 // How the rule list labels its two kinds of check.
 const KIND_LABEL: Record<string, string> = {
@@ -113,7 +118,15 @@ const PAY = [
     "Top quarter of developers in your country with your years, up to +40%",
   ],
   ["From your current pay", "Your pay plus 25% to 40%"],
+  [
+    "US state",
+    `Your state's developer pay against the US as a whole, from government wage data: California runs about ${pct(US_STATES.CA.factor)} above, Mississippi about ${pct(US_STATES.MS.factor)} below`,
+  ],
   ["Big city", "London, Berlin, New York and similar add 10% to 15%"],
+  [
+    "Few answers",
+    `Under ${MIN_PAY_ANSWERS} answers for your years: your country's answers across all years, scaled by how pay grows with experience in countries that have more`,
+  ],
   [
     "Türkiye",
     "ASELSAN's 2026 engineer pay scale, 16 salaries a year, with private companies taken as 20% higher",
@@ -281,9 +294,13 @@ export default function GuidePage() {
         <a href="https://survey.stackoverflow.co/" className={inlineAction}>
           Stack Overflow Developer Survey
         </a>{" "}
-        2025 and 2026 (Open Database License), shown only when at least{" "}
-        {MIN_PAY_ANSWERS} people answered. The card shows how many answers its
-        range rests on. The switch raise is our rule of thumb.{" "}
+        2025 and 2026 (Open Database License), for countries with at least{" "}
+        {MIN_COUNTRY_ANSWERS} answers. US states:{" "}
+        <a href="https://www.bls.gov/oes/" className={inlineAction}>
+          BLS wage statistics
+        </a>{" "}
+        (public domain). The card shows how many answers its range rests on, and
+        says when it&apos;s estimated. The switch raise is our rule of thumb.{" "}
         <span className="font-medium text-ink">
           Your pay stays in your browser.
         </span>

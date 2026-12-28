@@ -13,6 +13,8 @@ import {
   formatPay,
   isBigCity,
   parsePay,
+  stateName,
+  statesOf,
 } from "@/lib/pay";
 import { inlineAction } from "@/components/ui/styles";
 
@@ -54,14 +56,19 @@ function targetYear(): number {
 }
 
 // The CV's city when it's in the chosen country and counts as big;
-// otherwise the country.
-function placeName(country: string, bigCity: boolean, inputs: PayInputs) {
-  const inCountry = countryInSentence(country);
-  if (!bigCity) return inCountry;
+// otherwise the state (US) or the country.
+function placeName(
+  country: string,
+  state: string,
+  bigCity: boolean,
+  inputs: PayInputs,
+) {
+  const area = state ? stateName(country, state) : countryInSentence(country);
+  if (!bigCity) return area;
   if (inputs.city && inputs.country_code === country) {
     return inputs.city.split(",")[0].trim();
   }
-  return `big cities in ${inCountry}`;
+  return `big cities in ${area}`;
 }
 
 const SORTED_COUNTRIES = [...PAY_COUNTRIES].sort((a, b) =>
@@ -80,6 +87,13 @@ export function PayCheck({
       ? inputs.country_code
       : "";
   const [country, setCountry] = useState(startCountry);
+  // "" is the whole country; the CV's state when it names one we have
+  const cvState = (code: string) =>
+    statesOf(code).some((s) => s.code === inputs.us_state)
+      ? (inputs.us_state ?? "")
+      : "";
+  const [state, setState] = useState(cvState(startCountry));
+  const states = country ? statesOf(country) : [];
   const [years, setYears] = useState(
     Math.max(0, Math.floor(inputs.years_experience ?? 0)),
   );
@@ -89,7 +103,7 @@ export function PayCheck({
   const currentPay = parsePay(payText);
   const currency = country ? currencyOf(country) : null;
   const estimate = country
-    ? estimatePay({ country, years, bigCity, currentPay })
+    ? estimatePay({ country, state: state || null, years, bigCity, currentPay })
     : null;
 
   return (
@@ -123,7 +137,7 @@ export function PayCheck({
             </p>
             <p className="mt-1 text-sm text-ink-soft">
               {LEVEL_NAME[levelFor(level, years)]} roles in{" "}
-              {placeName(country, bigCity, inputs)}, {targetYear()}.
+              {placeName(country, state, bigCity, inputs)}, {targetYear()}.
             </p>
           </>
         )}
@@ -136,6 +150,7 @@ export function PayCheck({
             value={country}
             onChange={(e) => {
               setCountry(e.target.value);
+              setState(cvState(e.target.value));
               setBigCity(isBigCity(e.target.value, inputs.city));
             }}
             className={FIELD}
@@ -148,6 +163,24 @@ export function PayCheck({
             ))}
           </select>
         </label>
+
+        {states.length > 0 && (
+          <label className="flex items-center gap-2">
+            State
+            <select
+              value={state}
+              onChange={(e) => setState(e.target.value)}
+              className={FIELD}
+            >
+              <option value="">whole country</option>
+              {states.map((s) => (
+                <option key={s.code} value={s.code}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
 
         <div className="flex items-center gap-2">
           <span id="pay-years">Years</span>
@@ -199,11 +232,11 @@ export function PayCheck({
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
         Base salary only: the top of the market plus a job-switch raise. A rough
         goal, not an offer. Your current pay stays in your browser. Data:{" "}
-        {paySource(country)}
+        {paySource(country, state || null)}
         {estimate?.kind === "estimate" &&
         estimate.basis.from === "survey" &&
         estimate.basis.answers > 0
-          ? `, ${estimate.basis.answers.toLocaleString("en")} answers`
+          ? `, ${estimate.basis.estimated ? "estimated from " : ""}${estimate.basis.answers.toLocaleString("en")} answers`
           : ""}
         .{" "}
         <Link href="/guide#pay" className={inlineAction}>

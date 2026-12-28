@@ -1,33 +1,40 @@
 {
  "source": "Stack Overflow Developer Survey 2025 and 2026",
  "license": "ODbL 1.0",
+ "curve": {
+  "0-2": 0.56,
+  "3-5": 0.75,
+  "6-9": 0.96,
+  "10-14": 1.15,
+  "15+": 1.17
+ },
  "countries": {
   "US": {
    "currency": "USD",
    "bands": {
     "0-2": {
      "range": [
-      68000,
+      70000,
       90000,
-      115000
+      116000
      ],
-     "answers": 281
+     "answers": 273
     },
     "3-5": {
      "range": [
-      81000,
-      103000,
-      135000
+      82000,
+      105000,
+      138000
      ],
-     "answers": 575
+     "answers": 558
     },
     "6-9": {
      "range": [
-      108000,
+      110000,
       140000,
       185000
      ],
-     "answers": 847
+     "answers": 836
     },
     "10-14": {
      "range": [
@@ -35,52 +42,255 @@
       165000,
       205000
      ],
-     "answers": 1026
+     "answers": 1005
     },
     "15+": {
      "range": [
-      130000,
+      131000,
       165000,
       210000
      ],
-     "answers": 2287
+     "answers": 2252
     }
-   }
+   },
+   "states": {
+    "AL": {
+     "name": "Alabama",
+     "factor": 0.9
+    },
+    "AR": {
+     "name": "Arkansas",
+     "factor": 0.77
+    },
+    "AZ": {
+     "name": "Arizona",
+     "factor": 0.95
+    },
+    "CA": {
+     "name": "California",
+     "factor": 1.28
+    },
+    "CO": {
+     "name": "Colorado",
+     "factor": 1.02
+    },
+    "CT": {
+     "name": "Connecticut",
+     "factor": 0.99
+    },
+    "DC": {
+     "name": "Washington, D.C.",
+     "factor": 1.01
+    },
+    "DE": {
+     "name": "Delaware",
+     "factor": 0.98
+    },
+    "FL": {
+     "name": "Florida",
+     "factor": 0.96
+    },
+    "GA": {
+     "name": "Georgia",
+     "factor": 0.96
+    },
+    "HI": {
+     "name": "Hawaii",
+     "factor": 0.91
+    },
+    "IA": {
+     "name": "Iowa",
+     "factor": 0.84
+    },
+    "ID": {
+     "name": "Idaho",
+     "factor": 0.97
+    },
+    "IL": {
+     "name": "Illinois",
+     "factor": 0.97
+    },
+    "IN": {
+     "name": "Indiana",
+     "factor": 0.78
+    },
+    "KS": {
+     "name": "Kansas",
+     "factor": 0.83
+    },
+    "KY": {
+     "name": "Kentucky",
+     "factor": 0.8
+    },
+    "LA": {
+     "name": "Louisiana",
+     "factor": 0.76
+    },
+    "MA": {
+     "name": "Massachusetts",
+     "factor": 1.21
+    },
+    "MD": {
+     "name": "Maryland",
+     "factor": 1.02
+    },
+    "ME": {
+     "name": "Maine",
+     "factor": 0.91
+    },
+    "MI": {
+     "name": "Michigan",
+     "factor": 0.92
+    },
+    "MN": {
+     "name": "Minnesota",
+     "factor": 0.96
+    },
+    "MO": {
+     "name": "Missouri",
+     "factor": 0.93
+    },
+    "MS": {
+     "name": "Mississippi",
+     "factor": 0.7
+    },
+    "MT": {
+     "name": "Montana",
+     "factor": 0.9
+    },
+    "NC": {
+     "name": "North Carolina",
+     "factor": 0.99
+    },
+    "ND": {
+     "name": "North Dakota",
+     "factor": 0.78
+    },
+    "NE": {
+     "name": "Nebraska",
+     "factor": 0.82
+    },
+    "NH": {
+     "name": "New Hampshire",
+     "factor": 1.03
+    },
+    "NJ": {
+     "name": "New Jersey",
+     "factor": 1.0
+    },
+    "NM": {
+     "name": "New Mexico",
+     "factor": 0.92
+    },
+    "NV": {
+     "name": "Nevada",
+     "factor": 0.95
+    },
+    "NY": {
+     "name": "New York",
+     "factor": 1.22
+    },
+    "OH": {
+     "name": "Ohio",
+     "factor": 0.84
+    },
+    "OK": {
+     "name": "Oklahoma",
+     "factor": 0.87
+    },
+    "OR": {
+     "name": "Oregon",
+     "factor": 1.05
+    },
+    "PA": {
+     "name": "Pennsylvania",
+     "factor": 0.93
+    },
+    "RI": {
+     "name": "Rhode Island",
+     "factor": 0.96
+    },
+    "SC": {
+     "name": "South Carolina",
+     "factor": 0.95
+    },
+    "SD": {
+     "name": "South Dakota",
+     "factor": 0.71
+    },
+    "TN": {
+     "name": "Tennessee",
+     "factor": 0.9
+    },
+    "TX": {
+     "name": "Texas",
+     "factor": 0.97
+    },
+    "UT": {
+     "name": "Utah",
+     "factor": 0.95
+    },
+    "VA": {
+     "name": "Virginia",
+     "factor": 1.0
+    },
+    "VT": {
+     "name": "Vermont",
+     "factor": 0.92
+    },
+    "WA": {
+     "name": "Washington",
+     "factor": 1.22
+    },
+    "WI": {
+     "name": "Wisconsin",
+     "factor": 0.9
+    },
+    "WV": {
+     "name": "West Virginia",
+     "factor": 0.89
+    },
+    "WY": {
+     "name": "Wyoming",
+     "factor": 0.85
+    }
+   },
+   "state_source": "BLS wage statistics, May 2025"
   },
   "DE": {
    "currency": "EUR",
    "bands": {
     "0-2": {
      "range": [
-      32000,
+      36000,
       48000,
-      56000
+      58000
      ],
-     "answers": 137
+     "answers": 132
     },
     "3-5": {
      "range": [
       45000,
-      56000,
-      68000
+      57000,
+      69000
      ],
-     "answers": 321
+     "answers": 310
     },
     "6-9": {
      "range": [
-      55000,
-      67000,
+      56000,
+      68000,
       80000
      ],
-     "answers": 430
+     "answers": 415
     },
     "10-14": {
      "range": [
-      64000,
+      65000,
       80000,
       92000
      ],
-     "answers": 514
+     "answers": 505
     },
     "15+": {
      "range": [
@@ -88,7 +298,7 @@
       80000,
       95000
      ],
-     "answers": 668
+     "answers": 654
     }
    }
   },
@@ -98,18 +308,18 @@
     "0-2": {
      "range": [
       30000,
-      35000,
-      44000
+      36000,
+      45000
      ],
-     "answers": 83
+     "answers": 82
     },
     "3-5": {
      "range": [
       40000,
-      49000,
-      65000
+      50000,
+      66000
      ],
-     "answers": 175
+     "answers": 173
     },
     "6-9": {
      "range": [
@@ -117,15 +327,15 @@
       64000,
       85000
      ],
-     "answers": 228
+     "answers": 225
     },
     "10-14": {
      "range": [
       60000,
-      75000,
+      76000,
       100000
      ],
-     "answers": 317
+     "answers": 316
     },
     "15+": {
      "range": [
@@ -133,7 +343,7 @@
       73000,
       95000
      ],
-     "answers": 652
+     "answers": 641
     }
    }
   },
@@ -142,43 +352,43 @@
    "bands": {
     "0-2": {
      "range": [
-      300000,
-      500000,
-      948000
+      400000,
+      600000,
+      1105000
      ],
-     "answers": 228
+     "answers": 190
     },
     "3-5": {
      "range": [
-      500000,
-      900000,
-      1800000
+      700000,
+      1100000,
+      1900000
      ],
-     "answers": 338
+     "answers": 281
     },
     "6-9": {
      "range": [
-      1103000,
-      2200000,
-      3475000
+      1400000,
+      2300000,
+      3500000
      ],
-     "answers": 224
+     "answers": 191
     },
     "10-14": {
      "range": [
-      1340000,
-      2700000,
-      4500000
+      1534000,
+      2850000,
+      4400000
      ],
-     "answers": 214
+     "answers": 180
     },
     "15+": {
      "range": [
-      1375000,
+      2450000,
       3500000,
-      5000000
+      4900000
      ],
-     "answers": 71
+     "answers": 57
     }
    }
   },
@@ -187,19 +397,19 @@
    "bands": {
     "0-2": {
      "range": [
-      30000,
+      32000,
       38000,
       42000
      ],
-     "answers": 61
+     "answers": 57
     },
     "3-5": {
      "range": [
-      36000,
+      37000,
       42000,
-      50000
+      51000
      ],
-     "answers": 161
+     "answers": 157
     },
     "6-9": {
      "range": [
@@ -215,15 +425,15 @@
       60000,
       70000
      ],
-     "answers": 186
+     "answers": 183
     },
     "15+": {
      "range": [
-      50000,
+      52000,
       65000,
       85000
      ],
-     "answers": 292
+     "answers": 285
     }
    }
   },
@@ -241,34 +451,34 @@
     "3-5": {
      "range": [
       80000,
-      95000,
-      120000
+      94000,
+      118000
      ],
-     "answers": 131
+     "answers": 130
     },
     "6-9": {
      "range": [
       90000,
       110000,
-      155000
+      158000
      ],
-     "answers": 129
+     "answers": 128
     },
     "10-14": {
      "range": [
-      117000,
+      118000,
       150000,
       200000
      ],
-     "answers": 189
+     "answers": 187
     },
     "15+": {
      "range": [
-      105000,
-      133000,
-      180000
+      110000,
+      139000,
+      185000
      ],
-     "answers": 396
+     "answers": 383
     }
    }
   },
@@ -279,9 +489,9 @@
      "range": [
       36000,
       42000,
-      54000
+      56000
      ],
-     "answers": 41
+     "answers": 39
     },
     "3-5": {
      "range": [
@@ -289,44 +499,53 @@
       50000,
       59000
      ],
-     "answers": 96
+     "answers": 93
     },
     "6-9": {
      "range": [
-      51000,
-      61000,
+      52000,
+      62000,
       75000
      ],
-     "answers": 121
+     "answers": 120
     },
     "10-14": {
      "range": [
       60000,
-      74000,
+      75000,
       90000
      ],
-     "answers": 150
+     "answers": 143
     },
     "15+": {
      "range": [
-      62000,
-      78000,
+      64000,
+      80000,
       100000
      ],
-     "answers": 222
+     "answers": 215
     }
    }
   },
   "AU": {
    "currency": "AUD",
    "bands": {
+    "0-2": {
+     "range": [
+      67000,
+      78000,
+      93000
+     ],
+     "answers": 57,
+     "estimated": true
+    },
     "3-5": {
      "range": [
       90000,
       105000,
-      128000
+      124000
      ],
-     "answers": 58
+     "answers": 57
     },
     "6-9": {
      "range": [
@@ -338,19 +557,19 @@
     },
     "10-14": {
      "range": [
-      125000,
+      126000,
       150000,
       180000
      ],
-     "answers": 86
+     "answers": 85
     },
     "15+": {
      "range": [
-      134000,
-      165000,
-      200000
+      135000,
+      166000,
+      199000
      ],
-     "answers": 273
+     "answers": 270
     }
    }
   },
@@ -359,19 +578,19 @@
    "bands": {
     "0-2": {
      "range": [
-      23000,
-      27000,
+      24000,
+      28000,
       31000
      ],
-     "answers": 35
+     "answers": 33
     },
     "3-5": {
      "range": [
       26000,
       32000,
-      38000
+      40000
      ],
-     "answers": 111
+     "answers": 108
     },
     "6-9": {
      "range": [
@@ -387,7 +606,7 @@
       45000,
       55000
      ],
-     "answers": 81
+     "answers": 79
     },
     "15+": {
      "range": [
@@ -395,7 +614,7 @@
       45000,
       60000
      ],
-     "answers": 170
+     "answers": 167
     }
    }
   },
@@ -404,43 +623,43 @@
    "bands": {
     "0-2": {
      "range": [
-      22000,
-      42000,
-      72000
+      34000,
+      60000,
+      79000
      ],
-     "answers": 46
+     "answers": 34
     },
     "3-5": {
      "range": [
-      48000,
-      75000,
-      130000
+      60000,
+      88000,
+      138000
      ],
-     "answers": 98
+     "answers": 88
     },
     "6-9": {
      "range": [
-      100000,
-      191000,
+      119000,
+      200000,
       240000
      ],
-     "answers": 80
+     "answers": 75
     },
     "10-14": {
      "range": [
-      119000,
-      192000,
-      305000
+      125000,
+      200000,
+      319000
      ],
-     "answers": 94
+     "answers": 87
     },
     "15+": {
      "range": [
-      135000,
-      220000,
-      315000
+      150000,
+      229000,
+      300000
      ],
-     "answers": 175
+     "answers": 158
     }
    }
   },
@@ -449,43 +668,43 @@
    "bands": {
     "0-2": {
      "range": [
-      49000,
-      81000,
-      117000
+      66000,
+      102000,
+      120000
      ],
-     "answers": 41
+     "answers": 33
     },
     "3-5": {
      "range": [
-      113000,
-      145000,
-      200000
+      118000,
+      149000,
+      204000
      ],
-     "answers": 126
+     "answers": 122
     },
     "6-9": {
      "range": [
-      155000,
-      233000,
-      310000
+      190000,
+      240000,
+      320000
      ],
-     "answers": 97
+     "answers": 87
     },
     "10-14": {
      "range": [
-      180000,
-      240000,
-      312000
+      200000,
+      250000,
+      321000
      ],
-     "answers": 103
+     "answers": 97
     },
     "15+": {
      "range": [
-      188000,
-      240000,
-      352000
+      200000,
+      273000,
+      360000
      ],
-     "answers": 114
+     "answers": 102
     }
    }
   },
@@ -494,11 +713,11 @@
    "bands": {
     "0-2": {
      "range": [
-      20000,
-      23000,
+      21000,
+      24000,
       30000
      ],
-     "answers": 37
+     "answers": 35
     },
     "3-5": {
      "range": [
@@ -510,93 +729,111 @@
     },
     "6-9": {
      "range": [
-      37000,
+      38000,
       50000,
-      70000
+      68000
      ],
-     "answers": 88
+     "answers": 86
     },
     "10-14": {
      "range": [
-      52000,
+      55000,
       65000,
-      79000
+      80000
      ],
-     "answers": 106
+     "answers": 103
     },
     "15+": {
      "range": [
-      45000,
-      60000,
+      50000,
+      62000,
       80000
      ],
-     "answers": 178
+     "answers": 172
     }
    }
   },
   "SE": {
    "currency": "SEK",
    "bands": {
+    "0-2": {
+     "range": [
+      381000,
+      412000,
+      466000
+     ],
+     "answers": 47,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      502000,
+      510000,
       552000,
       624000
      ],
-     "answers": 48
+     "answers": 47
     },
     "6-9": {
      "range": [
-      564000,
-      650000,
-      740000
+      577000,
+      660000,
+      757000
      ],
-     "answers": 85
+     "answers": 80
     },
     "10-14": {
      "range": [
-      605000,
-      708000,
+      621000,
+      720000,
       816000
      ],
-     "answers": 104
+     "answers": 100
     },
     "15+": {
      "range": [
-      622000,
-      717000,
-      822000
+      629000,
+      720000,
+      830000
      ],
-     "answers": 192
+     "answers": 187
     }
    }
   },
   "CH": {
    "currency": "CHF",
    "bands": {
+    "0-2": {
+     "range": [
+      60000,
+      69000,
+      82000
+     ],
+     "answers": 54,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      72000,
-      90000,
-      106000
+      80000,
+      92000,
+      110000
      ],
-     "answers": 58
+     "answers": 54
     },
     "6-9": {
      "range": [
-      86000,
-      104000,
+      87000,
+      105000,
       120000
      ],
-     "answers": 84
+     "answers": 83
     },
     "10-14": {
      "range": [
-      95000,
+      96000,
       111000,
       130000
      ],
-     "answers": 84
+     "answers": 83
     },
     "15+": {
      "range": [
@@ -604,36 +841,45 @@
       125000,
       142000
      ],
-     "answers": 156
+     "answers": 155
     }
    }
   },
   "AT": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      28000,
+      37000,
+      45000
+     ],
+     "answers": 44,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      35000,
+      38000,
       50000,
       60000
      ],
-     "answers": 47
+     "answers": 44
     },
     "6-9": {
      "range": [
-      54000,
+      55000,
       65000,
-      75000
+      76000
      ],
-     "answers": 51
+     "answers": 49
     },
     "10-14": {
      "range": [
       60000,
       70000,
-      87000
+      88000
      ],
-     "answers": 65
+     "answers": 64
     },
     "15+": {
      "range": [
@@ -648,43 +894,61 @@
   "CZ": {
    "currency": "CZK",
    "bands": {
+    "0-2": {
+     "range": [
+      549000,
+      620000,
+      750000
+     ],
+     "answers": 38,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      695000,
-      818000,
-      1000000
+      735000,
+      830000,
+      1005000
      ],
-     "answers": 42
+     "answers": 38
     },
     "6-9": {
      "range": [
-      870000,
-      1230000,
+      894000,
+      1250000,
       1500000
      ],
-     "answers": 55
+     "answers": 53
     },
     "10-14": {
      "range": [
-      1040000,
-      1451000,
+      1090000,
+      1500000,
       2000000
      ],
-     "answers": 88
+     "answers": 81
     },
     "15+": {
      "range": [
-      962000,
-      1420000,
-      1850000
+      1134000,
+      1500000,
+      1942000
      ],
-     "answers": 68
+     "answers": 61
     }
    }
   },
   "PT": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      17000,
+      27000,
+      36000
+     ],
+     "answers": 39,
+     "estimated": true
+    },
     "3-5": {
      "range": [
       23000,
@@ -699,7 +963,7 @@
       50000,
       62000
      ],
-     "answers": 50
+     "answers": 48
     },
     "10-14": {
      "range": [
@@ -711,54 +975,72 @@
     },
     "15+": {
      "range": [
-      40000,
+      41000,
       60000,
       80000
      ],
-     "answers": 67
+     "answers": 65
     }
    }
   },
   "DK": {
    "currency": "DKK",
    "bands": {
+    "0-2": {
+     "range": [
+      338000,
+      411000,
+      448000
+     ],
+     "answers": 45,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      450000,
-      540000,
+      453000,
+      550000,
       600000
      ],
-     "answers": 47
+     "answers": 45
     },
     "6-9": {
      "range": [
-      553000,
-      627000,
+      594000,
+      635000,
       734000
      ],
-     "answers": 49
+     "answers": 45
     },
     "10-14": {
      "range": [
-      630000,
+      632000,
       720000,
-      855000
+      852000
      ],
-     "answers": 35
+     "answers": 33
     },
     "15+": {
      "range": [
-      596000,
-      747000,
-      900000
+      660000,
+      786000,
+      940000
      ],
-     "answers": 76
+     "answers": 67
     }
    }
   },
   "NO": {
    "currency": "NOK",
    "bands": {
+    "0-2": {
+     "range": [
+      511000,
+      567000,
+      597000
+     ],
+     "answers": 31,
+     "estimated": true
+    },
     "3-5": {
      "range": [
       685000,
@@ -769,11 +1051,11 @@
     },
     "6-9": {
      "range": [
-      865000,
+      890000,
       950000,
       1100000
      ],
-     "answers": 37
+     "answers": 35
     },
     "10-14": {
      "range": [
@@ -796,13 +1078,22 @@
   "BE": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      30000,
+      36000,
+      39000
+     ],
+     "answers": 38,
+     "estimated": true
+    },
     "3-5": {
      "range": [
       40000,
       48000,
       52000
      ],
-     "answers": 39
+     "answers": 38
     },
     "6-9": {
      "range": [
@@ -816,144 +1107,272 @@
      "range": [
       50000,
       65000,
-      71000
+      72000
      ],
-     "answers": 42
+     "answers": 41
     },
     "15+": {
      "range": [
       60000,
-      70000,
+      69000,
       80000
      ],
-     "answers": 53
+     "answers": 52
     }
    }
   },
   "FI": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      30000,
+      35000,
+      41000
+     ],
+     "answers": 36,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      41000,
+      47000,
+      55000
+     ],
+     "answers": 36,
+     "estimated": true
+    },
     "6-9": {
      "range": [
-      47000,
-      58000,
+      52000,
+      60000,
       70000
      ],
-     "answers": 42
+     "answers": 36
     },
     "10-14": {
      "range": [
-      50000,
+      62000,
       72000,
-      80000
+      84000
      ],
-     "answers": 31
+     "answers": 36,
+     "estimated": true
     },
     "15+": {
      "range": [
-      60000,
-      77000,
+      62000,
+      79000,
       90000
      ],
-     "answers": 70
+     "answers": 67
     }
    }
   },
   "NZ": {
    "currency": "NZD",
    "bands": {
-    "15+": {
+    "0-2": {
      "range": [
+      59000,
+      72000,
+      90000
+     ],
+     "answers": 82,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      79000,
+      96000,
+      121000
+     ],
+     "answers": 82,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      102000,
       123000,
-      150000,
+      154000
+     ],
+     "answers": 82,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      122000,
+      147000,
       185000
      ],
-     "answers": 83
+     "answers": 82,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      124000,
+      150000,
+      188000
+     ],
+     "answers": 82
     }
    }
   },
   "ZA": {
    "currency": "ZAR",
    "bands": {
+    "0-2": {
+     "range": [
+      391000,
+      536000,
+      665000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      523000,
+      717000,
+      890000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      669000,
+      918000,
+      1139000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
     "10-14": {
      "range": [
-      764000,
-      1092000,
-      1224000
+      802000,
+      1100000,
+      1365000
      ],
-     "answers": 35
+     "answers": 30
     },
     "15+": {
      "range": [
-      723000,
-      1058000,
-      1305000
+      986000,
+      1100000,
+      1345000
      ],
-     "answers": 58
+     "answers": 52
     }
    }
   },
   "IL": {
    "currency": "ILS",
    "bands": {
+    "0-2": {
+     "range": [
+      187000,
+      234000,
+      291000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      251000,
+      313000,
+      389000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      321000,
+      401000,
+      498000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
     "10-14": {
      "range": [
-      366000,
-      462000,
-      574000
+      385000,
+      480000,
+      597000
      ],
-     "answers": 36
+     "answers": 33
     },
     "15+": {
      "range": [
-      360000,
-      488000,
+      417000,
+      500000,
       600000
      ],
-     "answers": 73
+     "answers": 66
     }
    }
   },
   "MX": {
    "currency": "MXN",
    "bands": {
+    "0-2": {
+     "range": [
+      237000,
+      373000,
+      566000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
     "3-5": {
      "range": [
-      259000,
-      485000,
-      714000
+      318000,
+      500000,
+      758000
      ],
-     "answers": 38
+     "answers": 33
     },
     "6-9": {
      "range": [
-      324000,
-      520000,
-      1100000
+      407000,
+      640000,
+      970000
      ],
-     "answers": 31
+     "answers": 33,
+     "estimated": true
     },
     "10-14": {
      "range": [
-      500000,
-      850000,
-      1222000
+      600000,
+      900000,
+      1270000
      ],
-     "answers": 36
+     "answers": 32
     },
     "15+": {
      "range": [
-      402000,
-      720000,
-      1175000
+      456000,
+      750000,
+      1250000
      ],
-     "answers": 37
+     "answers": 35
     }
    }
   },
   "GR": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      13000,
+      19000,
+      26000
+     ],
+     "answers": 38,
+     "estimated": true
+    },
     "3-5": {
      "range": [
       18000,
@@ -965,10 +1384,19 @@
     "6-9": {
      "range": [
       30000,
-      38000,
-      52000
+      40000,
+      53000
      ],
-     "answers": 34
+     "answers": 33
+    },
+    "10-14": {
+     "range": [
+      36000,
+      48000,
+      63000
+     ],
+     "answers": 33,
+     "estimated": true
     },
     "15+": {
      "range": [
@@ -976,42 +1404,87 @@
       45000,
       60000
      ],
-     "answers": 39
+     "answers": 38
     }
    }
   },
   "HU": {
    "currency": "HUF",
    "bands": {
+    "0-2": {
+     "range": [
+      7292000,
+      9112000,
+      11521000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      9766000,
+      12203000,
+      15430000
+     ],
+     "answers": 33,
+     "estimated": true
+    },
     "6-9": {
      "range": [
-      11212000,
-      15000000,
-      19008000
+      12500000,
+      15620000,
+      19750000
      ],
-     "answers": 36
+     "answers": 33
     },
     "10-14": {
      "range": [
-      11000000,
-      19200000,
-      27200000
+      13000000,
+      21600000,
+      27391000
      ],
-     "answers": 35
+     "answers": 31
     },
     "15+": {
      "range": [
-      12600000,
-      20700000,
-      27000000
+      12900000,
+      20850000,
+      27250000
      ],
-     "answers": 43
+     "answers": 42
     }
    }
   },
   "IE": {
    "currency": "EUR",
    "bands": {
+    "0-2": {
+     "range": [
+      45000,
+      49000,
+      62000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      60000,
+      65000,
+      83000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      77000,
+      83000,
+      107000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
     "10-14": {
      "range": [
       92000,
@@ -1022,53 +1495,1149 @@
     },
     "15+": {
      "range": [
-      86000,
-      102000,
-      124000
+      90000,
+      105000,
+      125000
      ],
-     "answers": 68
+     "answers": 67
     }
    }
   },
   "RO": {
    "currency": "RON",
    "bands": {
+    "0-2": {
+     "range": [
+      82000,
+      134000,
+      184000
+     ],
+     "answers": 109,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      110000,
+      180000,
+      247000
+     ],
+     "answers": 109,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      141000,
+      230000,
+      316000
+     ],
+     "answers": 109,
+     "estimated": true
+    },
     "10-14": {
      "range": [
-      163000,
-      242000,
-      341000
+      169000,
+      276000,
+      378000
      ],
-     "answers": 30
+     "answers": 109,
+     "estimated": true
     },
     "15+": {
      "range": [
-      232000,
-      300000,
-      360000
+      172000,
+      281000,
+      385000
      ],
-     "answers": 31
+     "answers": 109,
+     "estimated": true
     }
    }
   },
   "JP": {
    "currency": "JPY",
    "bands": {
+    "0-2": {
+     "range": [
+      3299000,
+      4870000,
+      6817000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      4418000,
+      6522000,
+      9130000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      5656000,
+      8348000,
+      11687000
+     ],
+     "answers": 32,
+     "estimated": true
+    },
     "10-14": {
      "range": [
-      6225000,
-      9500000,
+      6775000,
+      10000000,
       14000000
      ],
-     "answers": 34
+     "answers": 32
     },
     "15+": {
      "range": [
       6500000,
       9700000,
-      13500000
+      13000000
      ],
-     "answers": 33
+     "answers": 31
+    }
+   }
+  },
+  "UA": {
+   "currency": "USD",
+   "bands": {
+    "0-2": {
+     "range": [
+      10000,
+      14000,
+      21000
+     ],
+     "answers": 58
+    },
+    "3-5": {
+     "range": [
+      23000,
+      33000,
+      42000
+     ],
+     "answers": 156
+    },
+    "6-9": {
+     "range": [
+      30000,
+      47000,
+      65000
+     ],
+     "answers": 125
+    },
+    "10-14": {
+     "range": [
+      38000,
+      58000,
+      72000
+     ],
+     "answers": 86
+    },
+    "15+": {
+     "range": [
+      34000,
+      54000,
+      75000
+     ],
+     "answers": 66
+    }
+   }
+  },
+  "AR": {
+   "currency": "USD",
+   "bands": {
+    "0-2": {
+     "range": [
+      19000,
+      28000,
+      40000
+     ],
+     "answers": 40,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      25000,
+      37000,
+      54000
+     ],
+     "answers": 40,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      32000,
+      48000,
+      69000
+     ],
+     "answers": 40,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      38000,
+      57000,
+      83000
+     ],
+     "answers": 40,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      39000,
+      58000,
+      84000
+     ],
+     "answers": 40
+    }
+   }
+  },
+  "BG": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      23000,
+      27000,
+      34000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      31000,
+      37000,
+      45000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      40000,
+      47000,
+      58000
+     ],
+     "answers": 30
+    },
+    "10-14": {
+     "range": [
+      48000,
+      56000,
+      69000
+     ],
+     "answers": 30,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      40000,
+      58000,
+      77000
+     ],
+     "answers": 52
+    }
+   }
+  },
+  "RU": {
+   "currency": "RUB",
+   "bands": {
+    "0-2": {
+     "range": [
+      1046000,
+      1908000,
+      2800000
+     ],
+     "answers": 106,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      1401000,
+      2556000,
+      3750000
+     ],
+     "answers": 106,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      1793000,
+      3272000,
+      4800000
+     ],
+     "answers": 106,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      2148000,
+      3919000,
+      5750000
+     ],
+     "answers": 106,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      2186000,
+      3987000,
+      5850000
+     ],
+     "answers": 106,
+     "estimated": true
+    }
+   }
+  },
+  "PK": {
+   "currency": "PKR",
+   "bands": {
+    "0-2": {
+     "range": [
+      1165000,
+      1792000,
+      2688000
+     ],
+     "answers": 39,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      1560000,
+      2400000,
+      3600000
+     ],
+     "answers": 39
+    },
+    "6-9": {
+     "range": [
+      1997000,
+      3072000,
+      4608000
+     ],
+     "answers": 39,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      2392000,
+      3680000,
+      5520000
+     ],
+     "answers": 39,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      2434000,
+      3744000,
+      5616000
+     ],
+     "answers": 39,
+     "estimated": true
+    }
+   }
+  },
+  "CN": {
+   "currency": "CNY",
+   "bands": {
+    "0-2": {
+     "range": [
+      87000,
+      168000,
+      280000
+     ],
+     "answers": 90,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      117000,
+      225000,
+      375000
+     ],
+     "answers": 90,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      150000,
+      288000,
+      480000
+     ],
+     "answers": 90,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      179000,
+      345000,
+      575000
+     ],
+     "answers": 90,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      183000,
+      351000,
+      585000
+     ],
+     "answers": 90,
+     "estimated": true
+    }
+   }
+  },
+  "CO": {
+   "currency": "COP",
+   "bands": {
+    "0-2": {
+     "range": [
+      33600000,
+      63157000,
+      118720000
+     ],
+     "answers": 68,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      45000000,
+      84585000,
+      159000000
+     ],
+     "answers": 68,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      57600000,
+      108269000,
+      203520000
+     ],
+     "answers": 68,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      69000000,
+      129697000,
+      243800000
+     ],
+     "answers": 68,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      70200000,
+      131953000,
+      248040000
+     ],
+     "answers": 68,
+     "estimated": true
+    }
+   }
+  },
+  "BD": {
+   "currency": "BDT",
+   "bands": {
+    "0-2": {
+     "range": [
+      398000,
+      582000,
+      905000
+     ],
+     "answers": 69,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      532000,
+      780000,
+      1212000
+     ],
+     "answers": 69,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      682000,
+      998000,
+      1551000
+     ],
+     "answers": 69,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      816000,
+      1196000,
+      1858000
+     ],
+     "answers": 69,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      831000,
+      1217000,
+      1891000
+     ],
+     "answers": 69,
+     "estimated": true
+    }
+   }
+  },
+  "RS": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      16000,
+      32000,
+      41000
+     ],
+     "answers": 58,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      22000,
+      43000,
+      55000
+     ],
+     "answers": 58,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      28000,
+      55000,
+      70000
+     ],
+     "answers": 58,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      33000,
+      66000,
+      84000
+     ],
+     "answers": 58,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      34000,
+      67000,
+      85000
+     ],
+     "answers": 58,
+     "estimated": true
+    }
+   }
+  },
+  "SK": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      18000,
+      24000,
+      34000
+     ],
+     "answers": 79,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      24000,
+      32000,
+      45000
+     ],
+     "answers": 79,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      31000,
+      40000,
+      58000
+     ],
+     "answers": 79,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      37000,
+      48000,
+      69000
+     ],
+     "answers": 79,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      37000,
+      49000,
+      70000
+     ],
+     "answers": 79,
+     "estimated": true
+    }
+   }
+  },
+  "ID": {
+   "currency": "IDR",
+   "bands": {
+    "0-2": {
+     "range": [
+      33600000,
+      50960000,
+      93100000
+     ],
+     "answers": 57,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      45000000,
+      68250000,
+      124688000
+     ],
+     "answers": 57,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      57600000,
+      87360000,
+      159600000
+     ],
+     "answers": 57,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      69000000,
+      104650000,
+      191188000
+     ],
+     "answers": 57,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      70200000,
+      106470000,
+      194512000
+     ],
+     "answers": 57,
+     "estimated": true
+    }
+   }
+  },
+  "NG": {
+   "currency": "NGN",
+   "bands": {
+    "0-2": {
+     "range": [
+      1523000,
+      2688000,
+      4480000
+     ],
+     "answers": 31,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      2040000,
+      3600000,
+      6000000
+     ],
+     "answers": 31
+    },
+    "6-9": {
+     "range": [
+      2611000,
+      4608000,
+      7680000
+     ],
+     "answers": 31,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      3128000,
+      5520000,
+      9200000
+     ],
+     "answers": 31,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      3182000,
+      5616000,
+      9360000
+     ],
+     "answers": 31,
+     "estimated": true
+    }
+   }
+  },
+  "CL": {
+   "currency": "CLP",
+   "bands": {
+    "0-2": {
+     "range": [
+      10685000,
+      17360000,
+      24780000
+     ],
+     "answers": 54,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      14310000,
+      23250000,
+      33188000
+     ],
+     "answers": 54,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      18317000,
+      29760000,
+      42480000
+     ],
+     "answers": 54,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      21942000,
+      35650000,
+      50887000
+     ],
+     "answers": 54,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      22324000,
+      36270000,
+      51772000
+     ],
+     "answers": 54,
+     "estimated": true
+    }
+   }
+  },
+  "LT": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      24000,
+      33000,
+      41000
+     ],
+     "answers": 60,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      32000,
+      44000,
+      55000
+     ],
+     "answers": 60,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      40000,
+      57000,
+      70000
+     ],
+     "answers": 60,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      48000,
+      68000,
+      84000
+     ],
+     "answers": 60,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      49000,
+      69000,
+      85000
+     ],
+     "answers": 60,
+     "estimated": true
+    }
+   }
+  },
+  "HR": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      14000,
+      20000,
+      29000
+     ],
+     "answers": 61,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      19000,
+      26000,
+      39000
+     ],
+     "answers": 61,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      24000,
+      34000,
+      50000
+     ],
+     "answers": 61,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      29000,
+      40000,
+      60000
+     ],
+     "answers": 61,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      29000,
+      41000,
+      61000
+     ],
+     "answers": 61,
+     "estimated": true
+    }
+   }
+  },
+  "PH": {
+   "currency": "PHP",
+   "bands": {
+    "0-2": {
+     "range": [
+      235000,
+      392000,
+      1008000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      315000,
+      525000,
+      1350000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      403000,
+      672000,
+      1728000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      483000,
+      805000,
+      2070000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      491000,
+      819000,
+      2106000
+     ],
+     "answers": 51,
+     "estimated": true
+    }
+   }
+  },
+  "TW": {
+   "currency": "TWD",
+   "bands": {
+    "0-2": {
+     "range": [
+      432000,
+      588000,
+      952000
+     ],
+     "answers": 46,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      579000,
+      788000,
+      1275000
+     ],
+     "answers": 46,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      741000,
+      1008000,
+      1632000
+     ],
+     "answers": 46,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      888000,
+      1208000,
+      1955000
+     ],
+     "answers": 46,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      903000,
+      1228000,
+      1989000
+     ],
+     "answers": 46,
+     "estimated": true
+    }
+   }
+  },
+  "LV": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      15000,
+      24000,
+      33000
+     ],
+     "answers": 48,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      20000,
+      32000,
+      44000
+     ],
+     "answers": 48,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      25000,
+      41000,
+      57000
+     ],
+     "answers": 48,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      30000,
+      49000,
+      68000
+     ],
+     "answers": 48,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      30000,
+      50000,
+      69000
+     ],
+     "answers": 48,
+     "estimated": true
+    }
+   }
+  },
+  "EE": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      28000,
+      35000,
+      44000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      38000,
+      47000,
+      58000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      48000,
+      60000,
+      75000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      57000,
+      72000,
+      90000
+     ],
+     "answers": 51,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      58000,
+      74000,
+      91000
+     ],
+     "answers": 51,
+     "estimated": true
+    }
+   }
+  },
+  "SI": {
+   "currency": "EUR",
+   "bands": {
+    "0-2": {
+     "range": [
+      21000,
+      28000,
+      34000
+     ],
+     "answers": 44,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      28000,
+      38000,
+      45000
+     ],
+     "answers": 44,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      36000,
+      48000,
+      58000
+     ],
+     "answers": 44,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      44000,
+      57000,
+      69000
+     ],
+     "answers": 44,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      44000,
+      58000,
+      70000
+     ],
+     "answers": 44,
+     "estimated": true
+    }
+   }
+  },
+  "SG": {
+   "currency": "SGD",
+   "bands": {
+    "0-2": {
+     "range": [
+      47000,
+      67000,
+      110000
+     ],
+     "answers": 41,
+     "estimated": true
+    },
+    "3-5": {
+     "range": [
+      63000,
+      90000,
+      147000
+     ],
+     "answers": 41,
+     "estimated": true
+    },
+    "6-9": {
+     "range": [
+      81000,
+      115000,
+      188000
+     ],
+     "answers": 41,
+     "estimated": true
+    },
+    "10-14": {
+     "range": [
+      97000,
+      138000,
+      225000
+     ],
+     "answers": 41,
+     "estimated": true
+    },
+    "15+": {
+     "range": [
+      98000,
+      140000,
+      229000
+     ],
+     "answers": 41,
+     "estimated": true
     }
    }
   },

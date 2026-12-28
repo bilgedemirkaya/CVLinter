@@ -373,6 +373,21 @@ def test_pay_inputs_come_from_affindas_totals_and_geocoded_location():
     assert p.pay_inputs.city == "London"
 
 
+def test_a_us_cv_gets_its_state_for_the_pay_check():
+    def state(location: dict) -> str | None:
+        return map_resume({"data": {"location": location}}).pay_inputs.us_state
+
+    assert state({"raw": "Austin, TX", "parsed": {"countryCode": "US"}}) == "TX"
+    # the parser's own state field, as a code or a name
+    assert state({"parsed": {"countryCode": "US", "state": "WA"}}) == "WA"
+    assert state({"parsed": {"countryCode": "US", "state": "Oregon"}}) == "OR"
+    # "Washington, DC" is the capital, not the state
+    assert state({"raw": "Washington, DC", "parsed": {"countryCode": "US"}}) == "DC"
+    # no state outside the US, and none guessed when the CV gives none
+    assert state({"raw": "Perth, WA", "parsed": {"countryCode": "AU"}}) is None
+    assert state({"raw": "Remote, US", "parsed": {"countryCode": "US"}}) is None
+
+
 def test_pay_inputs_stay_empty_when_the_cv_doesnt_say():
     """Nothing is guessed: the user fills in what the CV leaves out."""
     p = map_resume(

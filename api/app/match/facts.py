@@ -7,6 +7,7 @@ import re
 
 from app.checks.profile import ALSO_ON_TARGET, roles_named
 from app.match.models import JobFacts, JobPlace, PostedPay, TitleCheck
+from app.us_states import us_state
 
 _AMOUNT = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*([kK])?")
 
@@ -112,9 +113,13 @@ def job_facts(place: JobPlace, jd_text: str) -> JobFacts:
     else:
         years = LEVEL_YEARS.get(place.level)
 
+    country = code if re.fullmatch(r"[A-Z]{2}", code) else None
+    city = city if city and city.lower() in lowered else ""
     return JobFacts(
-        country_code=code if re.fullmatch(r"[A-Z]{2}", code) else None,
-        city=city if city and city.lower() in lowered else None,
+        country_code=country,
+        city=city or None,
+        # the city as the model read it ("Austin, TX"), else the post itself
+        us_state=(us_state(city) or us_state(jd_text)) if country == "US" else None,
         years=years,
         title=title if title and title.lower() in lowered else None,
         level=place.level,

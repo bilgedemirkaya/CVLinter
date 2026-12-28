@@ -21,6 +21,7 @@ from app.models import (
     WorkExperience,
     heading_spans,
 )
+from app.us_states import us_state
 
 
 def _unwrap(value: Any) -> Any:
@@ -284,11 +285,20 @@ def _map_pay_inputs(data: dict[str, Any]) -> PayInputs:
     location = _unwrap(data.get("location"))
     place = location if isinstance(location, dict) else {}
     code = place.get("countryCode")
+    country = code.upper() if isinstance(code, str) and len(code) == 2 else None
     city = place.get("city")
+    state = None
+    if country == "US":
+        written = [place.get("state"), _raw_of(data.get("location")), city]
+        state = next(
+            (s for s in (us_state(w) for w in written if isinstance(w, str)) if s),
+            None,
+        )
     return PayInputs(
         years_experience=float(years) if isinstance(years, int | float) else None,
-        country_code=code.upper() if isinstance(code, str) and len(code) == 2 else None,
+        country_code=country,
         city=city if isinstance(city, str) and city.strip() else None,
+        us_state=state,
     )
 
 

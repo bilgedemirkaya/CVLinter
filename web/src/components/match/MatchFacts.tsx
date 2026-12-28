@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { JobFacts, JobMatch, PostedPay, TitleCheck } from "@/lib/api";
-import { countryInSentence, formatPay, rolePay } from "@/lib/pay";
+import { countryInSentence, formatPay, rolePay, stateName } from "@/lib/pay";
 import { inlineAction } from "@/components/ui/styles";
 
 /* The short lines under the summary: where the job is, whether the latest
@@ -66,14 +66,18 @@ function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
   }
   const typical =
     job.country_code && job.years !== null
-      ? rolePay(job.country_code, job.years, job.city)
+      ? rolePay(job.country_code, job.years, job.city, job.us_state)
       : null;
   if (!typical) return <p className="text-sm text-ink-soft">No pay listed.</p>;
   const [low, high] = typical.range;
   return (
     <p className="text-sm text-ink-soft">
       No pay listed. Typical in{" "}
-      {job.city ?? countryInSentence(job.country_code!)}:{" "}
+      {job.city ??
+        (job.us_state
+          ? stateName(job.country_code!, job.us_state)
+          : countryInSentence(job.country_code!))}
+      :{" "}
       <span className="text-ink">
         {money(low, typical.currency)} to {money(high, typical.currency)}
       </span>{" "}

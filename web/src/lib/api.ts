@@ -93,6 +93,7 @@ export interface PayInputs {
   years_experience: number | null;
   country_code: string | null;
   city: string | null;
+  us_state: string | null; // two-letter code, only for the US
 }
 
 export interface ParseResponse {
@@ -309,6 +310,7 @@ export interface TailorStep {
 export interface JobFacts {
   country_code: string | null;
   city: string | null;
+  us_state: string | null; // two-letter code, only for US jobs
   years: number | null; // stated, or implied by the title's level
   work_mode: string | null; // "Remote", "Hybrid, 3 days a week in office"
   title: string | null; // the job's title, as the post writes it
