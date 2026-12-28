@@ -40,7 +40,8 @@ OUT = Path(__file__).resolve().parents[2] / "web/src/data/pay-table.json"
 
 # A band below this many answers of its own is estimated instead.
 MIN_ANSWERS = 30
-# A country below this many answers in all is left out.
+# A country below this many answers in all is left out, and so is one
+# where no band has MIN_ANSWERS of its own (every number would be scaled).
 MIN_COUNTRY = 40
 # Some people give monthly pay where the survey asks for yearly, which reads
 # as a twelfth of a salary. Answers further than this factor from the
@@ -335,11 +336,13 @@ def build(paths: list[str]) -> dict:
     curve = experience_curve(answers)
     countries = {}
     for code, bands in answers.items():
-        if sum(len(v) for v in bands.values()) >= MIN_COUNTRY:
-            countries[code] = {
-                "currency": COUNTRIES[code][1],
-                "bands": _country_bands(bands, curve),
-            }
+        if sum(len(v) for v in bands.values()) < MIN_COUNTRY:
+            continue
+        shown = _country_bands(bands, curve)
+        # every band scaled, none measured: too thin to show at all
+        if all(band.get("estimated") for band in shown.values()):
+            continue
+        countries[code] = {"currency": COUNTRIES[code][1], "bands": shown}
     state_source, factors = us_state_factors()
     countries["US"]["states"] = factors
     countries["US"]["state_source"] = state_source

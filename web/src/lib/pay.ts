@@ -6,7 +6,10 @@ import payTable from "@/data/pay-table.json";
 
    The method, in order:
    1. With the user's own pay: aim for +25% to +40% on it.
-   2. Without it: the middle half of what developers in their country with
+   2. With no experience yet: the better half of what developers in their
+      first two years earn there (median to where the top quarter starts),
+      same place adjustments, no switch raise: there's no job to switch from.
+   3. Otherwise: the middle half of what developers in their country with
       the same years of experience earn (Stack Overflow Developer Survey,
       built by api/scripts/build_pay_table.py), scaled by the state's pay
       in the US, +10% on the low end and +15% on the high end in a big
@@ -98,7 +101,6 @@ const BIG_CITIES: Record<string, string[]> = {
   JP: ["tokyo"],
   MX: ["mexico city"],
   IL: ["tel aviv"],
-  RO: ["bucharest"],
   HU: ["budapest"],
   GR: ["athens"],
   NZ: ["auckland"],
@@ -137,7 +139,6 @@ export type PayInput = {
 };
 
 export type PayEstimate =
-  | { kind: "too-early" }
   | { kind: "no-data" }
   | {
       kind: "estimate";
@@ -147,7 +148,8 @@ export type PayEstimate =
       basis:
         | { from: "own"; pay: number }
         | {
-            from: "survey";
+            // "entry": no experience yet, so a first job's range
+            from: "survey" | "entry";
             answers: number;
             band: string;
             estimated: boolean;
@@ -181,22 +183,32 @@ export function estimatePay(input: PayInput): PayEstimate {
       basis: { from: "own", pay: input.currentPay },
     };
   }
-  if (input.years < 1) return { kind: "too-early" };
   if (!found) return { kind: "no-data" };
+  const factor = stateFactor(country, input.state);
+  const basis = {
+    answers: found.band.answers,
+    band: found.key,
+    estimated: found.band.estimated ?? false,
+  };
+  if (input.years < 1) {
+    // a first job: from the median of the 0-2 band to where its top
+    // quarter starts
+    const [, median, topStart] = found.band.range;
+    return {
+      kind: "estimate",
+      currency: country.currency,
+      aim: placeAdjusted([median, median, topStart], factor, input.bigCity),
+      basis: { from: "entry", ...basis },
+    };
+  }
   // where the top quarter of developers like you starts, and that plus
   // the top job-switch raise
-  const factor = stateFactor(country, input.state);
   const top = placeAdjusted(found.band.range, factor, input.bigCity)[1];
   return {
     kind: "estimate",
     currency: country.currency,
     aim: [top, round(top * (1 + SWITCH_RAISE))],
-    basis: {
-      from: "survey",
-      answers: found.band.answers,
-      band: found.key,
-      estimated: found.band.estimated ?? false,
-    },
+    basis: { from: "survey", ...basis },
   };
 }
 

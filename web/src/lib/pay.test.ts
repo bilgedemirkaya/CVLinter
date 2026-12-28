@@ -73,7 +73,8 @@ describe("estimatePay", () => {
     });
   });
 
-  it("says nothing for less than a year, or a country the survey lacks", () => {
+  it("gives a first job's range with no experience: median to top quarter, no switch raise", () => {
+    const band = payTable.countries.GB.bands["0-2"];
     expect(
       estimatePay({
         country: "GB",
@@ -82,9 +83,14 @@ describe("estimatePay", () => {
         bigCity: false,
         currentPay: null,
       }),
-    ).toEqual({
-      kind: "too-early",
+    ).toMatchObject({
+      kind: "estimate",
+      aim: [band.range[1], band.range[2]],
+      basis: { from: "entry", band: "0-2" },
     });
+  });
+
+  it("says nothing for a country the survey lacks", () => {
     expect(
       estimatePay({
         country: "XX",

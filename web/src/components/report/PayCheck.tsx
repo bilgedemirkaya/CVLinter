@@ -112,11 +112,6 @@ export function PayCheck({
         {!country && (
           <p className="text-sm text-ink-soft">Pick your country.</p>
         )}
-        {estimate?.kind === "too-early" && (
-          <p className="text-sm text-ink-soft">
-            Too early for a range. Add your current pay below.
-          </p>
-        )}
         {estimate?.kind === "no-data" && (
           <p className="text-sm text-ink-soft">
             Not enough data here. Add your current pay below.
@@ -230,11 +225,13 @@ export function PayCheck({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        Base salary only: the top of the market plus a job-switch raise, which
-        is a rule of thumb, not data. A rough goal, not an offer. Your current
-        pay stays in your browser. Data: {paySource(country, state || null)}
+        {estimate?.kind === "estimate" && estimate.basis.from === "entry"
+          ? "Base salary only: the better half of what developers earn in their first two years. A rough goal, not an offer."
+          : "Base salary only: the top of the market plus a job-switch raise, which is a rule of thumb, not data. A rough goal, not an offer."}{" "}
+        Your current pay stays in your browser. Data:{" "}
+        {paySource(country, state || null)}
         {estimate?.kind === "estimate" &&
-        estimate.basis.from === "survey" &&
+        estimate.basis.from !== "own" &&
         estimate.basis.answers > 0
           ? `, ${estimate.basis.estimated ? "estimated from " : ""}${estimate.basis.answers.toLocaleString("en")} answers`
           : ""}
