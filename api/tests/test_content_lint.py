@@ -279,6 +279,16 @@ def test_two_column_layout_detected():
     findings, _ = _lint(doc)
     assert not any(f.rule == "two-column" for f in findings)
 
+    # the PDF's own layout wins over Affinda's entry positions: it flagged a
+    # one-column CV whose dates sit right of each job line (2026-12-28)
+    doc["data"]["workExperience"] = [entry(40), entry(40), entry(340), entry(340)]
+    doc["meta"]["columns"] = [1]
+    findings, _ = _lint(doc)
+    assert not any(f.rule == "two-column" for f in findings)
+    doc["meta"]["columns"] = [1, 2]
+    findings, _ = _lint(doc)
+    assert any(f.rule == "two-column" for f in findings)
+
 
 def test_scanned_cv_is_a_parse_lane_warning():
     doc = _doc(["Cut costs 20% across 3 services"], meta={"isOcrd": True})

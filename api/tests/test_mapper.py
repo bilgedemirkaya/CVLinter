@@ -401,3 +401,22 @@ def test_pay_inputs_stay_empty_when_the_cv_doesnt_say():
     assert p.pay_inputs.years_experience is None
     assert p.pay_inputs.country_code is None
     assert p.pay_inputs.city is None
+
+
+def test_the_name_is_read_as_written():
+    """Affinda split a name into parts at a loose accent, so the letter
+    repair couldn't reach it; the name as written could (2026-12-28)."""
+    doc = {
+        "data": {
+            "candidateName": {
+                "raw": "Ana Lima",
+                "parsed": {"firstName": {"raw": "An"}, "familyName": {"raw": "a Lima"}},
+            }
+        }
+    }
+    assert map_resume(doc).contact.name == "Ana Lima"
+    # no raw text: the parts, as before
+    doc["data"]["candidateName"] = {
+        "parsed": {"firstName": "Ana", "familyName": "Lima"}
+    }
+    assert map_resume(doc).contact.name == "Ana Lima"

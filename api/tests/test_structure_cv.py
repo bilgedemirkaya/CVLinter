@@ -114,3 +114,26 @@ def test_overlapping_jobs_count_once():
     jan_2020, dec_2020 = 2020 * 12 + 1, 2020 * 12 + 12
     assert total_years([(jan_2020, dec_2020), (jan_2020 + 6, dec_2020)]) == 1.0
     assert total_years([]) is None
+
+
+def test_the_reader_counts_toward_the_daily_ai_spend(monkeypatch):
+    """Counted, never paused: an upload always gets a report."""
+    from types import SimpleNamespace
+
+    import anthropic
+
+    from app import spend
+    from app.parsing import structure
+
+    response = SimpleNamespace(
+        parsed_output=_cv(),
+        stop_reason="end_turn",
+        usage=SimpleNamespace(input_tokens=0, output_tokens=2_000_000),
+    )
+    client = SimpleNamespace(messages=SimpleNamespace(parse=lambda **kw: response))
+    monkeypatch.setattr(anthropic, "Anthropic", lambda: client)
+    monkeypatch.setattr(spend, "DAILY_LIMIT_USD", 0.5)
+
+    assert structure.classify(TEXT).name == "Jane Doe"
+    assert spend.spent_today() == 1.0
+    assert not spend.ai_budget_left()

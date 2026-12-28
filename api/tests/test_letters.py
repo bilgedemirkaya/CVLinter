@@ -12,7 +12,7 @@ from pdfminer.psparser import LIT
 
 from app.checks.parse_signals import detect_signals
 from app.parsing import read
-from app.parsing.letters import _font_repairs, misread_words, repair_doc
+from app.parsing.letters import _font_repairs, join_accents, misread_words, repair_doc
 from app.parsing.mapper import map_resume
 
 
@@ -84,3 +84,52 @@ def test_read_cv_repairs_the_parse_and_the_user_is_told(monkeypatch):
     assert len(findings) == 1
     assert findings[0].message == 'Software reads "AY!E" where your CV shows "AYŞE".'
     assert findings[0].detected_value == "AYŞE"
+
+
+def _word(*chars: tuple[str, float, float]) -> dict:
+    """A pdfplumber word: each char as (text, x0, x1)."""
+    return {
+        "text": "".join(c for c, _, _ in chars),
+        "chars": [{"text": c, "x0": x0, "x1": x1} for c, x0, x1 in chars],
+    }
+
+
+def test_an_accent_drawn_apart_from_its_letter_is_joined_to_it():
+    """pdflatex draws "ç" as "c" with a cedilla glyph laid over it, and text
+    readers got the name with a loose cedilla (a real CV, 2026-12-28).
+    The glyph can come before or after its letter in the text."""
+    cedilla, diaeresis = "\u00b8", "\u00a8"
+    before = _word(("a", 0, 5), ("n", 5, 10), (cedilla, 10, 15), ("c", 10, 15))
+    assert join_accents(before) == "anç"
+    after = _word(("G", 0, 7), ("u", 7, 12), (diaeresis, 7.2, 11.8), ("l", 12, 15))
+    assert join_accents(after) == "Gül"
+
+
+def test_an_accent_between_letters_is_left_alone():
+    """An apostrophe typed as an acute accent sits between letters, on none."""
+    acute = "\u00b4"
+    word = _word(("n", 0, 5), (acute, 5, 7), ("t", 7, 10))
+    assert join_accents(word) is None
+    assert join_accents(_word(("a", 0, 5), ("b", 5, 10))) is None
+
+
+def test_the_repair_finds_the_word_when_a_parser_spaced_the_accent():
+    """Affinda read the cedilla, then a space, then the letter."""
+    wrong = "S\u00b8ahin"
+    doc = {"data": {"employer": {"raw": "S\u00b8 ahin Lab"}}}
+    assert repair_doc(doc, {wrong: "Şahin"})["data"]["employer"]["raw"] == "Şahin Lab"
+
+
+def test_read_cv_records_the_column_count(monkeypatch):
+    cached = {"data": {"rawText": "Jane"}, "meta": {"pages": [{"width": 600}]}}
+
+    async def affinda(content, filename):
+        return cached
+
+    monkeypatch.setattr(read.affinda, "parse_cv", affinda)
+    monkeypatch.setattr(read, "misread_words", lambda c, e: {})
+    monkeypatch.setattr(read, "column_counts", lambda c, e: [2])
+    doc, _ = asyncio.run(read.read_cv(b"%PDF", "cv.pdf"))
+
+    assert doc["meta"] == {"pages": [{"width": 600}], "columns": [2]}
+    assert "columns" not in cached["meta"]  # the cache keeps the original

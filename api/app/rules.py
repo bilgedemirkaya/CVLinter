@@ -223,9 +223,9 @@ _PARSE_RULES = [
         "misread-letters",
         "parse",
         "Letters the PDF maps wrong",
-        "The PDF's font tells software a different letter from the one on the "
-        'page, so it reads "AY!E" for "AYŞE". Searches for the right '
-        "spelling miss you.",
+        "The PDF tells software different letters from the ones on the page: "
+        '"AY!E" for "AYŞE", or a "c" with a loose accent mark beside it for '
+        '"ç". Searches for the right spelling miss you.',
         "Download the PDF from here, which maps every letter right. Or export "
         "again with XeLaTeX or LuaLaTeX, then copy your name out of the PDF "
         "to check it.",

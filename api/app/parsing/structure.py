@@ -18,11 +18,12 @@ from typing import Any
 from pydantic import BaseModel
 
 from app.parsing.extract import Extracted
+from app.spend import record_spend
 
 logger = logging.getLogger("cvlinter.structure_cv")
 
 MODEL = "claude-haiku-5-5"
-PROMPT_VERSION = "structure-cv/v4"  # cache key: bump when prompt OR checks change
+PROMPT_VERSION = "structure-cv/v5"  # cache key: bump when prompt OR checks change
 MAX_TEXT_CHARS = 20_000  # a long CV is ~8k; this bounds a pasted novel
 
 
@@ -345,6 +346,9 @@ def classify(text: str) -> CVStructure:
         messages=[{"role": "user", "content": text[:MAX_TEXT_CHARS]}],
         output_format=CVStructure,
     )
+    # counted toward the day's limit, but never paused by it: an upload
+    # must always get a report
+    record_spend(response.usage)
     if response.parsed_output is None:
         raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
     return response.parsed_output

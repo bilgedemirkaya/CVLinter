@@ -265,7 +265,12 @@ def _split_projects_from_raw(projects_text: str) -> list[Project]:
 
 def _map_contact(data: dict[str, Any]) -> ContactInfo:
     return ContactInfo(
-        name=_text(_first(data, "candidateName", "name")),
+        # the name as written: Affinda's name parts split a word where a PDF
+        # draws an accent apart from its letter, so a repair can't reach it
+        # there (app.parsing.letters). Same text as the parts on all 33
+        # corpus CVs otherwise.
+        name=_raw_of(data.get("candidateName"))
+        or _text(_first(data, "candidateName", "name")),
         email=next(iter(_text_list(_first(data, "email", "emails"))), None),
         phone=next(iter(_text_list(_first(data, "phoneNumber", "phoneNumbers"))), None),
         location=_text(data.get("location")),
