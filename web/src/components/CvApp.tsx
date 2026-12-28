@@ -8,6 +8,7 @@ import {
   recheck,
   type ParseResponse,
   type Profile,
+  type SampleMatch,
 } from "@/lib/api";
 import { Landing } from "@/components/landing/Landing";
 import { Report } from "@/components/report/Report";
@@ -18,6 +19,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { useLeaveWarning } from "@/components/report/useLeaveWarning";
 import sampleReport from "@/data/sample-report.json";
+import sampleMatch from "@/data/sample-match.json";
 
 type State =
   | { status: "idle" }
@@ -149,6 +151,9 @@ export function CvApp({ sample = false }: { sample?: boolean }) {
             onProfileChange={changeProfile}
             profileError={profileError}
             onReset={requestReset}
+            sampleMatch={
+              sample ? (sampleMatch as unknown as SampleMatch) : undefined
+            }
           />
         </ReportEditsProvider>
       ) : (

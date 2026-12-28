@@ -21,14 +21,19 @@ export function InterviewPrep({
   jdText,
   match,
   profile,
+  initial,
 }: {
   result: ParseResponse;
   jdText: string;
   match: JobMatch;
   profile: Profile;
+  // the sample report's saved questions, shown without a call
+  initial?: InterviewQuestion[];
 }) {
   const { fixes } = useReportEdits();
-  const [questions, setQuestions] = useState<InterviewQuestion[] | null>(null);
+  const [questions, setQuestions] = useState<InterviewQuestion[] | null>(
+    initial ?? null,
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
