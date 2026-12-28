@@ -5,6 +5,7 @@ is replaced by canned answers."""
 import logging
 
 import pytest
+from conftest import as_async
 
 from app.match import cv_lines, jd_match, models, readiness
 from app.match import facts as match_facts
@@ -223,12 +224,14 @@ def test_match_endpoint(client, monkeypatch, caplog):
     monkeypatch.setattr(
         jd_match,
         "classify",
-        lambda jd, lines, timeline: _classes(
-            asks=[
-                _ask("have", [1], ask="Python APIs"),
-                _ask("close", [2], ask="AWS", similar="Google Cloud"),
-                _ask("missing", [], ask="Go"),
-            ]
+        as_async(
+            lambda jd, lines, timeline: _classes(
+                asks=[
+                    _ask("have", [1], ask="Python APIs"),
+                    _ask("close", [2], ask="AWS", similar="Google Cloud"),
+                    _ask("missing", [], ask="Go"),
+                ]
+            )
         ),
     )
     body = {"jd_text": JOB_POST, "result": _cv().model_dump()}
@@ -250,7 +253,7 @@ def test_match_endpoint_pauses_at_the_daily_limit(client, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setattr(spend, "_spent", (spend._today(), spend.DAILY_LIMIT_USD))
     monkeypatch.setattr(
-        jd_match, "classify", lambda *a: pytest.fail("called past the limit")
+        jd_match, "classify", as_async(lambda *a: pytest.fail("called past the limit"))
     )
     r = client.post("/match", json={"jd_text": JOB_POST, "result": _cv().model_dump()})
     assert r.status_code == 503
@@ -486,7 +489,7 @@ def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
         seen.extend(line.text for line in lines)
         return _classes([_ask("missing", [], ask="Go")])
 
-    monkeypatch.setattr(jd_match, "classify", classify)
+    monkeypatch.setattr(jd_match, "classify", as_async(classify))
     fix = {
         "where": role_label("Acme", "Engineer"),
         "rule": "edited",

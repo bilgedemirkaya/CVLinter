@@ -2,8 +2,9 @@
 
 Job match and the AI writing checks share one Anthropic key with the backup
 reader. If a busy day emptied the budget, uploads would fail too. So those
-two stop for the day once they have spent the ceiling, and the backup
-reader, which is what keeps uploads working, is never counted or stopped.
+two stop for the day once they have spent the ceiling. The backup reader's
+calls count toward the day's total, but it is never stopped: it is what
+keeps uploads working.
 
 The cost is worked out from each response's token counts at Haiku 5.5's
 price. In memory: it resets on restart and at midnight UTC, which is fine

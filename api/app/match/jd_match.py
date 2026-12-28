@@ -22,13 +22,13 @@ instead of degrading silently. Rebuilt 2026-12-24 from the version removed
 on 2026-08-02 (see ROADMAP Phase 3). Explained on /guide.
 """
 
-import asyncio
 import json
 import logging
 import os
 import re
 
 from app.cache import cache_key, cached, store
+from app.claude import MODEL, ClaudeError, ask_claude
 from app.match.cv_lines import build_cv_lines, cv_timeline, latest_title
 from app.match.facts import checked_pay, job_facts, title_check
 from app.match.models import (
@@ -43,14 +43,13 @@ from app.match.prompt import (
     MAX_ASKS,
     MAX_NOTE_CHARS,
     MAX_STEP_CHARS,
-    MODEL,
     PROMPT_VERSION,
     SYSTEM_PROMPT,
 )
 from app.match.readiness import readiness
 from app.match.tailoring import tailoring_steps
 from app.models import ApprovedFix, ParseResponse
-from app.spend import ai_budget_left, record_spend
+from app.spend import ai_budget_left
 
 logger = logging.getLogger("cvlinter.jd_match")
 
@@ -102,11 +101,21 @@ def _next_step(ask: AskClassification, status: MatchStatus) -> str | None:
 
 
 class JDMatchError(Exception):
-    """The match couldn't run; the endpoint turns this into an HTTP error."""
+    """The match couldn't run. The message is for the visitor; the endpoint
+    answers with `status`."""
+
+    status = 502
+
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        if status is not None:
+            self.status = status
 
 
 class MatchPausedError(JDMatchError):
     """Today's AI spending limit is reached; matches start again tomorrow."""
+
+    status = 503
 
 
 MATCH_PAUSED = "Job match is paused for today. It's back tomorrow."
@@ -116,10 +125,9 @@ def jd_match_enabled() -> bool:
     return bool(os.environ.get("ANTHROPIC_API_KEY"))
 
 
-def classify(jd_text: str, lines: list[CVLine], timeline: dict) -> MatchClassifications:
-    import anthropic
-
-    client = anthropic.Anthropic()
+async def classify(
+    jd_text: str, lines: list[CVLine], timeline: dict
+) -> MatchClassifications:
     user_message = json.dumps(
         {
             "job_post": jd_text,
@@ -127,18 +135,13 @@ def classify(jd_text: str, lines: list[CVLine], timeline: dict) -> MatchClassifi
             "timeline": timeline,
         }
     )
-    response = client.messages.parse(
-        model=MODEL,
-        max_tokens=16000,  # thinking counts toward it
-        output_config={"effort": "medium"},
+    return await ask_claude(
         system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": user_message}],
-        output_format=MatchClassifications,
+        content=user_message,
+        answer=MatchClassifications,
+        effort="medium",
+        timeout=MATCH_TIMEOUT_SECONDS,
     )
-    record_spend(response.usage)
-    if response.parsed_output is None:
-        raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
-    return response.parsed_output
 
 
 def _status(ask: AskClassification, cited: list[CVLine]) -> MatchStatus:
@@ -297,11 +300,12 @@ async def match_jd(
     """Match a job post against a parsed CV. Raises JDMatchError on failure."""
     if not jd_match_enabled():
         logger.error("jd match unavailable: ANTHROPIC_API_KEY is not set")
-        raise JDMatchError("Job matching isn't available right now.")
+        raise JDMatchError("Job matching isn't available right now.", status=503)
     lines = build_cv_lines(parsed, fixes)
     if not lines:
         raise JDMatchError(
-            "We couldn't find any work lines or skills in your CV to compare."
+            "We couldn't find any work lines or skills in your CV to compare.",
+            status=422,
         )
 
     timeline = cv_timeline(parsed)
@@ -320,12 +324,9 @@ async def match_jd(
         raise MatchPausedError(MATCH_PAUSED)
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(classify, jd_text, lines, timeline),
-            timeout=MATCH_TIMEOUT_SECONDS,
-        )
-    except Exception as exc:
-        logger.exception("jd match failed")
+        result = await classify(jd_text, lines, timeline)
+    except ClaudeError as exc:
+        logger.error("jd match failed: %s", exc)
         raise JDMatchError("The match didn't finish. Try again.") from exc
 
     resolved = resolve(result, lines, jd_text)

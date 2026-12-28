@@ -14,6 +14,7 @@ doing anything measurable. Prints counts and labels only, never CV text.
 """
 
 import argparse
+import asyncio
 import json
 import re
 import sys
@@ -44,7 +45,7 @@ def run_pair(system_prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, A
     original = jd_match.SYSTEM_PROMPT
     jd_match.SYSTEM_PROMPT = system_prompt  # read at call time by classify
     try:
-        raw = jd_match.classify(jd_text, lines, timeline)
+        raw = asyncio.run(jd_match.classify(jd_text, lines, timeline))
     finally:
         jd_match.SYSTEM_PROMPT = original
     result = jd_match.resolve(raw, lines, jd_text)

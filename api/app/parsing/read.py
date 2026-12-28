@@ -8,15 +8,15 @@ Whichever reader ran, two things come from the file itself: letters its
 fonts misname (letters.py) and how many columns each page has (layout.py).
 """
 
+import asyncio
 import logging
 import os
 from pathlib import Path
 from typing import Any
 
-from fastapi import HTTPException
-
 from app.models import Reader
 from app.parsing import affinda, own
+from app.parsing.errors import ReadError
 from app.parsing.layout import column_counts
 from app.parsing.letters import misread_words, repair_doc
 
@@ -29,8 +29,9 @@ async def read_cv(content: bytes, filename: str) -> tuple[dict[str, Any], Reader
     or "own"). A new document: the parser's cached one is left as it was."""
     doc, parser = await _parse(content, filename)
     extension = Path(filename).suffix.lower()
-    words = misread_words(content, extension)
-    columns = column_counts(content, extension)
+    # pdfplumber is slow and blocking: keep it off the event loop
+    words = await asyncio.to_thread(misread_words, content, extension)
+    columns = await asyncio.to_thread(column_counts, content, extension)
     if not (words or columns):
         return doc, parser
     if words:
@@ -49,7 +50,7 @@ async def _parse(content: bytes, filename: str) -> tuple[dict[str, Any], Reader]
         return await own.parse_cv(content, filename), "own"
     try:
         return await affinda.parse_cv(content, filename), "affinda"
-    except HTTPException as exc:
+    except ReadError as exc:
         # the reason is already logged by the parser; never the CV
-        logger.warning("affinda failed (status=%s), using own parser", exc.status_code)
+        logger.warning("affinda failed (status=%s), using own parser", exc.status)
     return await own.parse_cv(content, filename), "own"

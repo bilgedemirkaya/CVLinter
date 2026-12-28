@@ -1,5 +1,7 @@
 """Our own reader's code checks (parsing/structure.py): offline, no model call."""
 
+import asyncio
+
 from app.parsing.extract import Extracted
 from app.parsing.mapper import map_resume
 from app.parsing.structure import (
@@ -130,10 +132,14 @@ def test_the_reader_counts_toward_the_daily_ai_spend(monkeypatch):
         stop_reason="end_turn",
         usage=SimpleNamespace(input_tokens=0, output_tokens=2_000_000),
     )
-    client = SimpleNamespace(messages=SimpleNamespace(parse=lambda **kw: response))
-    monkeypatch.setattr(anthropic, "Anthropic", lambda: client)
+
+    async def parse(**kw):
+        return response
+
+    client = SimpleNamespace(messages=SimpleNamespace(parse=parse))
+    monkeypatch.setattr(anthropic, "AsyncAnthropic", lambda **kw: client)
     monkeypatch.setattr(spend, "DAILY_LIMIT_USD", 0.5)
 
-    assert structure.classify(TEXT).name == "Jane Doe"
+    assert asyncio.run(structure.classify(TEXT)).name == "Jane Doe"
     assert spend.spent_today() == 1.0
     assert not spend.ai_budget_left()

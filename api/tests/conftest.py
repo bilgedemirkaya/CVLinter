@@ -60,3 +60,12 @@ def sample_doc() -> dict:
     runs in CI. The landing page's sample report is built from it too."""
     with open(Path(__file__).parent / "data" / "sample_affinda.json") as f:
         return json.load(f)
+
+
+def as_async(fn):
+    """A stand-in for an async function, built from a plain one."""
+
+    async def wrapper(*args, **kwargs):
+        return fn(*args, **kwargs)
+
+    return wrapper

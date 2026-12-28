@@ -1,7 +1,4 @@
-"""The model, its prompt, and the limits that keep one match call bounded."""
-
-MODEL = "claude-haiku-5-5"
-
+"""The prompt, and the limits that keep one match call bounded."""
 
 PROMPT_VERSION = (
     "jd-match/v17"  # cache key: bump when prompt OR post-processing changes
