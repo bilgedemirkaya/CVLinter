@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { ApprovedFix, Finding } from "@/lib/api";
 
-import { applyQuickFix, hasWord, liveFindings } from "./problems";
+import { applyQuickFix, hasWord, liveFindings, verdictFor } from "./problems";
 
 const OPENING = "Responsible for maintaining the payments dashboard and the ";
 const FIRST = OPENING + "alerts";
@@ -105,5 +105,41 @@ describe("hasWord and applyQuickFix", () => {
         replace: "Designed",
       }),
     ).toBe("Designed tests");
+  });
+});
+
+describe("verdictFor", () => {
+  const BULLET = ["weak-opener", "long-bullet", "fragment-bullet", "first-person", "typo"];
+  const lint = (rules: string[], has_metric = false) => ({
+    hits: rules.map((rule) => ({ rule, severity: "warning" as const, message: `${rule}.` })),
+    checked: BULLET,
+    has_metric,
+  });
+
+  it("says looks good only when every earlier rule was re-run and cleared", () => {
+    expect(verdictFor(["weak-opener"], lint([]))).toBe("Looks good now.");
+  });
+
+  it("never claims a fix for a rule the line check can't run", () => {
+    // tense is an AI check: nothing re-ran it
+    expect(verdictFor(["tense-inconsistent"], lint([]))).toBe(
+      "Saved. We can't re-check this one here.",
+    );
+  });
+
+  it("asks for a number when the earlier problem was about one", () => {
+    expect(verdictFor(["no-metric"], lint([]))).toBe(
+      "Better. Still no number in it.",
+    );
+    expect(verdictFor(["no-metric"], lint([], true))).toBe("Looks good now.");
+  });
+
+  it("says better only when something it re-ran was fixed", () => {
+    expect(verdictFor(["weak-opener"], lint(["long-bullet"]))).toBe(
+      "Better. Still: long-bullet.",
+    );
+    expect(verdictFor(["tense-inconsistent"], lint(["long-bullet"]))).toBe(
+      "long-bullet.",
+    );
   });
 });

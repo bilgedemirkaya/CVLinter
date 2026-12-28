@@ -90,8 +90,11 @@
             }
           ],
           "dates": {
-            "startDate": "2015-10-01",
-            "endDate": "2019-05-31"
+            "raw": "Oct 2015 to May 2019",
+            "parsed": {
+              "startDate": "2015-10-01",
+              "endDate": "2019-05-31"
+            }
           }
         }
       }

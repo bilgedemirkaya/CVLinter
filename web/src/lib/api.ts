@@ -398,9 +398,15 @@ export interface LineHit {
 
 export interface LineLintResponse {
   hits: LineHit[];
+  // the rules the one-line check ran: anything else it can't judge
+  checked: string[];
   has_metric: boolean;
 }
 
-export function lintLine(text: string): Promise<LineLintResponse> {
-  return postJson("/lint/line", { text });
+export function lintLine(
+  text: string,
+  kind: "bullet" | "summary",
+  skills: string[],
+): Promise<LineLintResponse> {
+  return postJson("/lint/line", { text, kind, skills });
 }

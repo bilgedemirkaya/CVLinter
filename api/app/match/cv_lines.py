@@ -2,7 +2,7 @@
 years from.
 """
 
-from app.checks.content import skills_section_items
+from app.checks.content import split_skill_items
 from app.checks.text_match import (
     fix_map,
     project_label,
@@ -10,6 +10,7 @@ from app.checks.text_match import (
     role_label,
     without_bold,
 )
+from app.export.document import skills_rows
 from app.match.models import CVLine, LineKind
 from app.models import ApprovedFix, ParseResponse
 
@@ -62,10 +63,11 @@ def build_cv_lines(
             add("work", where, shown(project.description, entry), entry)
         for bullet in project.bullets:
             add("work", where, shown(bullet, entry), entry, bullet)
-    # the skills section as written, not the parser's renamed or inferred
-    # list ("Python (Programming Language)", "Water Supply")
-    for item in skills_section_items(parsed.raw):
-        add("skill", "skills", item)
+    # the skills section as written and then edited, not the parser's
+    # renamed or inferred list ("Python (Programming Language)")
+    for row in skills_rows(parsed, overrides):
+        for item in split_skill_items(without_bold(row)):
+            add("skill", "skills", item)
     return lines
 
 

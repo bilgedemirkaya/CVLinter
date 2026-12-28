@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { JobFacts, JobMatch, PostedPay, TitleCheck } from "@/lib/api";
 import { countryInSentence, formatPay, rolePay } from "@/lib/pay";
 
@@ -78,9 +79,9 @@ function PostedPayLine({ pay, job }: { pay: PostedPay | null; job: JobFacts }) {
         {money(low, typical.currency)} to {money(high, typical.currency)}
       </span>{" "}
       a year{" "}
-      <a href="/guide#pay" className={link}>
+      <Link href="/guide#pay" className={link}>
         (estimate)
-      </a>
+      </Link>
     </p>
   );
 }
