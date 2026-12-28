@@ -655,10 +655,15 @@ def _format_findings(doc: dict[str, Any]) -> list[Finding]:
 
 
 def _looks_two_column(doc: dict[str, Any]) -> bool:
-    """Entry-level annotations starting in two distinct x-bands. Conservative:
-    single-column CVs have every entry anchored at the left margin."""
+    """From the PDF's own layout when we read it (app.parsing.layout). A
+    Word file has none, so there: Affinda's entries starting in two distinct
+    x-bands. Conservative: single-column CVs anchor every entry at the left
+    margin."""
     data = doc.get("data") or {}
     meta = doc.get("meta") or {}
+    columns = meta.get("columns")
+    if isinstance(columns, list) and columns:
+        return any(isinstance(n, int) and n >= 2 for n in columns)
     pages = meta.get("pages")
     if not isinstance(pages, list) or not pages:
         return False

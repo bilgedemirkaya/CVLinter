@@ -1,14 +1,17 @@
 """Pull the text out of a CV file, the first thing any hiring software does.
 
-PDF through pdfplumber, Word through python-docx. No AI, no network, no
-cost. A PDF with no text layer is a scan: we report it instead of reading
-it, since most hiring software can't read one either.
+PDF through pdfplumber (each column top to bottom on a two-column page,
+see layout.py), Word through python-docx. No AI, no network, no cost. A
+PDF with no text layer is a scan: we report it instead of reading it, since
+most hiring software can't read one either.
 """
 
 import io
 import logging
 
 from pydantic import BaseModel
+
+from app.parsing.layout import page_text
 
 logger = logging.getLogger("cvlinter.extract")
 
@@ -31,9 +34,7 @@ def _pdf(content: bytes) -> Extracted:
 
     try:
         with pdfplumber.open(io.BytesIO(content)) as pdf:
-            pages = [
-                (page.extract_text() or "", float(page.width)) for page in pdf.pages
-            ]
+            pages = [(page_text(page), float(page.width)) for page in pdf.pages]
     except Exception as exc:  # pdfminer raises many types on a broken file
         raise ExtractError("not a readable PDF") from exc
     text = "\n".join(t for t, _ in pages).strip()

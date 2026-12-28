@@ -400,7 +400,7 @@ def _misread_letter_signals(doc: dict[str, Any]) -> list[Finding]:
             "error",
             right,
             f'Software reads "{wrong}" where your CV shows "{right}".',
-            "The PDF's font tells software the wrong letter. Recruiters "
+            "The PDF tells software the wrong letters here. Recruiters "
             "searching for the right spelling won't find it.",
         )
         for wrong, right in words.items()

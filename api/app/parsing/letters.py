@@ -9,14 +9,22 @@ read "AY!E" for "AYŞE" (a real CV, 2026-12-27).
 
 We read the glyph name instead, but only where the two disagree in the one
 clear way: the name is a single letter and the table gives a single
-non-letter, used by no other code in that font. Each repair is a whole word,
-applied to every string the parser returned, and reported to the user,
-because other software will still read the wrong letter.
+non-letter, used by no other code in that font.
+
+The other LaTeX misread: pdflatex with its default font encoding draws "ç"
+as a "c" with a separate cedilla glyph laid over it, and text readers get
+both: a name came out with a lone cedilla next to its "c" (a real CV,
+2026-12-28). Where an accent glyph sits on a letter of the same word, we
+join the two.
+
+Each repair is a whole word, applied to every string the parser returned,
+and reported to the user, because other software will still read it wrong.
 """
 
 import io
 import logging
 import re
+import unicodedata
 from typing import Any
 
 import pdfplumber
@@ -27,6 +35,22 @@ from pdfminer.pdftypes import resolve1
 from pdfminer.psparser import literal_name
 
 logger = logging.getLogger("cvlinter.letters")
+
+# accent glyphs that stand alone -> the combining mark that joins a letter
+ACCENTS = {
+    "\u00b8": "\u0327",  # cedilla: ç ş
+    "\u00a8": "\u0308",  # diaeresis: ü ö
+    "\u00b4": "\u0301",  # acute: é
+    "\u02c6": "\u0302",  # circumflex: â
+    "\u02dc": "\u0303",  # tilde: ñ
+    "\u02d8": "\u0306",  # breve: ğ
+    "\u02c7": "\u030c",  # caron: č
+    "\u02d9": "\u0307",  # dot above: ż
+    "\u02da": "\u030a",  # ring: å
+    "\u02dd": "\u030b",  # double acute: ő
+    "\u02db": "\u0328",  # ogonek: ą
+    "\u00af": "\u0304",  # macron: ā
+}
 
 
 def _font_repairs(spec: dict[str, Any]) -> dict[str, str]:
@@ -69,6 +93,43 @@ def _font_repairs(spec: dict[str, Any]) -> dict[str, str]:
     return repairs
 
 
+def join_accents(word: dict[str, Any]) -> str | None:
+    """A pdfplumber word (with its chars) whose loose accent glyphs sit on
+    its letters, spelled with the accented letters. None when it has no
+    loose accent, or one that sits on no single letter: an apostrophe typed
+    as an acute accent sits between letters, not on one."""
+    chars = word["chars"]
+    letters = [c for c in chars if c["text"] not in ACCENTS]
+    marks: list[str] = [""] * len(letters)
+    for char in chars:
+        mark = ACCENTS.get(char["text"])
+        if mark is None:
+            continue
+        center = (char["x0"] + char["x1"]) / 2
+        under = [
+            i
+            for i, c in enumerate(letters)
+            if c["text"].isalpha() and c["x0"] < center < c["x1"]
+        ]
+        if not under:
+            return None
+        # glyphs can overlap a little: the letter whose middle is closest
+        nearest = min(
+            under,
+            key=lambda i: abs((letters[i]["x0"] + letters[i]["x1"]) / 2 - center),
+        )
+        marks[nearest] += mark
+    if not any(marks):
+        return None
+    joined = []
+    for letter, mark in zip(letters, marks, strict=True):
+        composed = unicodedata.normalize("NFC", letter["text"] + mark)
+        if len(composed) != len(letter["text"]):
+            return None  # no single letter carries this accent
+        joined.append(composed)
+    return "".join(joined)
+
+
 def misread_words(content: bytes, extension: str) -> dict[str, str]:
     """Each word a text reader gets wrong in this PDF -> the word as printed.
     Empty for anything that isn't a PDF, has no such font, or can't be read:
@@ -86,6 +147,9 @@ def _misread_words(content: bytes) -> dict[str, str]:
     words: dict[str, str] = {}
     with pdfplumber.open(io.BytesIO(content)) as pdf:
         for page in pdf.pages:
+            for word in page.extract_words(return_chars=True):
+                if joined := join_accents(word):
+                    words[word["text"]] = joined
             resources = resolve1(page.page_obj.resources) or {}
             fonts = resolve1(resources.get("Font")) or {}
             by_font: dict[str, dict[str, str]] = {}
@@ -111,7 +175,14 @@ def _misread_words(content: bytes) -> dict[str, str]:
 
 def _repair_text(text: str, words: dict[str, str]) -> str:
     for wrong, right in words.items():
-        pattern = re.compile(re.escape(wrong), re.IGNORECASE)
+        # a parser may put a space beside a loose accent (Affinda did)
+        pattern = re.compile(
+            "".join(
+                rf"\s?{re.escape(ch)}\s?" if ch in ACCENTS else re.escape(ch)
+                for ch in wrong
+            ),
+            re.IGNORECASE,
+        )
         text = pattern.sub(lambda m: _same_case(m.group(0), right), text)  # noqa: B023
     return text
 

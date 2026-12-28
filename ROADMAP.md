@@ -430,6 +430,23 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6r — Backup reader: two columns and loose accents (2026-12-28, structure-cv/v5)
+
+- **Columns from the file.** `parsing/layout.py` finds the gap between two
+  columns from word positions. Our reader reads each column top to bottom
+  (it read across both, so a sidebar skill landed in a job bullet), and the
+  two-column check now rests on the PDF for both readers. Affinda's entry
+  positions flagged a one-column CV whose dates sit right of each job line;
+  they are only used now for Word files. A strip of dates is not a column.
+- **Loose accents.** pdflatex draws "ç" as "c" plus a cedilla glyph, and
+  every reader got both. `letters.join_accents` joins an accent glyph to the
+  letter it sits on; same repair path and finding as AY!E. The name now
+  comes from Affinda's raw text, since its name parts split at the accent.
+- **Spend.** The reader's Haiku call counts toward the daily AI limit but is
+  never paused by it.
+- **Still open.** Tested on 4 real one-column PDFs and made-up two-column
+  ones; no real two-column CV in the test set yet.
+
 ### 6q — Launch list (2026-12-27, jd-match/v17)
 
 From the product debate (VP of Product and Growth Manager agents, three
