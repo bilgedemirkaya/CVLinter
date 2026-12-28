@@ -1,20 +1,19 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 /* The share card is the hero's self-linting moment, frozen: the headline
    with its misspelling squiggled and the diagnostic card open. Dark theme
    tokens from globals.css, hardcoded because satori can't read CSS vars. */
 
-export const runtime = "edge";
 export const alt = "Cvlinter: find and fix problems in your CV";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const monoRegular = fetch(
-  new URL("../assets/GeistMono-Regular.ttf", import.meta.url),
-).then((res) => res.arrayBuffer());
-const monoMedium = fetch(
-  new URL("../assets/GeistMono-Medium.ttf", import.meta.url),
-).then((res) => res.arrayBuffer());
+// Read once at build time: the card has no per-request data, so it's
+// prerendered.
+const font = (name: string) =>
+  readFile(join(process.cwd(), "src/assets", name));
 
 const INK = "#f0ede8";
 const INK_SOFT = "#a8a29a";
@@ -33,7 +32,10 @@ function Squiggle({ width }: { width: number }) {
 }
 
 export default async function OpenGraphImage() {
-  const [regular, medium] = await Promise.all([monoRegular, monoMedium]);
+  const [regular, medium] = await Promise.all([
+    font("GeistMono-Regular.ttf"),
+    font("GeistMono-Medium.ttf"),
+  ]);
 
   return new ImageResponse(
     <div
