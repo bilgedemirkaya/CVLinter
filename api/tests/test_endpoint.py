@@ -29,7 +29,8 @@ def test_rejects_empty_file(client):
 
 
 def test_rejects_oversized_file(client):
-    big = b"x" * (MAX_FILE_SIZE + 1)
+    # past the file limit and the multipart wrapping the route allows for
+    big = b"x" * (MAX_FILE_SIZE + 128 * 1024)
     r = client.post("/parse", files={"file": ("cv.pdf", big, "application/pdf")})
     assert r.status_code == 413
 

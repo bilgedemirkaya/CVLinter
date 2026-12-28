@@ -1,10 +1,8 @@
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8001";
 
+// The server said why a request failed; anything else is a network failure.
 export class ApiError extends Error {
-  constructor(
-    message: string,
-    public status: number,
-  ) {
+  constructor(message: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -45,16 +43,6 @@ export interface Project {
   end_date: string | null;
 }
 
-export interface SkillCategory {
-  category: string | null;
-  skills: string[];
-}
-
-export interface OriginalSection {
-  title: string;
-  blocks: string[];
-}
-
 // One finding engine, two lanes: "parse" findings are mis-parses and feed
 // the score; "content" findings (Phase 2) are lint and never touch it.
 export interface Finding {
@@ -88,14 +76,12 @@ export interface Deduction {
 export interface SectionScore {
   section: string;
   score: number;
-  grade: string;
   weight: number;
   deductions: Deduction[];
 }
 
 export interface ParseScore {
   overall: number;
-  grade: string;
   sections: SectionScore[];
   advisories: string[];
   method_version: string;
@@ -115,9 +101,7 @@ export interface ParseResponse {
   work_experience: WorkExperience[];
   education: Education[];
   projects: Project[];
-  skill_categories: SkillCategory[];
   skills_flat: string[];
-  original_sections: OriginalSection[];
   findings: Finding[];
   pay_inputs: PayInputs;
   score: ParseScore | null;
@@ -155,7 +139,7 @@ async function apiError(res: Response): Promise<ApiError> {
   } catch {
     // non-JSON error body; keep statusText
   }
-  return new ApiError(detail, res.status);
+  return new ApiError(detail);
 }
 
 async function send(path: string, init: RequestInit): Promise<Response> {
@@ -208,7 +192,7 @@ export function findingKey(finding: Finding): string {
 // raw stays in: the skills section renders from the CV's own raw text,
 // never the normalized skill list. Findings and score aren't needed.
 function slimForExport(cv: ParseResponse): ParseResponse {
-  return { ...cv, findings: [], original_sections: [], score: null };
+  return { ...cv, findings: [], score: null };
 }
 
 // Bullet order per entry (role or project label): the original bullet
@@ -302,11 +286,6 @@ export interface MatchedAsk {
   next_step: string | null; // null when they have it or no step fits
 }
 
-// How ready the CV looks for this job, 0 to 10, worked out from the table.
-export interface Readiness {
-  score: number;
-}
-
 // Pay the job post states. Only present when the post names numbers.
 export interface PostedPay {
   stated: boolean;
@@ -326,10 +305,8 @@ export interface TailorStep {
   source: string | null; // the line it is about (move: the new first line)
 }
 
-// A person the post names, such as the hiring manager.
 // What the post says about the job itself, checked against its text.
 export interface JobFacts {
-  company: string | null;
   country_code: string | null;
   city: string | null;
   years: number | null; // stated, or implied by the title's level
@@ -351,7 +328,7 @@ export interface JobMatch {
   listed: number;
   close: number;
   missing: number;
-  readiness: Readiness;
+  readiness: number; // 0 to 10, worked out from the table, never by the model
   posted_pay: PostedPay | null;
   tailoring: TailorStep[];
   job: JobFacts;

@@ -104,7 +104,6 @@ def job_facts(place: JobPlace, jd_text: str) -> JobFacts:
     """The model's reading of the job, keeping only what the post really
     says: names and places must appear in it, years must be stated in it."""
     lowered = jd_text.lower()
-    company = place.company.strip()
     title = " ".join(place.title.split())
     city = place.city.strip()
     code = place.country_code.strip().upper()
@@ -114,7 +113,6 @@ def job_facts(place: JobPlace, jd_text: str) -> JobFacts:
         years = LEVEL_YEARS.get(place.level)
 
     return JobFacts(
-        company=company if company and company.lower() in lowered else None,
         country_code=code if re.fullmatch(r"[A-Z]{2}", code) else None,
         city=city if city and city.lower() in lowered else None,
         years=years,

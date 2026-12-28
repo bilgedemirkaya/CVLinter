@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ApiError, sendFeedback } from "@/lib/api";
+import { inlineAction, outlineButton } from "@/components/ui/styles";
 
 /* The contact form. Sending is the only state that matters, so it reports
    exactly three: idle, sending, and what happened. A failure names the mail
@@ -121,18 +122,14 @@ export function ContactForm() {
       />
 
       <div className="flex flex-wrap items-center gap-4">
-        <button
-          type="submit"
-          disabled={sending}
-          className="shrink-0 rounded-md border border-accent px-4 py-2 font-mono text-sm font-medium text-accent transition-colors duration-120 ease-out hover:bg-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-base disabled:pointer-events-none disabled:opacity-50"
-        >
+        <button type="submit" disabled={sending} className={outlineButton}>
           {sending ? "sending…" : "send"}
         </button>
         <p className="font-mono text-xs text-ink-faint">
           or mail{" "}
           <a
             href={`mailto:${EMAIL}?subject=Cvlinter%20feedback`}
-            className="text-accent hover:text-accent-hover"
+            className={inlineAction}
           >
             {EMAIL}
           </a>

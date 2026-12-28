@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import rules from "@/data/rules.json";
+import { inlineAction } from "@/components/ui/styles";
 
 export const metadata: Metadata = {
   title: "How it works",
@@ -123,7 +124,6 @@ const h2 = "mt-14 scroll-mt-6 text-lg font-semibold tracking-tight text-ink";
 const th =
   "pb-2 pr-4 text-left font-mono text-xs font-medium uppercase tracking-[0.02em] text-ink-faint";
 const td = "border-t border-line py-2 pr-4 align-top";
-const link = "text-accent hover:text-accent-hover";
 
 function Table({
   head,
@@ -182,7 +182,7 @@ export default function GuidePage() {
           {OVERVIEW.map((row) => (
             <tr key={row.what}>
               <td className={`${td} whitespace-nowrap font-medium`}>
-                <a href={row.href} className={link}>
+                <a href={row.href} className={inlineAction}>
                   {row.what}
                 </a>
               </td>
@@ -278,7 +278,7 @@ export default function GuidePage() {
       <Table head={["Based on", "Range"]} rows={PAY} />
       <p className="mt-4 text-sm leading-relaxed text-ink-soft">
         Data:{" "}
-        <a href="https://survey.stackoverflow.co/" className={link}>
+        <a href="https://survey.stackoverflow.co/" className={inlineAction}>
           Stack Overflow Developer Survey
         </a>{" "}
         2025 and 2026 (Open Database License), shown only when at least{" "}
@@ -335,7 +335,7 @@ export default function GuidePage() {
         Every check
       </h2>
       <details className="mt-3 text-sm">
-        <summary className="cursor-pointer text-accent hover:text-accent-hover">
+        <summary className={`cursor-pointer ${inlineAction}`}>
           Show all {rules.length} checks, in the order to fix them
         </summary>
         <p className="mt-3 leading-relaxed text-ink-soft">
@@ -371,15 +371,15 @@ export default function GuidePage() {
       </details>
 
       <p className="mt-14 text-sm leading-relaxed text-ink-soft">
-        <Link href="/" className={link}>
+        <Link href="/" className={inlineAction}>
           Check your CV
         </Link>
         . Something wrong?{" "}
-        <Link href="/contact" className={link}>
+        <Link href="/contact" className={inlineAction}>
           Tell us
         </Link>
         . The{" "}
-        <Link href="/privacy" className={link}>
+        <Link href="/privacy" className={inlineAction}>
           privacy page
         </Link>{" "}
         lists every service that touches your file.

@@ -62,9 +62,6 @@ OPTIONAL_SECTIONS = {"projects"}
 # Core sections whose absence needs the parse-failure vs genuinely-absent test.
 CORE_CONTENT_SECTIONS = ("experience", "education", "skills")
 
-# Provisional until calibrated against the corpus; the guide says so.
-GRADE_BANDS = [(90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F")]
-
 _PREFIX_TO_SECTION = {
     "contact": "contact",
     "work_experience": "experience",
@@ -76,10 +73,6 @@ _PREFIX_TO_SECTION = {
 
 def _article(word: str) -> str:
     return "an" if word[0] in "aeiou" else "a"
-
-
-def _grade(score: int) -> str:
-    return next(grade for threshold, grade in GRADE_BANDS if score >= threshold)
 
 
 def _section_of(field_path: str) -> str | None:
@@ -197,7 +190,6 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
             SectionScore(
                 section=name,
                 score=score,
-                grade=_grade(score),
                 weight=round(weight, 4),
                 deductions=deductions[name],
             )
@@ -206,7 +198,6 @@ def compute_score(parsed: ParseResponse) -> ParseScore:
     overall = round(weighted_sum)
     return ParseScore(
         overall=overall,
-        grade=_grade(overall),
         sections=sections,
         advisories=advisories,
         method_version=METHOD_VERSION,

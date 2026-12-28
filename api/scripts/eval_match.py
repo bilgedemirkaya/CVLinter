@@ -38,22 +38,17 @@ PROVIDERS = re.compile(
     r"freecodecamp|codecademy|leetcode|aws certified|google certified)\b",
     re.IGNORECASE,
 )
-FACTS = ("company", "country_code", "city", "years", "level", "title", "work_mode")
+FACTS = ("country_code", "city", "years", "level", "title", "work_mode")
 
 
-def run_pair(system_prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, Any]:
+def run_pair(cv: ParseResponse, jd_text: str) -> dict[str, Any]:
     lines = cv_lines.build_cv_lines(cv)
     timeline = cv_lines.cv_timeline(cv)
-    original = jd_match.SYSTEM_PROMPT
-    jd_match.SYSTEM_PROMPT = system_prompt  # read at call time by classify
-    try:
-        raw = asyncio.run(jd_match.classify(jd_text, lines, timeline))
-    finally:
-        jd_match.SYSTEM_PROMPT = original
+    raw = asyncio.run(jd_match.classify(jd_text, lines, timeline))
     result = jd_match.resolve(raw, lines, jd_text)
     notes = [r.note for r in result.asks] + [r.next_step or "" for r in result.asks]
     return {
-        "readiness": result.readiness.score,
+        "readiness": result.readiness,
         "asks": len(result.asks),
         "status": {
             s: getattr(result, s) for s in ("have", "close", "listed", "missing")
@@ -74,8 +69,15 @@ def run_pair(system_prompt: str, cv: ParseResponse, jd_text: str) -> dict[str, A
 
 
 def run_all(prompt: str, cases: list[tuple[ParseResponse, str]]) -> list[dict]:
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        return list(pool.map(lambda c: run_pair(prompt, *c), cases))
+    # every thread runs the same prompt, so it's set once, before any start;
+    # a swap per thread let one thread measure another's prompt
+    original = jd_match.SYSTEM_PROMPT
+    jd_match.SYSTEM_PROMPT = prompt  # read at call time by classify
+    try:
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            return list(pool.map(lambda c: run_pair(*c), cases))
+    finally:
+        jd_match.SYSTEM_PROMPT = original
 
 
 def distance(a: dict, b: dict) -> float:

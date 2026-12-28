@@ -33,7 +33,7 @@ describe("estimatePay", () => {
     expect(result).toMatchObject({
       kind: "estimate",
       currency: "GBP",
-      aim: [top, round(top * (1 + SWITCH_RAISE[1]))],
+      aim: [top, round(top * (1 + SWITCH_RAISE))],
       basis: { from: "survey", band: "3-5" },
     });
   });
@@ -47,7 +47,7 @@ describe("estimatePay", () => {
     });
     const cityTop = round(top * (1 + CITY_BUMP[1]));
     expect(result).toMatchObject({
-      aim: [cityTop, round(cityTop * (1 + SWITCH_RAISE[1]))],
+      aim: [cityTop, round(cityTop * (1 + SWITCH_RAISE))],
     });
   });
 
@@ -61,7 +61,7 @@ describe("estimatePay", () => {
     expect(result).toMatchObject({
       aim: [
         round(80000 * (1 + AIM_FROM_OWN_PAY)),
-        round(80000 * (1 + SWITCH_RAISE[1])),
+        round(80000 * (1 + SWITCH_RAISE)),
       ],
       basis: { from: "own", pay: 80000 },
     });

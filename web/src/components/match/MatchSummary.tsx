@@ -17,7 +17,7 @@ export function MatchSummary({
 }) {
   const [open, setOpen] = useState(false);
   const close = match.close > 0 ? `, plus ${match.close} close` : "";
-  const score = match.readiness.score;
+  const score = match.readiness;
   const was = previous && previous.have !== match.have ? previous.have : null;
 
   return (
@@ -50,9 +50,9 @@ export function MatchSummary({
         <div className="mt-3 max-w-sm">
           <p className="font-mono text-sm text-ink">
             {score}/10
-            {previous && previous.readiness.score !== score && (
+            {previous && previous.readiness !== score && (
               <span className="ml-2 text-xs text-ink-faint">
-                was {previous.readiness.score}/10
+                was {previous.readiness}/10
               </span>
             )}
           </p>

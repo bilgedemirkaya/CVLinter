@@ -27,22 +27,6 @@ def test_maps_the_sample_cv(sample_doc):
     assert p.raw == sample_doc
 
 
-def test_original_sections_align_with_entries(sample_doc):
-    p = map_resume(sample_doc)
-    titles = [s.title for s in p.original_sections]
-    assert titles == [
-        "Contact",
-        "Summary",
-        "Experience",
-        "Education",
-        "Projects",
-        "Skills",
-    ]
-    experience = p.original_sections[2]
-    assert len(experience.blocks) == len(p.work_experience)
-    assert p.original_sections[5].blocks[0].startswith("Languages: TypeScript")
-
-
 def test_tolerates_older_field_names():
     doc = {
         "data": {
@@ -70,7 +54,6 @@ def test_tolerates_empty_data():
     p = map_resume({"data": None})
     assert p.contact.name is None
     assert p.work_experience == []
-    assert p.original_sections == []
 
 
 def test_project_url_drops_the_punctuation_wrapped_around_it():

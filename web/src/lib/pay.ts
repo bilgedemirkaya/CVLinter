@@ -5,18 +5,18 @@ import payTable from "@/data/pay-table.json";
    pay the user types never leaves their device.
 
    The method, in order:
-   1. A starting range: the user's own pay if they gave it, otherwise the
-      middle half of what developers in their country with the same years
-      of experience earn (Stack Overflow Developer Survey, built by
-      api/scripts/build_pay_table.py).
-   2. Big cities pay more: +10% on the low end, +15% on the high end.
-   3. Changing jobs usually brings a raise: +10% on the low end, +40% on
-      the high end. That's our assumption, not data, and /guide says so. */
+   1. With the user's own pay: aim for +25% to +40% on it.
+   2. Without it: the middle half of what developers in their country with
+      the same years of experience earn (Stack Overflow Developer Survey,
+      built by api/scripts/build_pay_table.py), +10% on the low end and
+      +15% on the high end in a big city. The aim starts where the top
+      quarter starts and goes 40% above it.
+   The 40% is the top of the usual 10% to 40% raise for changing jobs:
+   our assumption, not data, and /guide says so. */
 
 export const CITY_BUMP = [0.1, 0.15] as const;
-// A job switch usually brings 10% to 40%. The aim is the upper part of
-// that: from 25% on your own pay, up to 40% on the market's top quarter.
-export const SWITCH_RAISE = [0.1, 0.4] as const;
+// A job switch usually brings 10% to 40%; the aim tops out at the 40%.
+export const SWITCH_RAISE = 0.4;
 export const AIM_FROM_OWN_PAY = 0.25;
 
 type Band = { range: number[]; answers: number };
@@ -139,7 +139,7 @@ export function estimatePay(input: PayInput): PayEstimate {
       currency: country.currency,
       aim: [
         round(input.currentPay * (1 + AIM_FROM_OWN_PAY)),
-        round(input.currentPay * (1 + SWITCH_RAISE[1])),
+        round(input.currentPay * (1 + SWITCH_RAISE)),
       ],
       basis: { from: "own", pay: input.currentPay },
     };
@@ -152,7 +152,7 @@ export function estimatePay(input: PayInput): PayEstimate {
   return {
     kind: "estimate",
     currency: country.currency,
-    aim: [top, round(top * (1 + SWITCH_RAISE[1]))],
+    aim: [top, round(top * (1 + SWITCH_RAISE))],
     basis: { from: "survey", answers: found.band.answers, band: found.key },
   };
 }

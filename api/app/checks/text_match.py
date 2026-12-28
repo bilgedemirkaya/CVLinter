@@ -39,7 +39,7 @@ def is_acronym_of(raw: str, name: str) -> bool:
     return len(letters) > 1 and initials in (letters, letters.rstrip("s"))
 
 
-# The preview's inline editor marks bold with **markers** (export_pdf turns
+# The preview's inline editor marks bold with **markers** (the export turns
 # them into <strong>). They live in the fix text, so anything that reads that
 # text as prose has to look past them: a bolded opener is still an opener.
 BOLD_MARKER = "**"
@@ -90,11 +90,8 @@ def revision_for(
 ) -> str | None:
     """The user's revision for this piece, or None if they made none.
 
-    Distinct from export_pdf._shown because "is there a fix for this?" and "what do I
-    render?" are different questions: the add-slot sentinels probe the first,
-    and answering with the source text would render the sentinel itself.
-
-    Falls back to an unscoped key, which is what a fix carries when the
-    client sent no location."""
-    revised = overrides.get((where, source))
-    return overrides.get(("", source)) if revised is None else revised
+    Distinct from document.shown_text because "is there a fix for this?" and
+    "what do I render?" are different questions: the add-slot sentinels probe
+    the first, and answering with the source text would render the sentinel
+    itself."""
+    return overrides.get((where, source))

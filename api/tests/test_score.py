@@ -76,7 +76,6 @@ def test_real_fixture_score(sample_doc):
 def test_clean_parse_scores_100():
     score = _scored(_cv()).score
     assert score.overall == 100
-    assert score.grade == "A"
     assert score.advisories == []
 
 

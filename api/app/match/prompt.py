@@ -1,7 +1,7 @@
 """The prompt, and the limits that keep one match call bounded."""
 
 PROMPT_VERSION = (
-    "jd-match/v17"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v18"  # cache key: bump when prompt OR post-processing changes
 )
 
 
@@ -77,8 +77,7 @@ jargon.
    it's per year, month, day or hour. If the post states no pay, stated is false
    and the rest is 0, "" and "year".
 
-6. "place": the hiring company's name as the post writes it, the job's
-   country as an ISO 3166 two-letter code (from the city if the post only
+6. "place": the job's country as an ISO 3166 two-letter code (from the city if the post only
    names a city), the city, the minimum years of experience the post
    states (null if it states none), and the level its title gives
    (junior, mid, senior, staff for staff, principal or lead, "" if none),

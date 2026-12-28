@@ -70,7 +70,6 @@ class JobPlace(BaseModel):
     """Where the job is and how senior, for a typical pay range when the
     post states none. Checked against the post in code."""
 
-    company: str
     country_code: str  # ISO 3166 alpha-2, e.g. "DE"; "" if unknown
     city: str
     years_asked: int | None  # minimum years the post states, if any
@@ -102,13 +101,6 @@ class MatchedAsk(BaseModel):
     unshown: list[str] = Field(default=[], exclude=True)
 
 
-class Readiness(BaseModel):
-    """How ready the CV looks for this job, 0 to 10, worked out from the
-    table (see readiness()), never by the model."""
-
-    score: int
-
-
 TailorKind = Literal["move-up", "cut", "ask"]
 
 
@@ -137,7 +129,6 @@ class TitleCheck(BaseModel):
 class JobFacts(BaseModel):
     """What the post says about the job itself, checked against its text."""
 
-    company: str | None = None
     country_code: str | None = None
     city: str | None = None
     years: int | None = None  # stated, or implied by the title's level
@@ -152,7 +143,9 @@ class JDMatchResult(BaseModel):
     listed: int
     close: int
     missing: int
-    readiness: Readiness
+    # how ready the CV looks for this job, 0 to 10, worked out from the
+    # table (see readiness()), never by the model
+    readiness: int
     posted_pay: PostedPay | None = None
     tailoring: list[TailorStep] = []
     job: JobFacts = JobFacts()

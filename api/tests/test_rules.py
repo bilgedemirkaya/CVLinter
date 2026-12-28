@@ -64,6 +64,4 @@ def test_catalog_serializes_for_the_web_build():
         )
     )
     assert len(payload) == len(CATALOG)
-    assert {"id", "lane", "title", "why", "good", "priority", "status"} <= set(
-        payload[0]
-    )
+    assert {"id", "lane", "title", "why", "good", "priority"} <= set(payload[0])

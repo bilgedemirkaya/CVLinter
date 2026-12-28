@@ -15,11 +15,9 @@ from app.models import (
     SECTION_HEADING_MARKERS,
     ContactInfo,
     Education,
-    OriginalSection,
     ParseResponse,
     PayInputs,
     Project,
-    SkillCategory,
     WorkExperience,
     heading_spans,
 )
@@ -400,8 +398,7 @@ def _map_projects(data: dict[str, Any]) -> list[Project]:
     return result
 
 
-def _map_skills(data: dict[str, Any]) -> tuple[list[SkillCategory], list[str]]:
-    grouped: dict[str | None, list[str]] = {}
+def _map_skills(data: dict[str, Any]) -> list[str]:
     flat: list[str] = []
     seen: set[str] = set()  # skills repeat once per CV mention; show each once
     for item in _unwrap(_first(data, "skill", "skills")) or []:
@@ -410,16 +407,8 @@ def _map_skills(data: dict[str, Any]) -> tuple[list[SkillCategory], list[str]]:
         if not name or name.lower() in seen:
             continue
         seen.add(name.lower())
-        category = unwrapped.get("category") if isinstance(unwrapped, dict) else None
-        grouped.setdefault(category if isinstance(category, str) else None, []).append(
-            name
-        )
         flat.append(name)
-    categories = [
-        SkillCategory(category=category, skills=skills)
-        for category, skills in grouped.items()
-    ]
-    return categories, flat
+    return flat
 
 
 def _raw_of(value: Any) -> str | None:
@@ -429,63 +418,8 @@ def _raw_of(value: Any) -> str | None:
     return None
 
 
-def _raw_blocks(data: dict[str, Any], key: str) -> list[str]:
-    entries = data.get(key)
-    if not isinstance(entries, list):
-        return []
-    return [raw for e in entries if (raw := _raw_of(e))]
-
-
-def _skills_heading_end(raw_text: str) -> int | None:
-    """Where the skills heading stops, so the section's own text starts.
-    Same matcher the export and the lint use: one definition of a heading."""
-    spans = heading_spans(raw_text, SECTION_HEADING_MARKERS["skills"])
-    return spans[0][1] if spans else None
-
-
-def build_original_sections(doc: dict[str, Any]) -> list[OriginalSection]:
-    """Reconstruct the CV as extracted, one block per entry, from annotation
-    raw texts (plus a rawText heuristic for the skills section, which has no
-    single annotation)."""
-    data = doc.get("data") or {}
-    sections: list[OriginalSection] = []
-
-    contact_bits = [
-        _raw_of(data.get("candidateName")),
-        *(_raw_of(e) for e in data.get("email") or []),
-        *(_raw_of(p) for p in data.get("phoneNumber") or []),
-        *(_raw_of(w) for w in data.get("website") or []),
-        _raw_of(data.get("location")),
-    ]
-    if any(contact_bits):
-        sections.append(
-            OriginalSection(title="Contact", blocks=[b for b in contact_bits if b])
-        )
-
-    if summary := _raw_of(data.get("summary")):
-        sections.append(OriginalSection(title="Summary", blocks=[summary]))
-
-    for title, key in (
-        ("Experience", "workExperience"),
-        ("Education", "education"),
-        ("Projects", "project"),
-    ):
-        if blocks := _raw_blocks(data, key):
-            sections.append(OriginalSection(title=title, blocks=blocks))
-
-    raw_text = data.get("rawText")
-    if isinstance(raw_text, str):
-        end = _skills_heading_end(raw_text)
-        if end is not None and (skills_text := raw_text[end:].strip()):
-            sections.append(OriginalSection(title="Skills", blocks=[skills_text]))
-
-    return sections
-
-
 def map_resume(doc: dict[str, Any]) -> ParseResponse:
     data = doc.get("data") or {}
-    skill_categories, skills_flat = _map_skills(data)
-
     return ParseResponse(
         contact=_map_contact(data),
         pay_inputs=_map_pay_inputs(data),
@@ -493,8 +427,6 @@ def map_resume(doc: dict[str, Any]) -> ParseResponse:
         work_experience=_map_work_experience(data),
         education=_map_education(data),
         projects=_map_projects(data),
-        skill_categories=skill_categories,
-        skills_flat=skills_flat,
-        original_sections=build_original_sections(doc),
+        skills_flat=_map_skills(data),
         raw=doc,
     )

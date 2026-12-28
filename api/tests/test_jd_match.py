@@ -42,9 +42,7 @@ def _cv() -> ParseResponse:
 
 
 NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
-NO_PLACE = JobPlace(
-    company="", country_code="", city="", years_asked=None, level="", title=""
-)
+NO_PLACE = JobPlace(country_code="", city="", years_asked=None, level="", title="")
 
 
 def _classes(asks, **fields):
@@ -342,15 +340,15 @@ def _rows(*statuses, required=True):
 
 
 def test_readiness_is_the_share_of_asks_the_cv_shows():
-    assert readiness.readiness(_rows("have", "have")).model_dump() == {"score": 10}
+    assert readiness.readiness(_rows("have", "have")) == 10
     # 1 + 0.6 + 0.4 + 0 of 4
-    assert readiness.readiness(_rows("have", "close", "listed", "missing")).score == 5
-    assert readiness.readiness(_rows("missing", "missing")).score == 0
+    assert readiness.readiness(_rows("have", "close", "listed", "missing")) == 5
+    assert readiness.readiness(_rows("missing", "missing")) == 0
 
 
 def test_must_haves_count_double():
     rows = _rows("have") + _rows("missing", required=False)
-    assert readiness.readiness(rows).score == 7  # 2 of 3
+    assert readiness.readiness(rows) == 7  # 2 of 3
 
 
 def _pay(low, high, currency="GBP"):
@@ -529,7 +527,6 @@ POST = (
 
 def _place(**kw):
     base = {
-        "company": "",
         "country_code": "",
         "city": "",
         "years_asked": None,
@@ -541,10 +538,9 @@ def _place(**kw):
 
 def test_job_facts_keep_only_what_the_post_says():
     facts = match_facts.job_facts(
-        _place(company="Lumen Pay", country_code="de", city="Berlin", years_asked=5),
+        _place(country_code="de", city="Berlin", years_asked=5),
         POST,
     )
-    assert facts.company == "Lumen Pay"
     assert facts.country_code == "DE"
     assert facts.city == "Berlin"
     assert facts.years == 5
@@ -552,10 +548,9 @@ def test_job_facts_keep_only_what_the_post_says():
 
 def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
     facts = match_facts.job_facts(
-        _place(company="Stripe", city="Munich", country_code="Germany", years_asked=8),
+        _place(city="Munich", country_code="Germany", years_asked=8),
         POST,
     )
-    assert facts.company is None
     assert facts.city is None
     assert facts.country_code is None
     # 8 isn't stated, and no level was given
