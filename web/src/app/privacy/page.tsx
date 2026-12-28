@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   title: "Privacy",
   description:
-    "Where your CV goes when Cvlinter checks it: every service, what it receives, and what persists. Nothing is stored.",
+    "Where your CV goes when Cvlinter checks it: every service, what it receives, and how long it keeps it. We don't store your CV.",
 };
 
 /* The privacy register: every service that touches CV data, what it
@@ -50,10 +50,10 @@ export default function PrivacyPage() {
           Where your CV goes
         </h1>
         <p className="mt-3 leading-relaxed text-ink-soft">
-          Short version: your CV is processed in memory and never stored. No
-          accounts, no database, no cookies. Below is every service that touches
-          it, what each one receives, and what persists. When this behavior
-          changes, this page changes in the same release.
+          Short version: we don&apos;t store your CV. It&apos;s processed in
+          memory, with no accounts, no database, no cookies. Below is every
+          service that touches it, what each one receives, and what persists.
+          When this behavior changes, this page changes in the same release.
         </p>
       </header>
 
@@ -74,23 +74,23 @@ export default function PrivacyPage() {
             Commercial CV-reading software, the same kind real hiring systems
             use. We send your CV file to Affinda&apos;s EU servers and ask them
             to delete it as soon as they&apos;ve read it. We keep what they read
-            in memory only. If Affinda is down or busy, our own reader takes
-            over: the text of your CV goes to Anthropic (below) to be sorted
-            into fields.
+            in memory only. If Affinda is down or busy, or today&apos;s limit of
+            Affinda reads is used up, our own reader takes over: the text of
+            your CV goes to Anthropic (below) to be sorted into fields.
           </p>
         </Service>
 
         <Service name="Anthropic" role="AI checks">
           <p>
             Three things send text to Anthropic&apos;s Claude AI. Our backup
-            reader, only when Affinda can&apos;t answer, sends your CV&apos;s
-            text to be sorted into fields. The writing checks send your bullets
-            and summary, and the AI only labels them (for example
-            &quot;describes a duty, not a result&quot;). Job match sends the job
-            post you paste along with your CV&apos;s lines, and the AI only
-            sorts the post&apos;s asks and points at your lines. Neither can
-            send back rewritten text. Anthropic does not train its models on
-            this data.
+            reader, only when Affinda can&apos;t answer or today&apos;s limit is
+            used up, sends your CV&apos;s text to be sorted into fields. The
+            writing checks send your bullets and summary, and the AI only labels
+            them (for example &quot;describes a duty, not a result&quot;). Job
+            match sends the job post you paste along with your CV&apos;s lines,
+            and the AI only sorts the post&apos;s asks and points at your lines.
+            Neither can send back rewritten text. Anthropic does not train its
+            models on this data, and deletes it within 30 days.
           </p>
         </Service>
 

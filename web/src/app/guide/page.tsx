@@ -62,7 +62,7 @@ const NEVER = [
   ["We never write for you.", "You edit your own lines."],
   ["No keyword advice.", "A gap is fixed with experience, not a word."],
   ["No grade for your writing.", "Problems are listed one by one."],
-  ["Nothing is stored.", "Your CV is read in memory, then thrown away."],
+  ["We don't store your CV.", "It's read in memory, then thrown away."],
 ] as const;
 
 const PROBLEM_SIZES = [
