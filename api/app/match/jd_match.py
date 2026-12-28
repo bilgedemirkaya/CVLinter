@@ -19,7 +19,7 @@ the match can show a gap but can't paper over it.
 
 Unlike the lint lane this IS the feature, so failures surface as errors
 instead of degrading silently. Rebuilt 2026-12-24 from the version removed
-on 2026-08-02 (see ROADMAP Phase 3). Explained on /guide.
+on 2026-08-02 (see docs/history.md Phase 3). Explained on /guide.
 """
 
 import json

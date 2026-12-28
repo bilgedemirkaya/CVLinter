@@ -5,6 +5,8 @@ can never claim a check the code doesn't run, or describe it differently.
 Rerun after editing the catalog:
 
     uv run python scripts/build_rule_catalog.py
+
+Needs: nothing. ./check.sh runs it and fails if the output is stale.
 """
 
 import json

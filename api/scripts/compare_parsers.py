@@ -1,4 +1,4 @@
-"""Side by side: Affinda versus our own reader (ROADMAP 6m).
+"""Side by side: Affinda versus our own reader (docs/history.md 6m).
 
     uv run python scripts/compare_parsers.py            # cached corpus
     uv run python scripts/compare_parsers.py FILE...    # original CV files
@@ -10,6 +10,8 @@ original files. With FILE arguments, each file goes through both parsers
 (one Affinda credit each, unless cached).
 
 Prints counts and field names, never CV content.
+
+Needs: the local corpus (.cache/ or CV files) and an Anthropic key.
 """
 
 import asyncio

@@ -10,6 +10,8 @@ answer (see the round-trip note at the bottom of the output).
 The argument is a cached Affinda parse of the original CV: the export is
 rendered from it, so the audit can also check that every field survived the
 trip into our template.
+
+Needs: nothing but a parse file (the local corpus, or tests/data/sample_affinda.json).
 """
 
 import argparse

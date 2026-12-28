@@ -4,7 +4,7 @@ shape as Affinda, so everything downstream is unchanged.
 
 The backup when Affinda can't answer (read.py), or the only reader with
 PARSER=own. Affinda stays first until the side-by-side comparison
-(scripts/compare_parsers.py) says ours is as good. ROADMAP 6m, 6n.
+(scripts/compare_parsers.py) says ours is as good. docs/history.md 6m, 6n.
 """
 
 import asyncio

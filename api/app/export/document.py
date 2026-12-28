@@ -674,7 +674,7 @@ def _own_skills_text(cv: ParseResponse) -> list[str]:
     "skills" (confirmed live: "architecture" in a bullet read as "AutoCAD
     Architecture"). Rendering that list as an organized "Skills" section in
     the export would fabricate a section that never existed in the source
-    CV, which the export can never do (ROADMAP 4b). Without a detected
+    CV, which the export can never do (docs/history.md 4b). Without a detected
     heading, the export simply has no skills section — same as the CV.
     """
     slice_ = skills_section_text(cv.raw) if cv.raw else None

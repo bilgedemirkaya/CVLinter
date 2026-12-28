@@ -14,6 +14,8 @@ checks tell those apart in one run.
 
 Prod reads the same three values from Fly secrets. If this passes locally and
 prod still fails, prod's secrets differ from your .env.
+
+Needs: an Affinda key (AFFINDA_API_KEY, AFFINDA_WORKSPACE_ID).
 """
 
 import argparse
