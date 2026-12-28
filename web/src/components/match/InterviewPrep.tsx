@@ -10,7 +10,12 @@ import {
   type Profile,
 } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
-import { eyebrow, smallOutlineButton } from "@/components/ui/styles";
+import {
+  eyebrow,
+  inlineAction,
+  smallOutlineButton,
+} from "@/components/ui/styles";
+import { COFFEE_URL } from "@/lib/links";
 import { clip } from "./clip";
 
 /* Questions an interviewer for this job would likely ask this person: about
@@ -90,6 +95,18 @@ export function InterviewPrep({
         <>
           <QuestionGroup title="About your experience" questions={digIn} />
           <QuestionGroup title="Scenarios for the gaps" questions={scenarios} />
+          <p className="mt-3 text-sm text-ink-faint">
+            Each question set costs us a little.{" "}
+            <a
+              href={COFFEE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={inlineAction}
+            >
+              Buy me a coffee
+            </a>{" "}
+            if it helped.
+          </p>
         </>
       )}
       {error && <p className="mt-2 text-sm text-error">{error}</p>}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { KeyboardShortcuts } from "@/components/KeyboardShortcuts";
 import { footerLink } from "@/components/ui/styles";
+import { COFFEE_URL } from "@/lib/links";
 
 const LINKS = [
   ["/guide", "guide"],
@@ -22,6 +23,15 @@ export function SiteFooter() {
               </Link>
             </Fragment>
           ))}
+          <span aria-hidden>·</span>
+          <a
+            href={COFFEE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={footerLink}
+          >
+            buy me a coffee
+          </a>
           <KeyboardShortcuts />
         </div>
       </div>
