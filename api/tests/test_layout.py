@@ -112,3 +112,34 @@ def test_a_one_column_page_reads_as_before():
 def test_anything_unreadable_has_no_layout():
     assert column_counts(b"not a pdf", ".pdf") == []
     assert column_counts(b"PK\x03\x04", ".docx") == []
+
+
+def test_a_sidebar_with_the_name_inside_it_is_not_read_across():
+    """The name and contact lines sit in the sidebar, not above both
+    columns. A split through those lines also "worked" and made them a
+    header, so the first six lines read across both columns and the Skills
+    heading vanished (2026-12-28, docs/extraction-table.md)."""
+    skills = ["TypeScript", "React", "Next.js", "Node.js", "GraphQL", "Kafka"]
+    sidebar = (
+        "<h1 style='font-size:15pt'>Tomás Lindqvist</h1>"
+        "<div>Stockholm, Sweden</div><div>+44 20 7946 0345</div>"
+        "<div>tomas.lindqvist@example.com</div>"
+        "<h3>Skills</h3>" + "".join(f"<div>{s}</div>" for s in skills)
+    )
+    content = bytes(
+        HTML(
+            string=CSS + "<table style='width:100%;border-collapse:collapse'><tr>"
+            "<td style='width:30%;vertical-align:top;padding:8px'>"
+            + sidebar
+            + "</td><td style='vertical-align:top;padding:8px 8px 8px 16px'>"
+            "<h3>Experience</h3>"
+            + _job("Frontend Lead", "Jan 2021 – Present")
+            + _job("Developer", "Aug 2017 – Dec 2020")
+            + "</td></tr></table>"
+        ).write_pdf()
+    )
+    text = _text(content)
+    assert "Skills" in text
+    assert "Experience" in text
+    assert "tomas.lindqvist@example.com\n" in text + "\n"
+    assert text.index("Experience") > text.index(skills[-1])

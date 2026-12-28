@@ -227,7 +227,14 @@ export default function GuidePage() {
         If that step loses a line or joins your bullets, the AI judges the
         broken version. That&apos;s why the report has a{" "}
         <span className="font-medium text-ink">plain text</span> tab: it shows
-        the text a standard reader pulls from your file.
+        the text a standard reader pulls from your file. See{" "}
+        <a
+          href="https://github.com/bilgedemirkaya/CVLinter/blob/main/docs/extraction-table.md"
+          className="underline underline-offset-2 hover:text-ink"
+        >
+          what four readers pull from three made-up CVs
+        </a>
+        .
       </p>
       <p className="mt-3 text-sm leading-relaxed text-ink-soft">
         <span className="font-medium text-ink">Layout rules matter less.</span>{" "}
