@@ -401,3 +401,24 @@ def test_unlisted_skips_platforms_and_sentence_phrases():
         )
     )
     assert [f for f in findings if f.rule == "skill-unlisted"] == []
+
+
+def test_bullets_that_open_the_same_way_keep_their_own_problems():
+    """The web used to find a problem's line by its first 60 characters, so
+    two bullets sharing an opening got each other's problems."""
+    opening = "Responsible for maintaining the payments dashboard and the "
+    first, second = opening + "alerts", opening + "on-call rota I ran"
+    findings, _ = _lint(_doc([first, second]))
+    by_line = {}
+    for f in findings:
+        if f.field_path.startswith("work_experience[0].bullets["):
+            by_line.setdefault(f.detected_value, set()).add(f.rule)
+    assert by_line[first] == {"weak-opener"}
+    assert by_line[second] == {"weak-opener", "first-person"}
+    paths = {
+        f.detected_value: f.field_path for f in findings if f.rule == "weak-opener"
+    }
+    assert paths == {
+        first: "work_experience[0].bullets[0]",
+        second: "work_experience[0].bullets[1]",
+    }

@@ -101,7 +101,6 @@ def test_diminishing_returns_never_hard_zero():
             severity="error",
             detected_value="x",
             message="m",
-            why_it_matters="w",
         )
     ]
     parsed = ParseResponse(
@@ -170,7 +169,6 @@ def test_content_lane_never_affects_score(sample_doc):
             severity="error",
             detected_value="x",
             message="content lint finding",
-            why_it_matters="w",
             affects_single_item=True,
         ),
     ]

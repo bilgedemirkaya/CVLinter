@@ -170,12 +170,15 @@ function leadingFixResolved(finding: Finding, fixes: ApprovedFix[]): boolean {
   return fixes.some(
     (f) =>
       f.revised &&
-      f.original.slice(0, 60) === finding.detected_value &&
+      f.original === finding.detected_value &&
       (finding.rule === "first-person"
         ? !/\b(I|my|My)\b/.test(f.revised)
         : !f.revised.startsWith(quick.find)),
   );
 }
+
+// Rules whose detected text is a piece of a rendered line, not all of it.
+const PART_OF_A_LINE = new Set(["employer-title-swap", "education-fragment"]);
 
 // A contact detail the software couldn't find has an empty "+ phone" slot
 // in the document; its problem sits on that slot and its fix opens it.
@@ -226,11 +229,10 @@ export function transformToProblems(
       if (empty) return empty;
     }
     if (finding.detected_value) {
-      const bySlice = lines.find(
-        (el) =>
-          (el.dataset.source ?? "").slice(0, 60) === finding.detected_value,
+      const exact = lines.find(
+        (el) => el.dataset.source === finding.detected_value,
       );
-      if (bySlice) return bySlice;
+      if (exact) return exact;
     }
     // both name a word, not a line: the word can sit in any section
     if (finding.rule === "typo" || finding.rule === "misread-letters") {
@@ -243,10 +245,12 @@ export function transformToProblems(
     if (finding.field_path === "summary") {
       return doc.querySelector<HTMLElement>('[data-where="summary"]');
     }
-    const misread = finding.message.match(/^"(.+?)" was read as/);
-    if (misread) {
-      const token = misread[1].replace(/[,.]\s*$/, "");
-      const holder = lines.find((el) => el.textContent?.includes(token));
+    // a company read as a job title, an education fragment: the detected
+    // text is part of a rendered line
+    if (PART_OF_A_LINE.has(finding.rule)) {
+      const holder = lines.find((el) =>
+        el.textContent?.includes(finding.detected_value),
+      );
       if (holder) return holder;
     }
     if (finding.field_path.startsWith("contact")) {
@@ -355,7 +359,7 @@ export function liveFindings(
   fixes: ApprovedFix[],
 ): Finding[] {
   const deletedText = new Set(
-    fixes.filter((f) => !f.revised).map((f) => f.original.slice(0, 60)),
+    fixes.filter((f) => !f.revised).map((f) => f.original),
   );
   return findings.filter(
     (f) =>

@@ -231,7 +231,7 @@ export function CvEditor({
         .filter(
           (f) =>
             f.detected_value &&
-            (original.slice(0, 60) === f.detected_value ||
+            (original === f.detected_value ||
               // no-metric is role-level: it belongs to every bullet in it
               (f.rule === "no-metric" && f.detected_value === where) ||
               (f.rule === "typo" && hasWord(original, f.detected_value))),

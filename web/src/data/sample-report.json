@@ -138,7 +138,6 @@
       "severity": "warning",
       "detected_value": "(empty)",
       "message": "We couldn't find a phone number.",
-      "why_it_matters": "Recruiters expect one, and some hiring systems treat a profile without one as incomplete.",
       "affects_single_item": false,
       "fix_hint": "Include the country code: +49 151 234 5678",
       "quick_fix": null
@@ -146,11 +145,10 @@
     {
       "lane": "content",
       "rule": "weak-opener",
-      "field_path": "work_experience[0].bullets",
+      "field_path": "work_experience[0].bullets[1]",
       "severity": "warning",
-      "detected_value": "Responsible for the ingestion pipeline and the weekly on-cal",
+      "detected_value": "Responsible for the ingestion pipeline and the weekly on-call rotation",
       "message": "A bullet under Nova Analytics opens with \"responsible for\". That describes a duty, not a result.",
-      "why_it_matters": "Recruiters skim for results. Opening with a duty hides yours behind filler.",
       "affects_single_item": true,
       "fix_hint": "Cut the ingestion pipeline's failure rate 40% by adding retries and dead-letter queues.",
       "quick_fix": null
@@ -160,9 +158,8 @@
       "rule": "summary-buzzword",
       "field_path": "summary",
       "severity": "warning",
-      "detected_value": "Passionate full-stack engineer with a proven track record of",
+      "detected_value": "Passionate full-stack engineer with a proven track record of building scalable products.",
       "message": "Your summary leans on \"passionate\", \"proven track record\", words a recruiter can't check.",
-      "why_it_matters": "Your summary is the most-read part of your CV. Generic adjectives use it up without saying anything.",
       "affects_single_item": true,
       "fix_hint": "Senior full-stack engineer, 6 years on consumer products, TypeScript and Go, real-time systems at 250M-user scale.",
       "quick_fix": null
@@ -170,11 +167,10 @@
     {
       "lane": "content",
       "rule": "first-person",
-      "field_path": "work_experience[1].bullets",
+      "field_path": "work_experience[1].bullets[0]",
       "severity": "info",
-      "detected_value": "I designed the checkout A/B testing framework used by three ",
+      "detected_value": "I designed the checkout A/B testing framework used by three product teams",
       "message": "A bullet under Brightcart uses \"I\" or \"my\".",
-      "why_it_matters": "CVs leave out \"I\" by convention. Writing it reads as unedited.",
       "affects_single_item": true,
       "fix_hint": "Drop the pronoun: \"Designed the checkout test framework\", not \"I designed the checkout test framework\".",
       "quick_fix": {
@@ -185,11 +181,10 @@
     {
       "lane": "content",
       "rule": "long-bullet",
-      "field_path": "work_experience[1].bullets",
+      "field_path": "work_experience[1].bullets[1]",
       "severity": "info",
-      "detected_value": "Migrated the legacy order service from a Rails monolith to f",
+      "detected_value": "Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost",
       "message": "A bullet under Brightcart runs 46 words. Think about splitting it.",
-      "why_it_matters": "Past a couple of lines, people stop reading a bullet.",
       "affects_single_item": true,
       "fix_hint": "Split it: one claim per bullet, under about 30 words.",
       "quick_fix": null
@@ -201,7 +196,6 @@
       "severity": "info",
       "detected_value": "Python, Go, React, Next.js, AWS, Docker, Terraform",
       "message": "Listed in skills but not shown in any bullet: Python, Go, React, Next.js, AWS, Docker, Terraform.",
-      "why_it_matters": "A recruiter can't trust a skill no job or project shows. The best skills sections are backed up by your bullets.",
       "affects_single_item": false,
       "fix_hint": "Either show the skill in a bullet, or drop it from the list.",
       "quick_fix": null
@@ -213,7 +207,6 @@
       "severity": "info",
       "detected_value": "Postgres",
       "message": "In your bullets but not your skills section: Postgres.",
-      "why_it_matters": "Recruiters usually search the skills section, so a tool that only appears in a sentence can be missed.",
       "affects_single_item": false,
       "fix_hint": "Add it to the skills section under the right category.",
       "quick_fix": null
@@ -225,7 +218,6 @@
       "severity": "warning",
       "detected_value": "Brightcart",
       "message": "No bullet under Brightcart has a number in it.",
-      "why_it_matters": "Numbers make a claim believable: users, speed, money, time saved, anything you can count.",
       "affects_single_item": true,
       "fix_hint": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users.",
       "quick_fix": null

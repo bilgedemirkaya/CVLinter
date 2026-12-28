@@ -104,7 +104,6 @@ class Finding(BaseModel):
     severity: Severity
     detected_value: str  # what Affinda pulled
     message: str  # user-facing: what likely went wrong
-    why_it_matters: str  # why an ATS handling this poorly hurts them
     # Scoring input: whether this signal concerns one item of its section
     # (one role of five) or the section as a whole.
     affects_single_item: bool = False

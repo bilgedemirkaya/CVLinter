@@ -77,7 +77,6 @@ def _page_findings(doc: dict[str, Any], profile: Profile) -> list[Finding]:
             "info",
             pages,
             message,
-            "Readers skim page one. Extra pages water down your best work.",
             per_item=False,
         )
     ]
@@ -102,8 +101,6 @@ def _metric_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
                 severity,
                 label,
                 f"No bullet under {label} has a number in it.",
-                "Numbers make a claim believable: users, speed, money, "
-                "time saved, anything you can count.",
             )
         )
     return findings
@@ -119,8 +116,6 @@ def _project_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
             "warning",
             None,
             "Your CV has no projects section.",
-            "Early in a career, projects are the main proof of what you can "
-            "build. They carry the weight work history can't yet.",
             per_item=False,
         )
     ]
@@ -158,12 +153,9 @@ def _target_findings(parsed: ParseResponse, profile: Profile) -> list[Finding]:
                     "off-target-title",
                     path,
                     "info",
-                    text[:60],
+                    text,
                     f"You're applying for {ROLE_LABELS[target]} roles, but "
                     f'{phrase} "{quoted}".',
-                    "A recruiter decides in seconds whether a CV fits the role. "
-                    "Keep the titles you held, and use your summary to say what "
-                    "you're aiming for.",
                 )
             ]
     return []

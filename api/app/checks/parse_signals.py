@@ -33,7 +33,6 @@ def parse_finding(
     severity: Severity,
     detected: Any,
     message: str,
-    why: str,
     *,
     per_item: bool = False,
 ) -> Finding:
@@ -44,7 +43,6 @@ def parse_finding(
         severity=severity,
         detected_value=str(detected) if detected is not None else "(empty)",
         message=message,
-        why_it_matters=why,
         affects_single_item=per_item,
     )
 
@@ -60,8 +58,6 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "error",
                 None,
                 "We couldn't find your name.",
-                "Hiring software files your application under your name. Without "
-                "one, your CV may not be linked to you at all.",
             )
         )
     if not contact.email:
@@ -72,8 +68,6 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "error",
                 None,
                 "We couldn't find an email address.",
-                "Without an email nobody can contact you, and many hiring "
-                "systems quietly drop the application.",
             )
         )
     if not contact.phone:
@@ -84,8 +78,6 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "warning",
                 None,
                 "We couldn't find a phone number.",
-                "Recruiters expect one, and some hiring systems treat a profile "
-                "without one as incomplete.",
             )
         )
     if not contact.location:
@@ -96,8 +88,6 @@ def _contact_signals(parsed: ParseResponse) -> list[Finding]:
                 "info",
                 None,
                 "We couldn't find a location.",
-                "Recruiters often search by location. Without one, you may not "
-                "show up in searches for local jobs.",
             )
         )
     return signals
@@ -119,8 +109,6 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     f'"{job.employer}" was extracted as an employer, but it '
                     "reads like a job title. Likely cause: your title and "
                     "company sit on the same line.",
-                    "If your title is filed as a company, recruiters searching for "
-                    "that title won't find this job.",
                     per_item=True,
                 )
             )
@@ -133,8 +121,6 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     job.title,
                     f'"{job.title}" was read as your job title, but it '
                     "looks like a company name.",
-                    "Recruiters search by job title. A company name in that spot "
-                    "means this job won't show up.",
                     per_item=True,
                 )
             )
@@ -147,8 +133,6 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     None,
                     f"We couldn't find dates for {label}.",
-                    "Hiring software ranks recent experience higher. Jobs with no "
-                    "dates are often left out when it adds up your experience.",
                     per_item=True,
                 )
             )
@@ -160,7 +144,6 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     None,
                     f"We couldn't find any bullet points for {label}.",
-                    "Nothing you did in this job can be found when a recruiter searches.",
                     per_item=True,
                 )
             )
@@ -174,7 +157,6 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     short,
                     f'A bullet under {label} came out very short ("{short}"). '
                     "It may have been split in the middle of a line.",
-                    "Broken bullets lose the words they were meant to carry.",
                     per_item=True,
                 )
             )
@@ -197,7 +179,6 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     f'"{edu.line or edu.degree}" was read as an education entry. '
                     "It has no school or dates, so it was likely pulled from "
                     "another part of your CV.",
-                    "Hiring software lists it under your education as if it were a degree.",
                     per_item=True,
                 )
             )
@@ -211,7 +192,6 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     None,
                     f"We couldn't find dates for {label}.",
-                    "Some hiring systems treat education with no dates as incomplete.",
                     per_item=True,
                 )
             )
@@ -223,7 +203,6 @@ def _education_signals(parsed: ParseResponse) -> list[Finding]:
                     "warning",
                     None,
                     f"We couldn't read a degree or subject for {label}.",
-                    'Degree filters (e.g. "BS/MS in CS") will pass over this entry.',
                     per_item=True,
                 )
             )
@@ -257,8 +236,6 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     f"{edu.institution} appears twice in education. Either "
                     "your CV lists it twice, worth removing one, or the "
                     "software split one entry in two.",
-                    "The same entry twice makes the CV look broken, and some "
-                    "hiring systems count it twice.",
                     per_item=True,
                 )
             )
@@ -285,8 +262,6 @@ def _duplicate_signals(parsed: ParseResponse) -> list[Finding]:
                     f"The {job.title or ''} role at {job.employer} appears "
                     "twice. Either your CV lists it twice, worth removing "
                     "one, or the software split one entry in two.",
-                    "The same entry twice makes the CV look broken, and some "
-                    "hiring systems count it twice.",
                     per_item=True,
                 )
             )
@@ -331,8 +306,6 @@ def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Findin
                 f"Your projects section lists {headers} projects, and the "
                 f"software found {returned}. They're separated in the "
                 "preview, but the CV itself runs them together.",
-                "Other hiring software reading this file will merge them too, "
-                "filing one project's work under the other's name.",
             )
         )
     for i, project in enumerate(parsed.projects):
@@ -346,8 +319,6 @@ def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Findin
                     "warning",
                     None,
                     f"Project {i + 1} has text but we couldn't find its name.",
-                    "Nothing ties these lines to a project, so a reader can't "
-                    "tell what they describe.",
                     per_item=True,
                 )
             )
@@ -361,8 +332,6 @@ def _project_signals(data: dict[str, Any], parsed: ParseResponse) -> list[Findin
                     alien[0],
                     f"The entry for {label} also links to {alien[0]}, which "
                     "suggests two projects were read as one.",
-                    "The second project's heading is gone, so its work is "
-                    "filed under the wrong name or lost entirely.",
                     per_item=True,
                 )
             )
@@ -380,9 +349,6 @@ def _document_signals(doc: dict[str, Any]) -> list[Finding]:
                 "warning",
                 "scanned document (OCR)",
                 "This CV is a scanned image, so the software had to guess the letters.",
-                "Guessing letters from a picture goes wrong far more often than "
-                "reading real text, and some hiring systems reject scanned CVs. "
-                "Save a PDF straight from your document instead.",
             )
         ]
     return []
@@ -400,8 +366,6 @@ def _misread_letter_signals(doc: dict[str, Any]) -> list[Finding]:
             "error",
             right,
             f'Software reads "{wrong}" where your CV shows "{right}".',
-            "The PDF tells software the wrong letters here. Recruiters "
-            "searching for the right spelling won't find it.",
         )
         for wrong, right in words.items()
     ]
