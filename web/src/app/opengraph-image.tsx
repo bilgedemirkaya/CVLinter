@@ -128,7 +128,7 @@ export default async function OpenGraphImage() {
         }}
       >
         <div style={{ display: "flex" }}>
-          Free and open source. Nothing stored.
+          Free and open source. We don&apos;t store your CV.
         </div>
         <div style={{ display: "flex", color: INK_SOFT }}>cvlinter.com</div>
       </div>

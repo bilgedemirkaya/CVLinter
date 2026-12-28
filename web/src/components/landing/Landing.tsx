@@ -43,8 +43,8 @@ export function Landing({
       <header className="mb-8">
         <HeroLint />
         <p className="mt-4 text-ink-soft">
-          It is built by a fellow engineer, for engineers. Read in memory,
-          nothing is stored.
+          It is built by a fellow engineer, for engineers. Read in memory. We
+          don&apos;t store your CV.
         </p>
         <p className="mt-2 text-sm text-ink-faint">
           See what software reads, what to fix, and what you could earn. Free

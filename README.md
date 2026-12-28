@@ -2,7 +2,7 @@
 
 A CV checker for software engineers. Like ESLint, but for your CV.
 
-**Try it: [cvlinter.com](https://cvlinter.com).** Free, no account, nothing stored.
+**Try it: [cvlinter.com](https://cvlinter.com).** Free, no account, and we don't store your CV.
 
 1. **Upload your CV.** See what hiring software reads from it, and where it gets it wrong.
 2. **Fix it.** Problems are marked on the CV itself, the way a linter marks code. Typos and small things have a one-click fix. Everything else you edit in place.
