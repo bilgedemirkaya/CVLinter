@@ -44,9 +44,10 @@ def log_parse_metrics(
             len(score.advisories) if score else 0,
             duration_s,
         )
-    except Exception:
-        # metrics must never break a parse
-        logger.exception("telemetry failed")
+    except Exception as exc:
+        # metrics must never break a parse, and only
+        # the error type is logged: a message could quote CV text
+        logger.error("telemetry failed: %s", type(exc).__name__)
 
 
 def log_export_metrics(fix_count: int, pdf_bytes: int, duration_s: float) -> None:
@@ -57,9 +58,10 @@ def log_export_metrics(fix_count: int, pdf_bytes: int, duration_s: float) -> Non
             pdf_bytes,
             duration_s,
         )
-    except Exception:
-        # metrics must never break an export
-        logger.exception("telemetry failed")
+    except Exception as exc:
+        # metrics must never break an export, and only
+        # the error type is logged: a message could quote CV text
+        logger.error("telemetry failed: %s", type(exc).__name__)
 
 
 def log_match_metrics(result: JDMatchResult, duration_s: float) -> None:
@@ -76,9 +78,10 @@ def log_match_metrics(result: JDMatchResult, duration_s: float) -> None:
             result.method_version,
             duration_s,
         )
-    except Exception:
-        # metrics must never break a match
-        logger.exception("telemetry failed")
+    except Exception as exc:
+        # metrics must never break a match, and only
+        # the error type is logged: a message could quote CV text
+        logger.error("telemetry failed: %s", type(exc).__name__)
 
 
 def log_flag(rule: str, reader: str) -> None:

@@ -3,6 +3,7 @@
 import asyncio
 
 import pytest
+from conftest import as_async
 
 import app.checks.llm as llm_lint
 from app.checks.llm import (
@@ -11,6 +12,7 @@ from app.checks.llm import (
     detect_llm_content,
     llm_lint_enabled,
 )
+from app.claude import ClaudeError
 from app.models import ParseResponse
 
 
@@ -45,7 +47,9 @@ def test_off_by_default(monkeypatch):
     assert not llm_lint_enabled()
     # must not even attempt a call
     monkeypatch.setattr(
-        llm_lint, "_classify", lambda p: pytest.fail("called the API while disabled")
+        llm_lint,
+        "_classify",
+        as_async(lambda p: pytest.fail("called the API while disabled")),
     )
     assert _run(_parsed()) == []
 
@@ -60,15 +64,17 @@ def test_maps_classifications_to_content_findings(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=0,
-                    bullet_index=0,
-                    rule="responsibility-phrasing",
-                    note="maintenance duty, no outcome stated",
-                )
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=0,
+                        bullet_index=0,
+                        rule="responsibility-phrasing",
+                        note="maintenance duty, no outcome stated",
+                    )
+                ]
+            )
         ),
     )
     findings = _run(_parsed())
@@ -86,15 +92,17 @@ def test_hallucinated_coordinates_ignored(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=7, bullet_index=0, rule="vague-claim", note="x"
-                ),
-                BulletClassification(
-                    role_index=0, bullet_index=99, rule="vague-claim", note="x"
-                ),
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=7, bullet_index=0, rule="vague-claim", note="x"
+                    ),
+                    BulletClassification(
+                        role_index=0, bullet_index=99, rule="vague-claim", note="x"
+                    ),
+                ]
+            )
         ),
     )
     assert _run(_parsed()) == []
@@ -104,15 +112,17 @@ def test_weak_opener_bullets_not_double_flagged(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=0,
-                    bullet_index=0,
-                    rule="responsibility-phrasing",
-                    note="x",
-                )
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=0,
+                        bullet_index=0,
+                        rule="responsibility-phrasing",
+                        note="x",
+                    )
+                ]
+            )
         ),
     )
     # deterministic weak-opener rule already owns this bullet
@@ -126,12 +136,17 @@ def test_tense_never_flagged_on_current_roles(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=0, bullet_index=0, rule="tense-inconsistent", note="x"
-                )
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=0,
+                        bullet_index=0,
+                        rule="tense-inconsistent",
+                        note="x",
+                    )
+                ]
+            )
         ),
     )
     assert _run(_parsed(end_date="Present")) == []
@@ -143,21 +158,23 @@ def test_unassessable_notes_are_non_findings(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=0,
-                    bullet_index=0,
-                    rule="tense-inconsistent",
-                    note="Bullet truncated mid-sentence; cannot assess tense",
-                ),
-                BulletClassification(
-                    role_index=0,
-                    bullet_index=0,
-                    rule="vague-claim",
-                    note="Bullet is fragment; cannot be assessed",
-                ),
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=0,
+                        bullet_index=0,
+                        rule="tense-inconsistent",
+                        note="Bullet truncated mid-sentence; cannot assess tense",
+                    ),
+                    BulletClassification(
+                        role_index=0,
+                        bullet_index=0,
+                        rule="vague-claim",
+                        note="Bullet is fragment; cannot be assessed",
+                    ),
+                ]
+            )
         ),
     )
     assert _run(_parsed(end_date="2023-01-31")) == []
@@ -176,7 +193,7 @@ def test_results_are_cached(enabled, monkeypatch):
             ]
         )
 
-    monkeypatch.setattr(llm_lint, "_classify", fake_classify)
+    monkeypatch.setattr(llm_lint, "_classify", as_async(fake_classify))
     parsed = _parsed(bullets=["Significantly improved system performance overall"])
     first = _run(parsed)
     second = _run(parsed)
@@ -186,16 +203,16 @@ def test_results_are_cached(enabled, monkeypatch):
 
 def test_failure_degrades_to_empty(enabled, monkeypatch, caplog):
     def boom(payload):
-        raise RuntimeError("api unreachable")
+        raise ClaudeError("APIConnectionError")
 
-    monkeypatch.setattr(llm_lint, "_classify", boom)
+    monkeypatch.setattr(llm_lint, "_classify", as_async(boom))
     assert _run(_parsed()) == []
     assert "llm lint failed" in caplog.text
 
 
 def test_no_bullets_no_call(enabled, monkeypatch):
     monkeypatch.setattr(
-        llm_lint, "_classify", lambda p: pytest.fail("called with no bullets")
+        llm_lint, "_classify", as_async(lambda p: pytest.fail("called with no bullets"))
     )
     parsed = ParseResponse(contact={"name": "J", "email": "j@e.com"})
     assert _run(parsed) == []
@@ -205,12 +222,14 @@ def test_long_notes_truncated(enabled, monkeypatch):
     monkeypatch.setattr(
         llm_lint,
         "_classify",
-        lambda p: LintClassifications(
-            findings=[
-                BulletClassification(
-                    role_index=0, bullet_index=0, rule="vague-claim", note="x" * 500
-                )
-            ]
+        as_async(
+            lambda p: LintClassifications(
+                findings=[
+                    BulletClassification(
+                        role_index=0, bullet_index=0, rule="vague-claim", note="x" * 500
+                    )
+                ]
+            )
         ),
     )
     findings = _run(_parsed())
@@ -222,6 +241,6 @@ def test_no_call_once_the_daily_limit_is_reached(enabled, monkeypatch):
 
     monkeypatch.setattr(spend, "_spent", (spend._today(), spend.DAILY_LIMIT_USD))
     monkeypatch.setattr(
-        llm_lint, "_classify", lambda p: pytest.fail("called past the limit")
+        llm_lint, "_classify", as_async(lambda p: pytest.fail("called past the limit"))
     )
     assert _run(_parsed()) == []

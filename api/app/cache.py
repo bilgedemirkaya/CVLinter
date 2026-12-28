@@ -1,7 +1,8 @@
 """One cache for every paid call: Affinda parses, the own parser, the LLM
 lint and job matches.
 
-Each kind keeps a few recent results in memory. Disk caching exists to save
+Each kind keeps a few recent results in memory, for at most
+MEMORY_TTL_SECONDS (the "short while" /privacy promises). Disk caching exists to save
 credits and tokens during local development; in production it would break
 the /privacy promise that CVs are read in memory and discarded, so it's OFF
 unless DISK_CACHE is set, and the deployed API never sets it.
@@ -11,14 +12,17 @@ import hashlib
 import json
 import logging
 import os
+import time
 from pathlib import Path
 from typing import Any
 
 logger = logging.getLogger("cvlinter.cache")
 
 MEMORY_ENTRIES = 8
+MEMORY_TTL_SECONDS = 15 * 60
 
-_memory: dict[str, dict[str, Any]] = {}
+# kind -> key -> (stored at, value)
+_memory: dict[str, dict[str, tuple[float, Any]]] = {}
 
 
 def disk_cache_enabled() -> bool:
@@ -47,8 +51,12 @@ def _path(kind: str, key: str) -> Path:
 
 def cached(kind: str, key: str) -> Any | None:
     """The stored result, or None. A broken disk entry counts as a miss."""
-    if (hit := _memory.setdefault(kind, {}).get(key)) is not None:
-        return hit
+    entries = _memory.setdefault(kind, {})
+    if (entry := entries.get(key)) is not None:
+        stored_at, value = entry
+        if time.monotonic() - stored_at < MEMORY_TTL_SECONDS:
+            return value
+        del entries[key]
     if not disk_cache_enabled():
         return None
     path = _path(kind, key)
@@ -81,4 +89,5 @@ def _remember(kind: str, key: str, value: Any) -> None:
     while len(entries) >= MEMORY_ENTRIES:
         # dicts iterate in insertion order: evict the oldest entry
         del entries[next(iter(entries))]
-    entries[key] = value
+    entries.pop(key, None)
+    entries[key] = (time.monotonic(), value)

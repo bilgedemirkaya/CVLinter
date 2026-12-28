@@ -21,15 +21,18 @@ def _require_exportable(cv: ParseResponse) -> None:
 
 
 @router.post("/export/preview", dependencies=[Depends(rate_limit("preview"))])
-async def export_preview(body: ExportRequest) -> PreviewRender:
+def export_preview(body: ExportRequest) -> PreviewRender:
     """The export document for the report's preview pane: same builder AND
-    same fit step as the PDF, plus page geometry for honest page edges."""
+    same fit step as the PDF, plus page geometry for honest page edges.
+
+    Plain `def`, as is /export: WeasyPrint blocks for seconds, so FastAPI
+    runs these on its thread pool instead of stalling every other request."""
     _require_exportable(body.cv)
     return render_preview(body.cv, body.fixes, body.section_order, body.bullet_order)
 
 
 @router.post("/export", dependencies=[Depends(rate_limit("export"))])
-async def export_pdf(body: ExportRequest) -> Response:
+def export_pdf(body: ExportRequest) -> Response:
     _require_exportable(body.cv)
     started = time.perf_counter()
     pdf = render_pdf(body.cv, body.fixes, body.section_order, body.bullet_order)

@@ -18,29 +18,19 @@ from azure.core.exceptions import (
     ServiceRequestError,
     ServiceResponseError,
 )
-from fastapi import HTTPException
 
 from app.cache import cache_key, cached, store
+from app.parsing.errors import TOO_SLOW, ReadError, unavailable, unreadable
 
 # Usually 10-30s. Past a minute the backup reader is the faster answer.
 PARSE_TIMEOUT_SECONDS = 60.0
 # Real Affinda calls a day (cache hits don't count), so a busy day can't
 # drain the account; past it, read_cv hands uploads to our own reader.
-# Counted per machine: prod runs one.
+# Counted per machine, so the real cap is this times the machine count
+# (fly.toml allows two).
 DAILY_CAP = int(os.environ.get("AFFINDA_DAILY_CAP", "50"))
 
 logger = logging.getLogger("cvlinter.parser")
-
-# What a visitor sees when the parser fails for a reason on OUR side (config,
-# account, network). They can't act on Affinda's status code or our setting
-# names, and the guess we used to show was wrong: on 2026-12-22 every 403 was
-# blamed on "IDs from a different organization" while the real cause was the
-# Affinda trial. The detail goes to the server log, the operator runs
-# scripts/check_affinda.py.
-PARSER_UNAVAILABLE = "We can't read CVs right now. Try again in a few minutes."
-UNREADABLE_FILE = (
-    "We couldn't read this file. Export it again as a PDF or DOCX and try once more."
-)
 
 _REQUIRED_ENV = ("AFFINDA_API_KEY", "AFFINDA_WORKSPACE_ID")
 
@@ -71,10 +61,7 @@ async def parse_cv(file_bytes: bytes, filename: str) -> dict[str, Any]:
         )
     except TimeoutError as exc:
         logger.error("affinda timed out after %ss", PARSE_TIMEOUT_SECONDS)
-        raise HTTPException(
-            status_code=504,
-            detail="Reading your CV took too long. Try again in a minute.",
-        ) from exc
+        raise ReadError(504, TOO_SLOW) from exc
     except HttpResponseError as exc:
         status = exc.status_code or 502
         # Never the key. The workspace and document type are identifiers,
@@ -89,17 +76,17 @@ async def parse_cv(file_bytes: bytes, filename: str) -> dict[str, Any]:
             _error_body(exc),
             _likely_cause(status),
         )
-        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE) from exc
+        raise unavailable() from exc
     except (ServiceRequestError, ServiceResponseError) as exc:
         logger.error("could not reach affinda: %s", exc)
-        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE) from exc
+        raise unavailable() from exc
 
     raw = _document_to_dict(doc)
     error_detail = (raw.get("error") or {}).get("errorDetail")
     if error_detail or (raw.get("meta") or {}).get("failed"):
         logger.warning("affinda could not parse a file: %s", error_detail)
         # this one is about the visitor's file, so it says so
-        raise HTTPException(status_code=422, detail=UNREADABLE_FILE)
+        raise unreadable()
 
     store("affinda", key, raw)
     return raw
@@ -114,7 +101,7 @@ def _require_config() -> None:
             "fly secrets in prod)",
             ", ".join(missing),
         )
-        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+        raise unavailable()
 
 
 def _take_daily_slot() -> None:
@@ -124,7 +111,7 @@ def _take_daily_slot() -> None:
         day, calls = _today(), 0
     if calls >= DAILY_CAP:
         logger.warning("affinda daily cap of %s reached", DAILY_CAP)
-        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+        raise unavailable()
     _calls_today = (day, calls + 1)
 
 
@@ -151,10 +138,10 @@ def _create_document(file_bytes: bytes, filename: str) -> Any:
         # NOT compact: the full response carries per-field confidence
         # metadata, which is how we detect mis-parses for the preview.
         compact=False,
-        # In production we don't keep CVs in the Affinda workspace. Off by
-        # default for dev, where re-fetching a document by id is useful.
-        delete_after_parse=os.environ.get("AFFINDA_DELETE_AFTER_PARSE", "").lower()
-        in ("1", "true", "yes"),
+        # CVs are never kept in the Affinda workspace unless a developer
+        # asks for it locally, where re-fetching a document by id is useful.
+        delete_after_parse=os.environ.get("AFFINDA_KEEP_DOCUMENTS", "").lower()
+        not in ("1", "true", "yes"),
     )
 
 

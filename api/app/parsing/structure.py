@@ -17,12 +17,12 @@ from typing import Any
 
 from pydantic import BaseModel
 
+from app.claude import ask_claude
 from app.parsing.extract import Extracted
-from app.spend import record_spend
 
 logger = logging.getLogger("cvlinter.structure_cv")
 
-MODEL = "claude-haiku-5-5"
+PARSE_TIMEOUT_SECONDS = 90.0
 PROMPT_VERSION = "structure-cv/v5"  # cache key: bump when prompt OR checks change
 MAX_TEXT_CHARS = 20_000  # a long CV is ~8k; this bounds a pasted novel
 
@@ -334,21 +334,13 @@ def build_document(extracted: Extracted, cv: CVStructure) -> dict[str, Any]:
     }
 
 
-def classify(text: str) -> CVStructure:
-    import anthropic
-
-    client = anthropic.Anthropic()
-    response = client.messages.parse(
-        model=MODEL,
-        max_tokens=16000,  # thinking counts toward it
-        output_config={"effort": "medium"},
+async def classify(text: str) -> CVStructure:
+    # counted toward the day's limit (ask_claude records it), but never
+    # paused by it: an upload must always get a report
+    return await ask_claude(
         system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": text[:MAX_TEXT_CHARS]}],
-        output_format=CVStructure,
+        content=text[:MAX_TEXT_CHARS],
+        answer=CVStructure,
+        effort="medium",
+        timeout=PARSE_TIMEOUT_SECONDS,
     )
-    # counted toward the day's limit, but never paused by it: an upload
-    # must always get a report
-    record_spend(response.usage)
-    if response.parsed_output is None:
-        raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
-    return response.parsed_output

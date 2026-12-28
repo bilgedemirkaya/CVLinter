@@ -18,7 +18,6 @@ Design constraints, all deliberate:
 Disclosed on /guide.
 """
 
-import asyncio
 import json
 import logging
 import os
@@ -29,12 +28,12 @@ from pydantic import BaseModel
 
 from app.cache import cache_key, cached, store
 from app.checks.content import WEAK_OPENERS, content_finding
+from app.claude import MODEL, ClaudeError, ask_claude
 from app.models import Finding, ParseResponse, Severity
-from app.spend import ai_budget_left, record_spend
+from app.spend import ai_budget_left
 
 logger = logging.getLogger("cvlinter.llm_lint")
 
-MODEL = "claude-haiku-5-5"
 LLM_TIMEOUT_SECONDS = 60.0  # a 35+-bullet CV can exceed 30s in one batched call
 MAX_NOTE_CHARS = 140
 PROMPT_VERSION = "llm-lint/v8"  # cache key: bump when prompt OR post-processing changes
@@ -133,22 +132,14 @@ def _bullet_payload(parsed: ParseResponse) -> list[dict]:
     return payload
 
 
-def _classify(payload: list[dict]) -> LintClassifications:
-    import anthropic
-
-    client = anthropic.Anthropic()
-    response = client.messages.parse(
-        model=MODEL,
-        max_tokens=16000,  # thinking counts toward it
-        output_config={"effort": "high"},
+async def _classify(payload: list[dict]) -> LintClassifications:
+    return await ask_claude(
         system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": json.dumps(payload)}],
-        output_format=LintClassifications,
+        content=json.dumps(payload),
+        answer=LintClassifications,
+        effort="high",
+        timeout=LLM_TIMEOUT_SECONDS,
     )
-    record_spend(response.usage)
-    if response.parsed_output is None:
-        raise ValueError(f"no parsed output (stop_reason={response.stop_reason})")
-    return response.parsed_output
 
 
 def _to_findings(result: LintClassifications, parsed: ParseResponse) -> list[Finding]:
@@ -217,11 +208,11 @@ async def detect_llm_content(parsed: ParseResponse) -> list[Finding]:
         return []
 
     try:
-        result = await asyncio.wait_for(
-            asyncio.to_thread(_classify, payload), timeout=LLM_TIMEOUT_SECONDS
+        result = await _classify(payload)
+    except ClaudeError as exc:
+        logger.error(
+            "llm lint failed (%s); continuing with deterministic findings", exc
         )
-    except Exception:
-        logger.exception("llm lint failed; continuing with deterministic findings")
         return []
 
     findings = _to_findings(result, parsed)

@@ -4,11 +4,10 @@ import asyncio
 import logging
 
 import pytest
-from fastapi import HTTPException
 
 from app.parsing import affinda
 from app.parsing import read as read_cv_module
-from app.parsing.affinda import PARSER_UNAVAILABLE
+from app.parsing.errors import PARSER_UNAVAILABLE, ReadError, unavailable
 from app.routes import limits
 from app.routes.parse import MAX_FILE_SIZE
 
@@ -154,12 +153,12 @@ def test_a_refused_parse_says_so_plainly_and_logs_where_to_look(
     monkeypatch.setattr(affinda, "_create_document", refuse)
     with (
         caplog.at_level(logging.ERROR, logger="cvlinter.parser"),
-        pytest.raises(HTTPException) as raised,
+        pytest.raises(ReadError) as raised,
     ):
         asyncio.run(affinda.parse_cv(b"%PDF-1.4 refused", "cv.pdf"))
 
-    assert raised.value.status_code == 503
-    assert raised.value.detail == PARSER_UNAVAILABLE
+    assert raised.value.status == 503
+    assert raised.value.message == PARSER_UNAVAILABLE
     assert "test-ws" in caplog.text and "test-doctype" in caplog.text
     assert "trial" in caplog.text and "check_affinda.py" in caplog.text
     assert "secret-key-value" not in caplog.text
@@ -186,9 +185,9 @@ def test_daily_cap_counts_real_calls_only(monkeypatch, tmp_path):
     asyncio.run(affinda.parse_cv(b"one", "a.pdf"))
     asyncio.run(affinda.parse_cv(b"one", "a.pdf"))  # cache hit
     asyncio.run(affinda.parse_cv(b"two", "b.pdf"))
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(ReadError) as refused:
         asyncio.run(affinda.parse_cv(b"three", "c.pdf"))
-    assert refused.value.status_code == 503
+    assert refused.value.status == 503
 
 
 @pytest.mark.parametrize("env_parser", ["", "own"])
@@ -199,7 +198,7 @@ def test_backup_reader_answers_when_affinda_cannot(monkeypatch, env_parser):
 
     async def down(content, filename):
         calls.append("affinda")
-        raise HTTPException(status_code=503, detail=PARSER_UNAVAILABLE)
+        raise unavailable()
 
     async def own(content, filename):
         calls.append("own")
