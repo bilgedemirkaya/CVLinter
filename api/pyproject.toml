@@ -35,7 +35,10 @@ pythonpath = ["."]
 line-length = 88
 
 [tool.ruff.lint]
-extend-select = [
+# Listed in full, so a ruff upgrade that changes its default rules can't
+# quietly change what the gate checks.
+select = [
+    "E4", "E7", "E9", "F", # pycodestyle errors and pyflakes
     "I",   # import sorting
     "B",   # bugbear: likely bugs
     "UP",  # pyupgrade: modern syntax
