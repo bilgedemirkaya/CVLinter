@@ -429,6 +429,25 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6s — Pay data: US states, 52 countries (2026-12-28)
+
+- US pay scales by state: software developers' median pay in the state
+  over the national median, from BLS wage statistics (May 2025, public
+  domain, fetched by `build_pay_table.py`). California 1.28, Mississippi
+  0.70; Alaska has no figure. The state comes from the CV's location
+  ("Austin, TX") or the job post, and the pay card has a picker.
+- 52 countries, up from 31. A band with under 30 answers is estimated
+  from the nearest measured band along the experience curve of the
+  countries that have every band; a country needs 40 answers in all.
+  Ukraine and Argentina are in USD; Bulgaria and Serbia in EUR.
+- Answers more than 6x from the country's median are dropped as monthly
+  pay typed into a yearly field.
+- Checked against published 2025/26 figures for every country. Most are
+  within about 25%. The survey runs high where many respondents work
+  remotely for foreign companies (Colombia, Mexico, South Africa,
+  Argentina), and low in Russia and Indonesia. Left as measured: the card
+  shows its source and answer count.
+
 ### 6r — Backup reader: two columns and loose accents (2026-12-28, structure-cv/v5)
 
 - **Columns from the file.** `parsing/layout.py` finds the gap between two

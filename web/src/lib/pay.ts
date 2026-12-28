@@ -8,9 +8,10 @@ import payTable from "@/data/pay-table.json";
    1. With the user's own pay: aim for +25% to +40% on it.
    2. Without it: the middle half of what developers in their country with
       the same years of experience earn (Stack Overflow Developer Survey,
-      built by api/scripts/build_pay_table.py), +10% on the low end and
-      +15% on the high end in a big city. The aim starts where the top
-      quarter starts and goes 40% above it.
+      built by api/scripts/build_pay_table.py), scaled by the state's pay
+      in the US, +10% on the low end and +15% on the high end in a big
+      city. The aim starts where the top quarter starts and goes 40% above
+      it.
    The 40% is the top of the usual 10% to 40% raise for changing jobs:
    our assumption, not data, and /guide says so. */
 
@@ -19,19 +20,45 @@ export const CITY_BUMP = [0.1, 0.15] as const;
 export const SWITCH_RAISE = 0.4;
 export const AIM_FROM_OWN_PAY = 0.25;
 
-type Band = { range: number[]; answers: number };
-// `source` is set for a country the survey can't cover (Turkey).
+// `estimated`: too few answers of its own, so scaled from the country's
+// answers across all years
+type Band = { range: number[]; answers: number; estimated?: boolean };
+type State = { name: string; factor: number };
+// `source` is set for a country the survey can't cover (Turkey); `states`
+// only for the US.
 type Country = {
   currency: string;
   bands: Record<string, Band>;
   source?: string;
+  states?: Record<string, State>;
+  state_source?: string;
 };
 
 const COUNTRIES = payTable.countries as Record<string, Country>;
 
 // Where a country's numbers come from, for the credit under the range.
-export function paySource(code: string): string {
-  return COUNTRIES[code]?.source ?? `${payTable.source} (ODbL)`;
+export function paySource(code: string, state: string | null = null): string {
+  const country = COUNTRIES[code];
+  const base = country?.source ?? `${payTable.source} (ODbL)`;
+  return state && country?.state_source
+    ? `${base} and ${country.state_source}`
+    : base;
+}
+
+// The states a country's pay can be scaled by, by name: only the US.
+export function statesOf(code: string): { code: string; name: string }[] {
+  return Object.entries(COUNTRIES[code]?.states ?? {})
+    .map(([state, { name }]) => ({ code: state, name }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function stateName(country: string, state: string): string {
+  return COUNTRIES[country]?.states?.[state]?.name ?? state;
+}
+
+// A state the table has no figure for counts as the whole country.
+function stateFactor(country: Country, state: string | null): number {
+  return (state && country.states?.[state]?.factor) || 1;
 }
 export const PAY_COUNTRIES = Object.keys(COUNTRIES);
 
@@ -103,6 +130,7 @@ const round = (value: number) => Math.round(value / 1000) * 1000;
 
 export type PayInput = {
   country: string;
+  state: string | null;
   years: number;
   bigCity: boolean;
   currentPay: number | null;
@@ -118,14 +146,23 @@ export type PayEstimate =
       aim: [number, number];
       basis:
         | { from: "own"; pay: number }
-        | { from: "survey"; answers: number; band: string };
+        | {
+            from: "survey";
+            answers: number;
+            band: string;
+            estimated: boolean;
+          };
     };
 
-function cityAdjusted(range: number[], bigCity: boolean): [number, number] {
-  const [low, high] = [range[0], range[2]];
+function placeAdjusted(
+  range: number[],
+  factor: number,
+  bigCity: boolean,
+): [number, number] {
+  const [low, high] = [range[0] * factor, range[2] * factor];
   return bigCity
     ? [round(low * (1 + CITY_BUMP[0])), round(high * (1 + CITY_BUMP[1]))]
-    : [low, high];
+    : [round(low), round(high)];
 }
 
 export function estimatePay(input: PayInput): PayEstimate {
@@ -148,12 +185,18 @@ export function estimatePay(input: PayInput): PayEstimate {
   if (!found) return { kind: "no-data" };
   // where the top quarter of developers like you starts, and that plus
   // the top job-switch raise
-  const top = cityAdjusted(found.band.range, input.bigCity)[1];
+  const factor = stateFactor(country, input.state);
+  const top = placeAdjusted(found.band.range, factor, input.bigCity)[1];
   return {
     kind: "estimate",
     currency: country.currency,
     aim: [top, round(top * (1 + SWITCH_RAISE))],
-    basis: { from: "survey", answers: found.band.answers, band: found.key },
+    basis: {
+      from: "survey",
+      answers: found.band.answers,
+      band: found.key,
+      estimated: found.band.estimated ?? false,
+    },
   };
 }
 
@@ -188,13 +231,14 @@ export function parsePay(text: string): number | null {
   return amount > 0 ? amount : null;
 }
 
-// Typical pay for a job, from the post's country, city and years: the
-// survey's middle half for that band. No raise on top: this is what the
-// role pays, not what to ask for. Null when the survey can't say.
+// Typical pay for a job, from the post's country, state, city and years:
+// the survey's middle half for that band. No raise on top: this is what
+// the role pays, not what to ask for. Null when the survey can't say.
 export function rolePay(
   country: string,
   years: number,
   city: string | null,
+  state: string | null,
 ): { currency: string; range: [number, number] } | null {
   const data = COUNTRIES[country];
   if (!data) return null;
@@ -202,6 +246,10 @@ export function rolePay(
   if (!found) return null;
   return {
     currency: data.currency,
-    range: cityAdjusted(found.band.range, isBigCity(country, city)),
+    range: placeAdjusted(
+      found.band.range,
+      stateFactor(data, state),
+      isBigCity(country, city),
+    ),
   };
 }

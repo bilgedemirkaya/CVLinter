@@ -546,6 +546,17 @@ def test_job_facts_keep_only_what_the_post_says():
     assert facts.years == 5
 
 
+def test_a_us_job_gets_its_state_from_the_city_or_the_post():
+    post = "Backend engineer in Austin, TX. Hybrid."
+    facts = match_facts.job_facts(_place(country_code="US", city="Austin"), post)
+    assert facts.us_state == "TX"
+    # a word like "IN" or "OR" in a sentence is not a state
+    plain = "We work IN small teams OR alone. Remote across the US."
+    assert match_facts.job_facts(_place(country_code="US"), plain).us_state is None
+    # only for US jobs
+    assert match_facts.job_facts(_place(country_code="AU"), post).us_state is None
+
+
 def test_job_facts_drop_a_place_or_years_the_post_does_not_give():
     facts = match_facts.job_facts(
         _place(city="Munich", country_code="Germany", years_asked=8),

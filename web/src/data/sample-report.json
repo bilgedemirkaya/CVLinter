@@ -161,7 +161,8 @@
   "pay_inputs": {
     "years_experience": 7.5,
     "country_code": "DE",
-    "city": "Berlin"
+    "city": "Berlin",
+    "us_state": null
   },
   "score": {
     "overall": 96,
