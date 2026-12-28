@@ -1,6 +1,6 @@
 "use client";
 
-import type { MatchStatus, MatchedAsk } from "@/lib/api";
+import type { Finding, MatchStatus, MatchedAsk } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
 import { eyebrow } from "@/components/ui/styles";
 import { clip } from "./clip";
@@ -40,7 +40,20 @@ function byGap(a: MatchedAsk, b: MatchedAsk): number {
   );
 }
 
-export function AskList({ asks }: { asks: MatchedAsk[] }) {
+export function AskList({
+  asks,
+  findings,
+}: {
+  asks: MatchedAsk[];
+  findings: Finding[];
+}) {
+  // lines the writing checks called a claim with no proof: they still
+  // show the skill, but a reader may not believe them yet
+  const unproven = new Set(
+    findings
+      .filter((f) => f.rule === "vague-claim")
+      .map((f) => f.detected_value),
+  );
   return (
     <div className="mt-6">
       <p className={eyebrow}>What it asks for</p>
@@ -68,7 +81,7 @@ export function AskList({ asks }: { asks: MatchedAsk[] }) {
                 </span>
               </div>
               <div className="mt-1.5">
-                <Proof row={row} />
+                <Proof row={row} unproven={unproven} />
               </div>
             </li>
           );
@@ -78,7 +91,7 @@ export function AskList({ asks }: { asks: MatchedAsk[] }) {
   );
 }
 
-function Proof({ row }: { row: MatchedAsk }) {
+function Proof({ row, unproven }: { row: MatchedAsk; unproven: Set<string> }) {
   const { highlightLine } = useReportEdits();
   return (
     <div className="space-y-2">
@@ -101,6 +114,11 @@ function Proof({ row }: { row: MatchedAsk }) {
         >
           &ldquo;{clip(line.text, 140)}&rdquo;{" "}
           <span className="font-mono text-xs text-ink-faint">{line.where}</span>
+          {row.status === "have" && unproven.has(line.text) && (
+            <span className="ml-2 font-mono text-xs text-warn">
+              no proof in this line yet
+            </span>
+          )}
         </p>
       ))}
       {row.lines.length === 0 && <p className="text-ink-soft">{row.note}</p>}

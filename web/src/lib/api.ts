@@ -335,16 +335,26 @@ export interface JobMatch {
   tailoring: TailorStep[];
   job: JobFacts;
   title_check: TitleCheck | null;
+  // the job is a different line of work from the CV's, when it is one
+  field_change: FieldChange | null;
   method_version: string;
 }
 
-// With fixes, the CV is compared as the user edited it.
+export interface FieldChange {
+  is_change: boolean;
+  from_field: string;
+  to_field: string;
+}
+
+// With fixes, the CV is compared as the user edited it; the profile fits
+// the next steps to their level and the kind of role they want.
 export function matchJob(
   result: ParseResponse,
   jdText: string,
   fixes: ApprovedFix[],
+  profile: Profile,
 ): Promise<JobMatch> {
-  return postJson("/match", { jd_text: jdText, result, fixes });
+  return postJson("/match", { jd_text: jdText, result, fixes, profile });
 }
 
 // What the candidate tells us before the report. Unset means the checks

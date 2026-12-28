@@ -110,3 +110,20 @@ def test_no_placeholder_or_internal_text_reaches_the_reader(sample_doc):
     assert "None" not in text, "a missing field rendered as the string None"
     assert "__add-" not in text, "an internal sentinel reached the document"
     assert "+ add" not in text, "a preview-only add slot reached the document"
+
+
+def test_every_bullet_comes_back_whole(sample_doc):
+    """Our own download must never trip the misread-bullets check: read
+    back from the file, each bullet is one whole bullet line."""
+    from app.parsing.bullets import file_bullet_lines
+
+    cv = map_resume(sample_doc)
+    lines = file_bullet_lines(render_pdf(cv, []), ".pdf")
+    written = [b for job in cv.work_experience for b in job.bullets] + [
+        b for project in cv.projects for b in project.bullets
+    ]
+
+    def norm(text: str) -> str:
+        return " ".join(text.split())
+
+    assert [norm(line) for line in lines] == [norm(b) for b in written]

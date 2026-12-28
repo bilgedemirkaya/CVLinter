@@ -230,9 +230,9 @@ export function PayCheck({
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-ink-faint">
-        Base salary only: the top of the market plus a job-switch raise. A rough
-        goal, not an offer. Your current pay stays in your browser. Data:{" "}
-        {paySource(country, state || null)}
+        Base salary only: the top of the market plus a job-switch raise, which
+        is a rule of thumb, not data. A rough goal, not an offer. Your current
+        pay stays in your browser. Data: {paySource(country, state || null)}
         {estimate?.kind === "estimate" &&
         estimate.basis.from === "survey" &&
         estimate.basis.answers > 0

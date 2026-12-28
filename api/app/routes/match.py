@@ -35,7 +35,7 @@ async def match_cv_to_job(body: MatchRequest) -> JDMatchResult:
 
     started = time.perf_counter()
     try:
-        result = await match_jd(jd_text, body.result, body.fixes)
+        result = await match_jd(jd_text, body.result, body.fixes, body.profile)
     except JDMatchError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
     log_match_metrics(result, time.perf_counter() - started)

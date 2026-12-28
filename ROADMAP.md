@@ -15,6 +15,16 @@ shipped, and why, is in [docs/history.md](docs/history.md).
   out of the export. Showing them needs `apply_fixes` to cover education.
 - **A real two-column CV in the test set.** The backup reader's column
   reading is tested on made-up PDFs only.
+- **What makes a CV read well for AI screeners.** We tell users reading
+  matters and show the plain text; we don't yet know what helps a CV
+  under a pure AI read, and say so on /guide. Test with made-up CVs before
+  claiming anything.
+- **Public extraction table** for the launch write-up: what Affinda,
+  pdfplumber and pymupdf4llm pull from a few made-up CVs. Needs a few
+  Affinda credits and pymupdf4llm as a script-only dependency.
+- **Bring your own Anthropic key**, only if usage outgrows the daily AI
+  cap. The key would pass through our server, so it needs a careful
+  privacy story first; self-hosting already covers heavy users.
 - **Latest title in job match.** Recruiter tools often filter on the most
   recent job title. The "title points at a different role" check covers
   part of this; job match could say it outright.

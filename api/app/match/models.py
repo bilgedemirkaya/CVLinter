@@ -77,8 +77,19 @@ class JobPlace(BaseModel):
     title: str  # the job's title as the post writes it
 
 
+class FieldChange(BaseModel):
+    """Whether the job is a different line of work from the CV's, not just
+    a different stack: backend engineering to AI safety research is one,
+    React to Vue is not."""
+
+    is_change: bool
+    from_field: str  # the CV's line of work, in a few plain words
+    to_field: str  # the job's line of work, in a few plain words
+
+
 class MatchClassifications(BaseModel):
     asks: list[AskClassification]
+    field_change: FieldChange
     # No defaults: the model skips optional fields at random, which dropped
     # the job's place (title, city) on some calls (seen 2026-12-27).
     posted_pay: PostedPay
@@ -151,4 +162,5 @@ class JDMatchResult(BaseModel):
     tailoring: list[TailorStep] = []
     job: JobFacts = JobFacts()
     title_check: TitleCheck | None = None
+    field_change: FieldChange | None = None  # only when it is one
     method_version: str = PROMPT_VERSION

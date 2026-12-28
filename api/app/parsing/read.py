@@ -4,8 +4,9 @@ Affinda is the tested default. When it can't answer (out of credits,
 refused, unreachable, too slow, or over today's cap) our own reader takes
 the upload, so a visitor gets a report instead of an error. docs/history.md 6n.
 
-Whichever reader ran, two things come from the file itself: letters its
-fonts misname (letters.py) and how many columns each page has (layout.py).
+Whichever reader ran, three things come from the file itself: letters its
+fonts misname (letters.py), how many columns each page has (layout.py) and
+its own bullet lines (bullets.py), to catch bullets the parser joined or cut.
 """
 
 import asyncio
@@ -16,6 +17,7 @@ from typing import Any
 
 from app.models import Reader
 from app.parsing import affinda, own
+from app.parsing.bullets import file_bullet_lines
 from app.parsing.errors import ReadError
 from app.parsing.layout import column_counts
 from app.parsing.letters import misread_words, repair_doc
@@ -32,7 +34,8 @@ async def read_cv(content: bytes, filename: str) -> tuple[dict[str, Any], Reader
     # pdfplumber is slow and blocking: keep it off the event loop
     words = await asyncio.to_thread(misread_words, content, extension)
     columns = await asyncio.to_thread(column_counts, content, extension)
-    if not (words or columns):
+    bullets = await asyncio.to_thread(file_bullet_lines, content, extension)
+    if not (words or columns or bullets):
         return doc, parser
     if words:
         doc = repair_doc(doc, words)
@@ -42,6 +45,8 @@ async def read_cv(content: bytes, filename: str) -> tuple[dict[str, Any], Reader
         meta["misreadWords"] = words
     if columns:
         meta["columns"] = columns  # the two-column check reads this
+    if bullets:
+        meta["fileBullets"] = bullets  # the misread-bullets check reads this
     return {**doc, "meta": meta}, parser
 
 

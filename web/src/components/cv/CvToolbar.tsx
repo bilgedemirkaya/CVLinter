@@ -5,17 +5,18 @@ import {
   quietAction,
 } from "@/components/ui/styles";
 
-export type ViewMode = "preview" | "problems" | "diff";
+export type ViewMode = "preview" | "problems" | "diff" | "text";
 
 const MODES: { id: ViewMode; label: string }[] = [
   { id: "preview", label: "preview" },
   { id: "problems", label: "problems" },
   { id: "diff", label: "changes" },
+  { id: "text", label: "plain text" },
 ];
 
 /* Editor tabs on the pane's top edge, the active one underlined in the
    accent. Only "problems" carries a dot, because only it asks for
-   something. On a phone the tabs share the width in three columns. */
+   something. On a phone the tabs share the width in two rows. */
 function ModeTabs({
   mode,
   problemCount,
@@ -31,7 +32,7 @@ function ModeTabs({
     <div
       role="tablist"
       aria-label="Preview mode"
-      className="grid grid-cols-3 border-b border-line sm:flex sm:flex-1"
+      className="grid grid-cols-2 border-b border-line sm:flex sm:flex-1"
     >
       {MODES.map(({ id, label }) => {
         const active = mode === id;
@@ -165,7 +166,7 @@ export function CvToolbar({
     });
   }
   // the editing affordance, until the first change proves it landed
-  if (!hasChanges && mode !== "diff") {
+  if (!hasChanges && mode !== "diff" && mode !== "text") {
     notes.push({ key: "edit", node: "click any line to edit it" });
   }
 

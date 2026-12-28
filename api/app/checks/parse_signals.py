@@ -12,6 +12,7 @@ Messages are user-facing: plain, precise, non-alarming.
 import re
 from typing import Any
 
+from app.checks.misread import misread_roles
 from app.checks.text_match import URL_PATTERN, URL_TRAILING
 from app.models import Finding, ParseResponse, Project, Severity
 from app.parsing.mapper import projects_listed_vs_returned
@@ -160,6 +161,30 @@ def _work_signals(parsed: ParseResponse) -> list[Finding]:
                     per_item=True,
                 )
             )
+    return signals
+
+
+def _misread_bullet_signals(parsed: ParseResponse) -> list[Finding]:
+    signals = []
+    for i, (joined, cut) in misread_roles(parsed).items():
+        job = parsed.work_experience[i]
+        label = job.employer or job.title or f"entry {i + 1}"
+        parts = []
+        if joined:
+            parts.append("joined some of your bullets together")
+        if cut:
+            parts.append("cut a bullet in the middle")
+        signals.append(
+            parse_finding(
+                "misread-bullets",
+                f"work_experience[{i}].bullets",
+                "error",
+                job.bullets[0] if job.bullets else None,
+                f"Under {label}, the parser {' and '.join(parts)}. "
+                "Hiring software sees your bullets this way.",
+                per_item=True,
+            )
+        )
     return signals
 
 
@@ -378,6 +403,7 @@ def detect_signals(doc: dict[str, Any], parsed: ParseResponse) -> list[Finding]:
         + _misread_letter_signals(doc)
         + _contact_signals(parsed)
         + _work_signals(parsed)
+        + _misread_bullet_signals(parsed)
         + _education_signals(parsed)
         + _project_signals(data, parsed)
         + _duplicate_signals(parsed)

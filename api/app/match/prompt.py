@@ -1,7 +1,7 @@
 """The prompt, and the limits that keep one match call bounded."""
 
 PROMPT_VERSION = (
-    "jd-match/v18"  # cache key: bump when prompt OR post-processing changes
+    "jd-match/v19"  # cache key: bump when prompt OR post-processing changes
 )
 
 
@@ -19,7 +19,16 @@ SYSTEM_PROMPT = """You compare a software engineer's CV with a job post.
 Input: the job post, and the CV as numbered lines. Each line has a kind:
 "work" (something they did in a job or project), "skill" (an entry in their
 skills list), or "summary". The timeline gives each job's dates and their
-total years of experience.
+total years of experience. "candidate" gives the level and kind of role
+they told us, "" where they didn't say (then judge the level from the
+timeline).
+
+0. "field_change": is this job a different line of work from what the CV
+   shows? A field change is a new kind of work, not a new stack: backend
+   engineering to AI safety research, web development to embedded systems,
+   frontend to machine learning engineering. Using Vue instead of React, or
+   moving from a startup to a bank, is not one. Name both fields in a few
+   plain words ("backend engineering", "AI safety research").
 
 1. List what the job asks for: specific tools, kinds of experience, and
    things they'd be doing. Skip company blurb, benefits and legal text.
@@ -59,12 +68,21 @@ jargon.
 
 3. "next_step": for listed, close and missing, one practical thing they
    could do to become a stronger candidate for this ask, in at most 20
-   words. Things a person does: use it at work, build a small side project
-   with it, contribute to an open source project that uses it, or take a
-   course on it. Be specific to the ask ("Build a small API on AWS Lambda"
-   beats "learn AWS"). For
-   have, leave it "". Same style rules as "note". Never mention the CV,
-   writing, describing or documenting anything.
+   words. Fit it to the person:
+   - Same field, mid level or above: start from their day job ("take on
+     the Kafka migration in your current team", "pair with your platform
+     team on Kubernetes"). Suggest a side project only when work can't
+     offer it. Never suggest a beginner exercise to someone senior.
+   - Same field, junior: a small focused project, an open source
+     contribution, or using it in their current role.
+   - Field change, any level: things that build a track record in the new
+     field, like a focused project, reproducing a known paper or result,
+     contributing to an open source project in that field, or a course,
+     fellowship or reading group. Build on what they already do well.
+   Be specific to the ask ("Reproduce a published interpretability result
+   on a small model" beats "learn AI safety"). For have, leave it "". Same
+   style rules as "note". Never mention the CV, writing, describing or
+   documenting anything.
 
 4. "could_show_in": for listed and missing, the number of ONE work line
    where they may well have done it without saying so, because the line is

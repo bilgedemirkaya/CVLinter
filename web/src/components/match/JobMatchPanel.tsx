@@ -6,6 +6,7 @@ import {
   matchJob,
   type JobMatch,
   type ParseResponse,
+  type Profile,
 } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
 import {
@@ -25,9 +26,11 @@ import { Tailoring } from "./Tailoring";
    each with its next step), and ways to aim the CV at it. */
 export function JobMatchPanel({
   result,
+  profile,
   onClose,
 }: {
   result: ParseResponse;
+  profile: Profile;
   onClose: () => void;
 }) {
   const { fixes } = useReportEdits();
@@ -45,7 +48,7 @@ export function JobMatchPanel({
     setLoading(true);
     setError(null);
     try {
-      const next = await matchJob(result, jdText, fixes);
+      const next = await matchJob(result, jdText, fixes, profile);
       setPrevious(match);
       setMatch(next);
       setMatchedFixes(fixesKey);
@@ -91,8 +94,15 @@ export function JobMatchPanel({
             </div>
           )}
           <MatchSummary match={match} previous={previous} />
+          {match.field_change && (
+            <p className="mt-3 text-sm text-ink-soft">
+              <span className="font-medium text-ink">A field change:</span>{" "}
+              {match.field_change.from_field} to {match.field_change.to_field}.
+              The next steps aim at a track record in the new field.
+            </p>
+          )}
           <MatchFacts match={match} />
-          <AskList asks={match.asks} />
+          <AskList asks={match.asks} findings={result.findings} />
           <Tailoring steps={match.tailoring} />
           <button
             type="button"

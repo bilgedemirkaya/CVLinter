@@ -3,6 +3,7 @@ years from.
 """
 
 from app.checks.content import split_skill_items
+from app.checks.misread import misread_roles
 from app.checks.text_match import (
     fix_map,
     project_label,
@@ -51,11 +52,20 @@ def build_cv_lines(
 
     if parsed.summary:
         add("summary", "summary", shown(parsed.summary, "summary"))
-    for job in parsed.work_experience:
+    misread = misread_roles(parsed)
+    for i, job in enumerate(parsed.work_experience):
         where = job.employer or job.title or "work experience"
         entry = role_label(job.employer, job.title)
         for bullet in job.bullets:
-            add("work", where, shown(bullet, entry), entry, bullet)
+            # a misread bullet still shows what they did, but tailoring
+            # mustn't move or cut the parser's half sentences
+            add(
+                "work",
+                where,
+                shown(bullet, entry),
+                entry,
+                None if i in misread else bullet,
+            )
     for project in parsed.projects:
         where = f"Project: {project.name}" if project.name else "Projects"
         entry = project_label(project.name)

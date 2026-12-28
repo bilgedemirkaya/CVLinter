@@ -471,7 +471,7 @@ export function CvEditor({
 
     focusPendingRef.current = () => {
       const want = pendingFocusRef.current;
-      if (!want || mode === "diff") return;
+      if (!want || mode === "diff" || mode === "text") return;
       pendingFocusRef.current = null;
       const line = Array.from(
         root.querySelectorAll<HTMLElement>("[data-source]"),
@@ -639,8 +639,8 @@ export function CvEditor({
   useEffect(() => {
     if (!focusLine) return;
     pendingFocusRef.current = focusLine;
-    // the changes view can't be edited; the preview can
-    setViewMode((v) => (v === "diff" ? "preview" : v));
+    // the changes and plain text views can't be edited; the preview can
+    setViewMode((v) => (v === "diff" || v === "text" ? "preview" : v));
     focusPendingRef.current?.();
   }, [focusLine]);
 
@@ -695,11 +695,31 @@ export function CvEditor({
         // Height is set from the scaled document (see applyZoom); this is
         // the pre-paint placeholder. The stable scrollbar gutter keeps the
         // width fixed, so a scrollbar appearing can't re-trigger the fit.
-        className={`h-[60vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated [scrollbar-gutter:stable] lg:h-[1125px] ${error && !preview ? "hidden" : ""}`}
+        className={`h-[60vh] w-full overflow-y-auto overflow-x-hidden rounded-md border border-line bg-elevated [scrollbar-gutter:stable] lg:h-[1125px] ${(error && !preview) || mode === "text" ? "hidden" : ""}`}
       />
 
+      {mode === "text" && <PlainText result={result} />}
       {mode === "problems" && <OffPageNotes notes={offPageNotes} />}
     </aside>
+  );
+}
+
+/* The text the reader pulled from the file, as an AI screener would get
+   it before judging anything: joined bullets and lost lines show here. */
+function PlainText({ result }: { result: ParseResponse }) {
+  const data = (result.raw.data ?? {}) as { rawText?: unknown };
+  const text = typeof data.rawText === "string" ? data.rawText.trim() : "";
+  const reader = result.reader === "own" ? "our backup reader" : "Affinda";
+  return (
+    <div>
+      <p className="mb-2 text-sm text-ink-soft">
+        The text {reader} pulled from your file. AI screeners read text like
+        this, not your layout.
+      </p>
+      <pre className="h-[60vh] w-full overflow-auto whitespace-pre-wrap rounded-md border border-line bg-elevated p-4 font-mono text-xs leading-relaxed text-ink lg:h-[1125px]">
+        {text || "No text came back from the reader."}
+      </pre>
+    </div>
   );
 }
 

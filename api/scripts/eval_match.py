@@ -44,7 +44,8 @@ FACTS = ("country_code", "city", "years", "level", "title", "work_mode")
 def run_pair(cv: ParseResponse, jd_text: str) -> dict[str, Any]:
     lines = cv_lines.build_cv_lines(cv)
     timeline = cv_lines.cv_timeline(cv)
-    raw = asyncio.run(jd_match.classify(jd_text, lines, timeline))
+    candidate = {"level": "", "target_role": ""}  # judged from the timeline
+    raw = asyncio.run(jd_match.classify(jd_text, lines, timeline, candidate))
     result = jd_match.resolve(raw, lines, jd_text)
     notes = [r.note for r in result.asks] + [r.next_step or "" for r in result.asks]
     return {

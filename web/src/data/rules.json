@@ -6,7 +6,8 @@
     "why": "The software has to guess the letters from a picture, which goes wrong far more often than reading real text. Every other check on this CV is less reliable too.",
     "bad": null,
     "good": "Save a PDF straight from your document instead of scanning or screenshotting it.",
-    "priority": 0
+    "priority": 0,
+    "ai": false
   },
   {
     "id": "misread-letters",
@@ -15,16 +16,18 @@
     "why": "The PDF tells software different letters from the ones on the page: \"AY!E\" for \"AY\u015eE\", or a \"c\" with a loose accent mark beside it for \"\u00e7\". Searches for the right spelling miss you.",
     "bad": "Copying your name out of the PDF gives \"AY!E\"",
     "good": "Download the PDF from here, which maps every letter right. Or export again with XeLaTeX or LuaLaTeX, then copy your name out of the PDF to check it.",
-    "priority": 1
+    "priority": 1,
+    "ai": false
   },
   {
     "id": "missing-email",
     "lane": "parse",
     "title": "No email found",
-    "why": "Without an email, nobody can contact you, and some hiring systems reject the application outright.",
+    "why": "Without an email, a recruiter has no way to reply to your application.",
     "bad": null,
     "good": "One plain-text email on its own line near your name: jordan.reyes@example.com",
-    "priority": 1
+    "priority": 1,
+    "ai": false
   },
   {
     "id": "missing-name",
@@ -33,7 +36,8 @@
     "why": "Hiring software files your application under your name. Without one, recruiters may not be able to find you.",
     "bad": null,
     "good": "Put your name alone on the first line, in normal body text, not inside a header, text box, or image.",
-    "priority": 1
+    "priority": 1,
+    "ai": false
   },
   {
     "id": "employer-title-swap",
@@ -42,7 +46,8 @@
     "why": "Recruiters search by job title. With a company name where the title should be, their search never finds you.",
     "bad": "Nova Analytics / Senior Software Engineer (on separate lines, or in a two-column layout)",
     "good": "Keep them on one line, title first, separated by a comma: Senior Software Engineer, Nova Analytics",
-    "priority": 2
+    "priority": 2,
+    "ai": false
   },
   {
     "id": "empty-role",
@@ -51,7 +56,18 @@
     "why": "Nothing you did in this job can be found when a recruiter searches.",
     "bad": null,
     "good": "Two to five bullets per role, each starting with a past-tense verb.",
-    "priority": 3
+    "priority": 3,
+    "ai": false
+  },
+  {
+    "id": "misread-bullets",
+    "lane": "parse",
+    "title": "Bullets joined or cut",
+    "why": "The parser returned your bullets differently from how they sit in the file: several run together, or one cut in the middle. Hiring software reads the parser's version.",
+    "bad": null,
+    "good": "One bullet per line with a real bullet character, each a full sentence, no tables or text boxes.",
+    "priority": 3,
+    "ai": false
   },
   {
     "id": "fragmented-bullets",
@@ -60,25 +76,28 @@
     "why": "Broken bullets lose the words they were meant to carry, so searches miss them.",
     "bad": null,
     "good": "One bullet per line with a real bullet character, no line breaks inside a sentence, no tables.",
-    "priority": 4
+    "priority": 4,
+    "ai": false
   },
   {
     "id": "missing-role-dates",
     "lane": "parse",
     "title": "Job has no dates",
-    "why": "Hiring software ranks recent experience higher. A job with no dates can count as no experience at all.",
+    "why": "Hiring software works out your years of experience from the dates. A job with none adds nothing to that total.",
     "bad": null,
     "good": "Right-align a plain range on the same line as the role: Mar 2022 \u2013 Present",
-    "priority": 5
+    "priority": 5,
+    "ai": false
   },
   {
     "id": "two-column",
     "lane": "content",
     "title": "Layout looks like two columns",
-    "why": "Two columns are the most common reason hiring software mixes up a CV, even when ours reads it fine.",
+    "why": "Some parsers read two columns straight across, mixing lines from both sides, even when ours reads it fine.",
     "bad": null,
     "good": "One column, top to bottom.",
-    "priority": 6
+    "priority": 6,
+    "ai": false
   },
   {
     "id": "projects-merged",
@@ -87,7 +106,8 @@
     "why": "One project's work gets filed under another's name. We separate them here when your text makes it clear, but other software reads your file, not our preview, and will merge them again.",
     "bad": "Meshpad (github.com/you/meshpad) Open source whiteboard. Visprobe (github.com/you/visprobe) Robustness evaluation. (all on one line, so the second name reads as part of the first)",
     "good": "One project per line, name first, then the link, then the bullets underneath it.",
-    "priority": 9
+    "priority": 9,
+    "ai": false
   },
   {
     "id": "duplicate-entry",
@@ -96,7 +116,8 @@
     "why": "The same entry twice makes the CV look broken to anyone reading it.",
     "bad": null,
     "good": "Usually caused by a layout the software reads twice. Keep one column and no text boxes.",
-    "priority": 10
+    "priority": 10,
+    "ai": false
   },
   {
     "id": "typo",
@@ -105,7 +126,8 @@
     "why": "A typo is the first thing a careful reader notices, and it reads as a CV nobody proofread. It takes seconds to fix.",
     "bad": "Sofware engineer building developer tools.",
     "good": "Software engineer building developer tools.",
-    "priority": 10
+    "priority": 10,
+    "ai": false
   },
   {
     "id": "no-metric",
@@ -114,7 +136,8 @@
     "why": "Numbers are what make a claim checkable: scale, speed, money, users, anything countable.",
     "bad": "Improved dashboard performance for our users.",
     "good": "Reduced p95 dashboard load from 2.7s to 1.5s for 900 weekly users.",
-    "priority": 11
+    "priority": 11,
+    "ai": false
   },
   {
     "id": "project-missing-name",
@@ -123,7 +146,8 @@
     "why": "Nothing ties these lines to a project, so a reader can't tell what they describe and a search can't match them to it.",
     "bad": null,
     "good": "Name the project on its own line above its bullets.",
-    "priority": 12
+    "priority": 12,
+    "ai": false
   },
   {
     "id": "weak-opener",
@@ -132,7 +156,8 @@
     "why": "Recruiters skim for results. Opening with a duty hides yours behind filler.",
     "bad": "Responsible for the ingestion pipeline and on-call rotation.",
     "good": "Cut the ingestion pipeline's failure rate 40% by adding retries and dead-letter queues.",
-    "priority": 12
+    "priority": 12,
+    "ai": false
   },
   {
     "id": "no-projects",
@@ -141,7 +166,8 @@
     "why": "Only checked when you say you're junior. Early in a career, projects are the main proof of what you can build.",
     "bad": null,
     "good": "PROJECTS: Expense splitter (github.com/you/split). Next.js app with Stripe payments, 40 active users.",
-    "priority": 13
+    "priority": 13,
+    "ai": false
   },
   {
     "id": "responsibility-phrasing",
@@ -150,16 +176,18 @@
     "why": "What you were assigned says less than what changed because you were there.",
     "bad": "Worked on the checkout flow with the payments team.",
     "good": "Rebuilt the checkout flow, lifting conversion 12%.",
-    "priority": 13
+    "priority": 13,
+    "ai": true
   },
   {
     "id": "vague-claim",
     "lane": "content",
     "title": "Claim with no proof",
-    "why": "Claims with no proof read as filler, and inflated ones are exactly what recruiters' screening tools now look for.",
+    "why": "Claims with no proof read as filler, and recruiters now watch for inflated ones.",
     "bad": "Improved performance by 300%.",
     "good": "Cut p95 API latency 38%, from 210ms to 130ms, measured in New Relic.",
-    "priority": 14
+    "priority": 14,
+    "ai": true
   },
   {
     "id": "summary-buzzword",
@@ -168,7 +196,8 @@
     "why": "Recruiters can't check words like \"passionate\", so they skip them and read your bullets instead.",
     "bad": "Passionate, results-driven engineer with a proven track record.",
     "good": "Senior full-stack engineer, 6 years on consumer products, TypeScript and Go, real-time systems at 250M-user scale.",
-    "priority": 15
+    "priority": 15,
+    "ai": false
   },
   {
     "id": "off-target-title",
@@ -177,16 +206,18 @@
     "why": "Only checked when you name the role you're applying for. A recruiter decides in seconds whether a CV fits; a title pointing elsewhere decides for them. Keep the job titles you held. Your summary is where you say what you're aiming for.",
     "bad": "Summary: Frontend engineer with 5 years in React.",
     "good": "Summary: Engineer building backend services, most recently the real-time API behind a 10M-user product.",
-    "priority": 16
+    "priority": 16,
+    "ai": false
   },
   {
     "id": "missing-phone",
     "lane": "parse",
     "title": "No phone number found",
-    "why": "Recruiters expect one, and some hiring systems treat a profile without a phone number as incomplete.",
+    "why": "Recruiters often call to set up a first chat. Without a number they can only email.",
     "bad": null,
     "good": "Include the country code: +49 151 234 5678",
-    "priority": 20
+    "priority": 20,
+    "ai": false
   },
   {
     "id": "education-fragment",
@@ -195,25 +226,28 @@
     "why": "Hiring software lists it under your education as if it were a degree, next to the schools you actually went to.",
     "bad": "Master of Science (a phrase from the summary, listed as an entry with no school)",
     "good": "Keep degree names inside the education section, each on the same line as its school and dates.",
-    "priority": 21
+    "priority": 21,
+    "ai": false
   },
   {
     "id": "unparsed-degree",
     "lane": "parse",
     "title": "Degree not read cleanly",
-    "why": "Many hiring systems filter by degree. A degree read wrong fails those filters.",
+    "why": "Recruiter search tools can filter applicants by degree. If the parser can't read yours, you may not show up under it.",
     "bad": null,
     "good": "Spell it out on one line: BSc Computer Science, TU Berlin",
-    "priority": 22
+    "priority": 22,
+    "ai": false
   },
   {
     "id": "missing-education-dates",
     "lane": "parse",
     "title": "Education has no dates",
-    "why": "Some hiring systems treat education with no dates as incomplete and rank it lower.",
+    "why": "Without dates, a reader can't tell when you studied or whether you finished.",
     "bad": null,
     "good": "Oct 2015 \u2013 May 2019, on the same line as the school.",
-    "priority": 25
+    "priority": 25,
+    "ai": false
   },
   {
     "id": "skill-unlisted",
@@ -222,7 +256,8 @@
     "why": "Recruiters usually search the skills section, so a tool that only appears in a sentence can be missed.",
     "bad": null,
     "good": "Add it to the skills section under the right category.",
-    "priority": 26
+    "priority": 26,
+    "ai": false
   },
   {
     "id": "skill-unevidenced",
@@ -231,7 +266,8 @@
     "why": "A recruiter can't trust a skill no job or project shows. The best skills sections are backed up by your bullets.",
     "bad": null,
     "good": "Either show the skill in a bullet, or drop it from the list.",
-    "priority": 28
+    "priority": 28,
+    "ai": false
   },
   {
     "id": "missing-location",
@@ -240,7 +276,8 @@
     "why": "Recruiters often search by location. Without one, you don't show up in those searches.",
     "bad": null,
     "good": "City and country is enough: Berlin, Germany",
-    "priority": 30
+    "priority": 30,
+    "ai": false
   },
   {
     "id": "page-count",
@@ -248,8 +285,9 @@
     "title": "CV runs long",
     "why": "Readers skim page one. Extra pages water down your best work instead of adding to it.",
     "bad": null,
-    "good": "One page under about 8 years of experience, two above it.",
-    "priority": 32
+    "good": "One page for a junior role. One or two pages otherwise.",
+    "priority": 32,
+    "ai": false
   },
   {
     "id": "fragment-bullet",
@@ -258,7 +296,8 @@
     "why": "A fragment uses up a line without saying what you did.",
     "bad": "Various backend work.",
     "good": "Make it a full statement with a verb and an outcome.",
-    "priority": 38
+    "priority": 38,
+    "ai": false
   },
   {
     "id": "long-bullet",
@@ -266,8 +305,9 @@
     "title": "Bullet is too long to skim",
     "why": "Bullets over two lines stop being skimmed, which means they stop being read.",
     "bad": null,
-    "good": "Split it: one claim per bullet, under about 30 words.",
-    "priority": 40
+    "good": "Split it: one claim per bullet. We flag bullets over 45 words.",
+    "priority": 40,
+    "ai": false
   },
   {
     "id": "first-person",
@@ -276,7 +316,8 @@
     "why": "CVs leave out \"I\" by convention. Writing it reads as unedited.",
     "bad": "I designed the checkout A/B testing framework.",
     "good": "Drop the pronoun: \"Designed the checkout test framework\", not \"I designed the checkout test framework\".",
-    "priority": 42
+    "priority": 42,
+    "ai": false
   },
   {
     "id": "tense-inconsistent",
@@ -285,7 +326,8 @@
     "why": "Past and present tense mixed in one job reads as unedited.",
     "bad": null,
     "good": "Past tense throughout for past roles; present tense only for the role you're in now.",
-    "priority": 44
+    "priority": 44,
+    "ai": true
   },
   {
     "id": "summary-length",
@@ -294,6 +336,7 @@
     "why": "A summary competes with your first job for attention, and loses if it runs long.",
     "bad": null,
     "good": "Two or three lines: what you are, how long, which stack, which domain.",
-    "priority": 45
+    "priority": 45,
+    "ai": false
   }
 ]

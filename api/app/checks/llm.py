@@ -28,6 +28,7 @@ from pydantic import BaseModel
 
 from app.cache import cache_key, cached, store
 from app.checks.content import WEAK_OPENERS, content_finding
+from app.checks.misread import misread_roles
 from app.claude import MODEL, ClaudeError, ask_claude
 from app.models import Finding, ParseResponse, Severity
 from app.spend import ai_budget_left
@@ -101,8 +102,9 @@ def llm_lint_enabled() -> bool:
 
 def _bullet_payload(parsed: ParseResponse) -> list[dict]:
     payload = []
+    misread = misread_roles(parsed)  # the parser's fragments, not their writing
     for i, job in enumerate(parsed.work_experience):
-        if job.is_open_source_credit:
+        if job.is_open_source_credit or i in misread:
             continue
         for j, bullet in enumerate(job.bullets):
             payload.append(
