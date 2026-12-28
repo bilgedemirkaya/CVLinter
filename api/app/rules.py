@@ -12,7 +12,7 @@ The public /guide rule list is generated from this file
 (`scripts/build_rule_catalog.py`), so the page can't drift from the code.
 
 Word lists behind the judgment-ish rules (buzzwords, weak verbs) belong to
-the recruiter co-founder; this file records the rule, not her taste.
+the recruiter co-founder; this file records the rule, not their taste.
 """
 
 from typing import Literal
@@ -37,6 +37,9 @@ class Rule(BaseModel):
     # Fix order across the whole report, lower first. Parse errors that
     # break keyword matching outrank writing notes.
     priority: int
+    # judged by the AI writing check: the same file can get a different
+    # answer on another day, which /guide says
+    ai: bool = False
 
 
 def _rule(
@@ -76,8 +79,7 @@ _PARSE_RULES = [
         "missing-email",
         "parse",
         "No email found",
-        "Without an email, nobody can contact you, and some hiring systems reject the "
-        "application outright.",
+        "Without an email, a recruiter has no way to reply to your application.",
         "One plain-text email on its own line near your name: jordan.reyes@example.com",
         priority=1,
     ),
@@ -85,8 +87,8 @@ _PARSE_RULES = [
         "missing-phone",
         "parse",
         "No phone number found",
-        "Recruiters expect one, and some hiring systems treat a profile without a "
-        "phone number as incomplete.",
+        "Recruiters often call to set up a first chat. Without a number they can "
+        "only email.",
         "Include the country code: +49 151 234 5678",
         priority=20,
     ),
@@ -115,8 +117,8 @@ _PARSE_RULES = [
         "missing-role-dates",
         "parse",
         "Job has no dates",
-        "Hiring software ranks recent experience higher. A job with no dates can count"
-        " as no experience at all.",
+        "Hiring software works out your years of experience from the dates. A job "
+        "with none adds nothing to that total.",
         "Right-align a plain range on the same line as the role: Mar 2022 – Present",
         priority=5,
     ),
@@ -126,6 +128,17 @@ _PARSE_RULES = [
         "Job has no bullets",
         "Nothing you did in this job can be found when a recruiter searches.",
         "Two to five bullets per role, each starting with a past-tense verb.",
+        priority=3,
+    ),
+    _rule(
+        "misread-bullets",
+        "parse",
+        "Bullets joined or cut",
+        "The parser returned your bullets differently from how they sit in the "
+        "file: several run together, or one cut in the middle. Hiring software "
+        "reads the parser's version.",
+        "One bullet per line with a real bullet character, each a full "
+        "sentence, no tables or text boxes.",
         priority=3,
     ),
     _rule(
@@ -142,8 +155,7 @@ _PARSE_RULES = [
         "missing-education-dates",
         "parse",
         "Education has no dates",
-        "Some hiring systems treat education with no dates as incomplete and rank it "
-        "lower.",
+        "Without dates, a reader can't tell when you studied or whether you finished.",
         "Oct 2015 – May 2019, on the same line as the school.",
         priority=25,
     ),
@@ -163,8 +175,8 @@ _PARSE_RULES = [
         "unparsed-degree",
         "parse",
         "Degree not read cleanly",
-        "Many hiring systems filter by degree. A degree read wrong fails those "
-        "filters.",
+        "Recruiter search tools can filter applicants by degree. If the parser can't "
+        "read yours, you may not show up under it.",
         "Spell it out on one line: BSc Computer Science, TU Berlin",
         priority=22,
     ),
@@ -287,7 +299,7 @@ _CONTENT_RULES = [
         "content",
         "Bullet is too long to skim",
         "Bullets over two lines stop being skimmed, which means they stop being read.",
-        "Split it: one claim per bullet, under about 30 words.",
+        "Split it: one claim per bullet. We flag bullets over 45 words.",
         priority=40,
     ),
     _rule(
@@ -353,15 +365,15 @@ _CONTENT_RULES = [
         "CV runs long",
         "Readers skim page one. Extra pages water down your best work instead of "
         "adding to it.",
-        "One page under about 8 years of experience, two above it.",
+        "One page for a junior role. One or two pages otherwise.",
         priority=32,
     ),
     _rule(
         "two-column",
         "content",
         "Layout looks like two columns",
-        "Two columns are the most common reason hiring software mixes up a CV, even "
-        "when ours reads it fine.",
+        "Some parsers read two columns straight across, mixing lines from both "
+        "sides, even when ours reads it fine.",
         "One column, top to bottom.",
         priority=6,
     ),
@@ -383,8 +395,8 @@ _LLM_RULES = [
         "vague-claim",
         "content",
         "Claim with no proof",
-        "Claims with no proof read as filler, and inflated ones are exactly what "
-        "recruiters' screening tools now look for.",
+        "Claims with no proof read as filler, and recruiters now watch for "
+        "inflated ones.",
         "Cut p95 API latency 38%, from 210ms to 130ms, measured in New Relic.",
         bad="Improved performance by 300%.",
         priority=14,
@@ -401,7 +413,10 @@ _LLM_RULES = [
 ]
 
 CATALOG: dict[str, Rule] = {
-    rule.id: rule for rule in _PARSE_RULES + _CONTENT_RULES + _LLM_RULES
+    rule.id: rule
+    for rule in _PARSE_RULES
+    + _CONTENT_RULES
+    + [r.model_copy(update={"ai": True}) for r in _LLM_RULES]
 }
 
 

@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from app.checks.misread import misread_roles
 from app.checks.spelling import misspellings
 from app.checks.text_match import (
     is_acronym_of,
@@ -280,8 +281,9 @@ def known_words(skills: list[str]) -> frozenset[str]:
 
 def _bullet_findings(parsed: ParseResponse) -> list[Finding]:
     findings = []
+    misread = misread_roles(parsed)  # the parser's fragments, not their writing
     for i, job in enumerate(parsed.work_experience):
-        if job.is_open_source_credit:
+        if job.is_open_source_credit or i in misread:
             continue
         for j, bullet in enumerate(job.bullets):
             # the bullet's own index, and its full text as the detected value:

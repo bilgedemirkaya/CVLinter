@@ -286,6 +286,8 @@ class MatchRequest(BaseModel):
     result: ParseResponse
     # the user's edits so far, so "calculate again" compares the CV as fixed
     fixes: list[ApprovedFix] = []
+    # their answers (level, kind of role), so next steps fit where they are
+    profile: Profile = Profile()
 
 
 class FeedbackRequest(BaseModel):

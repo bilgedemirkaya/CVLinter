@@ -429,6 +429,38 @@ anyway.
   first) and the level/target-role questions (`profile_lint.py`,
   `POST /recheck`), asked while the CV parses.
 
+### 6t — Direction debate: misread bullets, honest copy, field changes (2026-12-28, jd-match/v19)
+
+A four-round debate between two agents (an evidence lead and a friend who
+knows engineers) on whether AI screening changes what Cvlinter should do,
+and how it differs from Resume Matcher. Shipped from its list:
+
+- **Misread bullets** (`misread-bullets`, parse lane). A made-up CV with
+  seven clean bullets came back from Affinda as four pieces, two cut
+  mid-sentence, and scored 100. We now read the file's own bullet lines
+  (`parsing/bullets.py`) and compare them with the parser's
+  (`checks/misread.py`). A joined or cut bullet lowers the score, and the
+  writing checks, the AI lint and tailoring skip that job's bullets. Our
+  own export reads back whole (pinned by test).
+- **No degree-split check.** Affinda split 5 of 32 saved degrees
+  ("MSc in Computer" + "Science") even when written in the common form.
+  Accurate, but nothing the candidate can fix, so it isn't reported (the
+  same call as parser skill renames).
+- **Copy we can back.** "Read score" instead of "reads 96/100 of your CV
+  correctly"; /guide says the weights are our choice; "some hiring systems
+  reject" and similar lines rewritten to what can be shown; page-count and
+  long-bullet text now match the code; the three AI-judged checks are
+  marked on /guide.
+- **Plain text tab**: the text the reader pulled from the file, as an AI
+  screener gets it. /guide answers "AI reads CVs now, does this still
+  matter?".
+- **Job match** gets the user's level and target role, names a field
+  change (backend engineering to AI safety research), and fits next steps:
+  work-based for the same field, track-record building for a new one. A
+  "have" line the AI lint calls unproven is marked so.
+- **Pay** stays above the CV (the maker's call); its card now says the
+  job-switch raise is a rule of thumb.
+
 ### 6s — Pay data: US states, 52 countries (2026-12-28)
 
 - US pay scales by state: software developers' median pay in the state

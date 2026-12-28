@@ -56,13 +56,13 @@ export function ScoreCard({
   return (
     <section>
       <p className="text-sm text-ink-soft">
-        Software reads{" "}
+        Read score{" "}
         <span
           className={`font-mono font-semibold tabular-nums ${textColor(score.overall)}`}
         >
           {score.overall}/100
-        </span>{" "}
-        of your CV correctly.{" "}
+        </span>
+        .{" "}
         <button
           type="button"
           aria-expanded={open}

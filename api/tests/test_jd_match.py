@@ -12,6 +12,7 @@ from app.match import facts as match_facts
 from app.match.cv_lines import build_cv_lines
 from app.match.models import (
     AskClassification,
+    FieldChange,
     JobPlace,
     MatchClassifications,
     PostedPay,
@@ -43,11 +44,18 @@ def _cv() -> ParseResponse:
 
 NO_PAY = PostedPay(stated=False, low=0, high=0, currency="", period="year")
 NO_PLACE = JobPlace(country_code="", city="", years_asked=None, level="", title="")
+SAME_FIELD = FieldChange(is_change=False, from_field="", to_field="")
 
 
 def _classes(asks, **fields):
     return MatchClassifications(
-        **{"asks": asks, "posted_pay": NO_PAY, "place": NO_PLACE} | fields
+        **{
+            "asks": asks,
+            "posted_pay": NO_PAY,
+            "place": NO_PLACE,
+            "field_change": SAME_FIELD,
+        }
+        | fields
     )
 
 
@@ -241,7 +249,7 @@ def test_match_endpoint(client, monkeypatch, caplog):
         jd_match,
         "classify",
         as_async(
-            lambda jd, lines, timeline: _classes(
+            lambda jd, lines, timeline, candidate: _classes(
                 asks=[
                     _ask("have", [1], ask="Python APIs"),
                     _ask("close", [2], ask="AWS", similar="Google Cloud"),
@@ -501,8 +509,9 @@ def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
     monkeypatch.setenv("DISK_CACHE", "")
     seen: list[str] = []
 
-    def classify(jd, lines, timeline):
+    def classify(jd, lines, timeline, candidate):
         seen.extend(line.text for line in lines)
+        seen.append(f"level={candidate['level']}")
         return _classes([_ask("missing", [], ask="Go")])
 
     monkeypatch.setattr(jd_match, "classify", as_async(classify))
@@ -512,9 +521,30 @@ def test_match_endpoint_compares_the_cv_as_edited(client, monkeypatch):
         "original": "Ran the services on Google Cloud with Terraform",
         "revised": "Ran the services on Google Cloud with Terraform and Go",
     }
-    body = {"jd_text": JOB_POST, "result": _cv().model_dump(), "fixes": [fix]}
+    body = {
+        "jd_text": JOB_POST,
+        "result": _cv().model_dump(),
+        "fixes": [fix],
+        "profile": {"level": "senior", "role": "backend"},
+    }
     assert client.post("/match", json=body).status_code == 200
     assert "Ran the services on Google Cloud with Terraform and Go" in seen
+    # next steps are fitted to the level they told us
+    assert "level=senior" in seen
+
+
+def test_a_field_change_is_shown_only_when_both_fields_are_named():
+    change = FieldChange(
+        is_change=True, from_field="backend engineering", to_field="AI safety research"
+    )
+    result = jd_match.resolve(_classes([], field_change=change), [], "post")
+    assert result.field_change == change
+    half = FieldChange(is_change=True, from_field="backend engineering", to_field=" ")
+    assert (
+        jd_match.resolve(_classes([], field_change=half), [], "post").field_change
+        is None
+    )
+    assert jd_match.resolve(_classes([]), [], "post").field_change is None
 
 
 # --- what the post says about the job ---------------------------------------

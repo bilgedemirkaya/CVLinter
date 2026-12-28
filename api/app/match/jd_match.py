@@ -34,6 +34,7 @@ from app.match.facts import checked_pay, job_facts, title_check
 from app.match.models import (
     AskClassification,
     CVLine,
+    FieldChange,
     JDMatchResult,
     MatchClassifications,
     MatchedAsk,
@@ -48,7 +49,7 @@ from app.match.prompt import (
 )
 from app.match.readiness import readiness
 from app.match.tailoring import tailoring_steps
-from app.models import ApprovedFix, ParseResponse
+from app.models import ApprovedFix, ParseResponse, Profile
 from app.spend import ai_budget_left
 
 logger = logging.getLogger("cvlinter.jd_match")
@@ -117,13 +118,14 @@ def jd_match_enabled() -> bool:
 
 
 async def classify(
-    jd_text: str, lines: list[CVLine], timeline: dict
+    jd_text: str, lines: list[CVLine], timeline: dict, candidate: dict
 ) -> MatchClassifications:
     user_message = json.dumps(
         {
             "job_post": jd_text,
             "cv_lines": [line.model_dump() for line in lines],
             "timeline": timeline,
+            "candidate": candidate,
         }
     )
     return await ask_claude(
@@ -271,6 +273,18 @@ def resolve(
         posted_pay=checked_pay(result.posted_pay, jd_text),
         tailoring=tailoring_steps(rows, lines),
         job=job_facts(result.place, jd_text),
+        field_change=_field_change(result.field_change),
+    )
+
+
+def _field_change(change: FieldChange) -> FieldChange | None:
+    """Shown only when the model calls it a change and names both fields."""
+    if not (change.is_change and change.from_field.strip() and change.to_field.strip()):
+        return None
+    return FieldChange(
+        is_change=True,
+        from_field=_plain(change.from_field)[:60],
+        to_field=_plain(change.to_field)[:60],
     )
 
 
@@ -286,7 +300,10 @@ def _with_title_check(
 
 
 async def match_jd(
-    jd_text: str, parsed: ParseResponse, fixes: list[ApprovedFix] | None = None
+    jd_text: str,
+    parsed: ParseResponse,
+    fixes: list[ApprovedFix] | None = None,
+    profile: Profile | None = None,
 ) -> JDMatchResult:
     """Match a job post against a parsed CV. Raises JDMatchError on failure."""
     if not jd_match_enabled():
@@ -300,6 +317,11 @@ async def match_jd(
         )
 
     timeline = cv_timeline(parsed)
+    # what they told us; "" lets the model judge the level from the timeline
+    candidate = {
+        "level": (profile.level if profile else None) or "",
+        "target_role": (profile.role if profile else None) or "",
+    }
     key = cache_key(
         [
             PROMPT_VERSION,
@@ -307,6 +329,7 @@ async def match_jd(
             jd_text,
             [line.model_dump() for line in lines],
             timeline,
+            candidate,
         ]
     )
     if (hit := cached("jd", key)) is not None:
@@ -315,7 +338,7 @@ async def match_jd(
         raise JDMatchError(MATCH_PAUSED, status=503)
 
     try:
-        result = await classify(jd_text, lines, timeline)
+        result = await classify(jd_text, lines, timeline, candidate)
     except ClaudeError as exc:
         logger.error("jd match failed: %s", exc)
         raise JDMatchError("The match didn't finish. Try again.") from exc

@@ -121,7 +121,7 @@
       "detected_value": "Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost",
       "message": "Runs 46 words. Think about splitting it.",
       "affects_single_item": true,
-      "fix_hint": "Split it: one claim per bullet, under about 30 words.",
+      "fix_hint": "Split it: one claim per bullet. We flag bullets over 45 words.",
       "quick_fix": null
     },
     {

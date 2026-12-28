@@ -34,7 +34,7 @@ const KIND_LABEL: Record<string, string> = {
 const OVERVIEW = [
   {
     what: "Read score",
-    get: "How much of your CV hiring software reads correctly, out of 100.",
+    get: "Whether hiring software reads your CV the way you wrote it, out of 100.",
     how: "Your file goes through real CV-reading software. Each thing it gets wrong costs points.",
     href: "#score",
   },
@@ -215,6 +215,32 @@ export default function GuidePage() {
         ))}
       </ul>
 
+      <h2 id="ai-readers" className={h2}>
+        AI reads CVs now. Does any of this still matter?
+      </h2>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">
+          Reading matters as much as ever.
+        </span>{" "}
+        The AI screeners we could check (Greenhouse, Workday, HackerRank&apos;s
+        open-source one) turn your file into plain text before the AI sees it.
+        If that step loses a line or joins your bullets, the AI judges the
+        broken version. That&apos;s why the report has a{" "}
+        <span className="font-medium text-ink">plain text</span> tab: it shows
+        the text a standard reader pulls from your file.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">Layout rules matter less.</span>{" "}
+        Page count and bullet length were always about human readers, and they
+        still are. We only note them. They never change the score.
+      </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">No AI score.</span>{" "}
+        HackerRank&apos;s screener gave the same CV anywhere from 66 to 99 over
+        repeated runs, so we don&apos;t predict one. What makes a CV read well
+        for an AI screener is still an open question, and we&apos;re testing it.
+      </p>
+
       <h2 id="score" className={h2}>
         Read score
       </h2>
@@ -242,6 +268,19 @@ export default function GuidePage() {
           <span className="font-medium text-ink">A lost section</span> (heading
           found, nothing read under it) costs 95%. A section you don&apos;t have
           isn&apos;t scored.
+        </li>
+        <li>
+          <span className="font-medium text-ink">Bullets joined or cut:</span>{" "}
+          we read the bullet lines in your file ourselves. If the reader returns
+          them run together or cut in half, that&apos;s a big problem, and the
+          writing checks skip those lines.
+        </li>
+        <li>
+          <span className="font-medium text-ink">
+            Our weights are a choice.
+          </span>{" "}
+          The costs and section weights above are our judgment, not yet measured
+          against hiring outcomes.
         </li>
         <li>
           <span className="font-medium text-ink">Which reader:</span> Affinda,
@@ -359,7 +398,10 @@ export default function GuidePage() {
           <span className="font-mono text-ink">{KIND_LABEL.parse}</span>: the
           software read something wrong, lowers the score.{" "}
           <span className="font-mono text-ink">{KIND_LABEL.content}</span>:
-          reads fine but could say more, never touches the score.
+          reads fine but could say more, never touches the score.{" "}
+          <span className="font-mono text-ink">AI</span>: an AI judges it, so
+          the same CV can get a different answer another day. Everything else is
+          plain code: the same file always gets the same result.
         </p>
         <ol className="mt-4 space-y-4">
           {rules.map((rule) => (
@@ -372,6 +414,9 @@ export default function GuidePage() {
                 <span className="font-mono text-xs text-ink-faint">
                   cvlinter({rule.id})
                 </span>
+                {rule.ai && (
+                  <span className="font-mono text-xs text-accent">AI</span>
+                )}
               </div>
               <p className="mt-1 leading-relaxed text-ink-soft">{rule.why}</p>
               {rule.bad && (

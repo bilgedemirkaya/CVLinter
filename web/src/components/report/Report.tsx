@@ -154,7 +154,11 @@ export function Report({
           hidden={!matchOpen}
           className="mt-8 lg:sticky lg:top-4 lg:mt-0 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto"
         >
-          <JobMatchPanel result={result} onClose={toggleMatch} />
+          <JobMatchPanel
+            result={result}
+            profile={profile}
+            onClose={toggleMatch}
+          />
         </div>
       </div>
     </div>
