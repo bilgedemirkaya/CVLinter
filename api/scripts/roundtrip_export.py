@@ -9,6 +9,8 @@ vendor runs its own parser (see the caveats printed at the end).
 SPENDS ONE AFFINDA CREDIT per run. Requires AFFINDA_API_KEY.
 
     uv run python scripts/roundtrip_export.py .cache/<hash>.json
+
+Needs: an Affinda key and the local corpus. Spends one Affinda credit per run.
 """
 
 import argparse

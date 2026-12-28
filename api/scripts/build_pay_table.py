@@ -13,6 +13,8 @@ https://github.com/StackExchange/Survey/tree/main/packages/archive
 
 The data is published under the Open Database License (ODbL 1.0), which
 requires the attribution the table carries and the report shows.
+
+Needs: the Stack Overflow survey CSVs, downloaded as described below.
 """
 
 import csv

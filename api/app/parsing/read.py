@@ -2,7 +2,7 @@
 
 Affinda is the tested default. When it can't answer (out of credits,
 refused, unreachable, too slow, or over today's cap) our own reader takes
-the upload, so a visitor gets a report instead of an error. ROADMAP 6n.
+the upload, so a visitor gets a report instead of an error. docs/history.md 6n.
 
 Whichever reader ran, two things come from the file itself: letters its
 fonts misname (letters.py) and how many columns each page has (layout.py).

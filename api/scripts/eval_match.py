@@ -11,6 +11,8 @@ app uses, so the numbers describe what a visitor would see.
 version lands from the current prompt, next to how far the current prompt
 lands from itself. A rule whose removal stays inside that noise isn't
 doing anything measurable. Prints counts and labels only, never CV text.
+
+Needs: an Anthropic key and your own CV and job post files.
 """
 
 import argparse

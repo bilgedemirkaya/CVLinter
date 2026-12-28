@@ -1,7 +1,7 @@
 """ATS-safe export (Phase 4b): render the CV into the one classical template.
 
 Not a resume builder — there is exactly ONE template, forever (locked in
-ROADMAP 4b): single column, embedded real text, uppercase section headings
+docs/history.md 4b): single column, embedded real text, uppercase section headings
 an ATS can't miss. The point is a copy of the CV that parses cleanly, not a
 design product. The layout is HTML/CSS rendered by WeasyPrint; the CSS
 below IS the template.

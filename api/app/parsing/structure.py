@@ -6,7 +6,7 @@ Email, phone and links are found by pattern in code, not by the model.
 
 The result is shaped like the Affinda document the rest of the app already
 reads (see mapper.py), so the report, export, job match and pay work the
-same whichever parser ran. See ROADMAP 6m.
+same whichever parser ran. See docs/history.md 6m.
 """
 
 import logging

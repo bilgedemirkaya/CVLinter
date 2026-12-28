@@ -9,6 +9,8 @@ is not.
 Rerun after detector or scoring changes:
 
     uv run python scripts/build_sample_report.py
+
+Needs: nothing. ./check.sh runs it and fails if the output is stale.
 """
 
 import json

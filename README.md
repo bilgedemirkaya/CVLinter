@@ -20,7 +20,7 @@ api/   Python 3.12, FastAPI, Pydantic (deployed on Fly.io)
 ```
 
 - **Reading the CV:** [Affinda](https://affinda.com)'s resume parser, with our own reader (pdfplumber or python-docx text plus one Claude Haiku call) as the automatic backup.
-- **Checks:** 32 checks, all listed in `api/app/rules.py`. Most are plain Python; three use one batched Haiku call that judges every bullet.
+- **Checks:** every check is listed in `api/app/rules.py`, and /guide shows the same list. Most are plain Python; three use one batched Haiku call that judges every bullet.
 - **Job match:** one Haiku call classifies the job's asks; code then checks every claim against the CV and drops anything it can't back.
 - **PDF:** the preview and the download come from the same HTML template, rendered with WeasyPrint.
 
@@ -40,11 +40,10 @@ On macOS, the PDF export needs Pango: `brew install pango`.
 ## Tests
 
 ```sh
-cd api && uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
-cd web && pnpm exec tsc --noEmit && pnpm exec eslint .
+./check.sh
 ```
 
-Tests run offline: every external API is stubbed. Test files made from real CVs never enter the repo, and tests that need one skip when it's missing.
+It runs everything CI runs: tests, lint, types and formatting for the API and the web app. Tests run offline: every external API is stubbed, and the test CVs are made up.
 
 ## Contributing
 

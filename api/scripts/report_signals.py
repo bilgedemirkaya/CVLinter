@@ -5,6 +5,8 @@ curated fixtures in fixtures/. Usage, from api/:
 
     uv run python scripts/report_signals.py            # everything
     uv run python scripts/report_signals.py jordan      # names containing "jordan"
+
+Needs: the local corpus (.cache/ and fixtures/), which only exists on a machine that has parsed CVs.
 """
 
 import json

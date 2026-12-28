@@ -4,13 +4,15 @@ Every CV parsed through the local app is already captured in .cache/ (keyed
 by file hash), so promoting one needs no Affinda call. Usage, from api/:
 
     uv run python scripts/save_fixture.py                  # list cache + workspace
-    uv run python scripts/save_fixture.py 0392d006 osman   # -> fixtures/osman_parse.json
+    uv run python scripts/save_fixture.py 0392d006 jordan  # -> fixtures/jordan_parse.json
 
 The reference can be a cache hash prefix or an Affinda document identifier —
 the script checks the local cache first, then the workspace (retrieval is
 free, no credit).
 
 Fixtures contain the CV owner's personal data — collect them with consent.
+
+Needs: the local corpus; listing the Affinda workspace also needs an Affinda key.
 """
 
 import json

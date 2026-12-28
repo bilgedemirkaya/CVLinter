@@ -20,13 +20,13 @@ The demo phase is over. This is a standalone product that will have real users s
 - Parse score v2 with per-section scores, explained on the public /guide page
 - Content lint: deterministic rules + LLM-assisted classification (Haiku, behind `CONTENT_LLM`), findings tally — never a content score
 - Anonymous telemetry (rule counts only, never CV content)
-- Job match (rebuilt 2026-12-24): paste a job post, get a table of what it asks for in four groups (you have it / close match / listed, not shown / not in your CV), each backed by the candidate's own lines and checked in code, plus a next step (something to do, never something to write) for each gap. ROADMAP Phase 3.
+- Job match (rebuilt 2026-12-24): paste a job post, get a table of what it asks for in four groups (you have it / close match / listed, not shown / not in your CV), each backed by the candidate's own lines and checked in code, plus a next step (something to do, never something to write) for each gap. docs/history.md Phase 3.
 - Level and target-role questions, asked while the CV parses; only the rules in `profile_lint.py` read them
-- Pay check (2026-12-26): a rough "what you could ask for next" range from survey data, computed in the browser only. ROADMAP 6f.
-- Report layout (2026-12-27): the pay range first and biggest, then a one-line read score (details on demand; reading problems are flagged on the CV itself), then the CV, opening in its problems view, with a "match a role" button that opens job match beside it. Job match leads with how many asks the CV shows (a 0-10 estimate behind "details"), the post's own pay, and tailoring that only moves, cuts or opens the user's own lines. ROADMAP 6i-6k.
+- Pay check (2026-12-26): a rough "what you could ask for next" range from survey data, computed in the browser only. docs/history.md 6f.
+- Report layout (2026-12-27): the pay range first and biggest, then a one-line read score (details on demand; reading problems are flagged on the CV itself), then the CV, opening in its problems view, with a "match a role" button that opens job match beside it. Job match leads with how many asks the CV shows (a 0-10 estimate behind "details"), the post's own pay, and tailoring that only moves, cuts or opens the user's own lines. docs/history.md 6i-6k.
 - Deployed: web on Vercel, api on Fly.io
 
-See ROADMAP.md for the phase plan and locked decisions. The bar now is production quality: code someone else could maintain, changes that keep the gate green, no regressions for real users.
+See ROADMAP.md for open work and docs/history.md for what shipped and why. The bar now is production quality: code someone else could maintain, changes that keep the gate green, no regressions for real users.
 
 **Still needs a conversation before building:** authentication/accounts, database persistence, payments. **Never build:** an AI rewrite flow — see principle 2.
 
@@ -42,7 +42,7 @@ See ROADMAP.md for the phase plan and locked decisions. The bar now is productio
 
 - **Frontend:** Next.js 15 (App Router) + TypeScript + Tailwind CSS. pnpm.
 - **Backend:** Python 3.12 + FastAPI + Pydantic v2. uv for packages.
-- **Parsing:** Affinda API (EU region — `api.eu1.affinda.com`).
+- **Parsing:** Affinda API, EU region in production (set by `AFFINDA_BASE_URL`), with our own reader as the backup.
 - **LLM:** Anthropic Claude API. Route by cost: Haiku (`claude-haiku-5-5`) for high-volume classification; larger models only with a reason.
 - **DB/Auth (later):** Supabase (Postgres + pgvector + Auth). Use Supabase locally too, NOT SQLite — dev/prod parity matters.
 - **Embeddings (later):** OpenAI text-embedding-3-small.
@@ -74,10 +74,10 @@ Two folders, two dev servers. Restructure only when there's a reason to.
 
 Nothing lands red. Before finishing any change:
 
-- **api:** `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`
-  (on macOS prefix with `DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib` — WeasyPrint
-  needs Homebrew's Pango; `brew install pango` once per machine)
-- **web:** `pnpm exec tsc --noEmit && pnpm exec eslint .` (never `pnpm build` while a dev server is running)
+- `./check.sh` from the repo root runs everything CI runs (`./check.sh api`
+  or `./check.sh web` for one half). On macOS, `brew install pango` once
+  per machine; the script sets the library path WeasyPrint needs.
+- CI also runs `next build`; never run it locally while a dev server is up.
 
 ### Adding or changing a rule
 

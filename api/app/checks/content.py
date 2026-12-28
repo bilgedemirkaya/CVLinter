@@ -3,7 +3,7 @@
 Content-lane rules for the shared Finding engine — same type, same rendering
 pipeline, same telemetry path as parse signals, and never touching the parse
 score (enforced in score.py). Aggregated in the UI as a findings tally, the
-ESLint model — never a quality grade; see ROADMAP Phase 2 for why.
+ESLint model — never a quality grade; see docs/history.md Phase 2 for why.
 
 Severity in this lane: "warning" renders as "to fix", "info" as "to
 consider". "error" is reserved for the parse lane — nothing about writing

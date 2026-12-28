@@ -1,0 +1,34 @@
+name: A check fired wrongly
+description: Cvlinter flagged something on your CV that isn't a problem, or missed one that is.
+labels: [check-misfire]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please don't paste your real CV or anything that identifies you. A made-up line that shows the same problem is perfect.
+  - type: input
+    id: check
+    attributes:
+      label: Which check?
+      description: The name shown under the problem, for example `cvlinter(weak-opener)`.
+    validations:
+      required: true
+  - type: textarea
+    id: line
+    attributes:
+      label: A line that shows it
+      description: Made up, or with personal details removed.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should have happened?
+    validations:
+      required: true
+  - type: dropdown
+    id: reader
+    attributes:
+      label: Read by
+      description: Shown under the score in the report.
+      options: ["Affinda", "Our own reader", "Not sure"]
