@@ -367,14 +367,6 @@ export interface InterviewQuestion {
   line: CVLine | null;
 }
 
-// The sample report's job match, built once by
-// api/scripts/build_sample_match.py, so /sample spends no AI call per visit.
-export interface SampleMatch {
-  jd_text: string;
-  match: JobMatch;
-  questions: InterviewQuestion[];
-}
-
 export function interviewQuestions(
   result: ParseResponse,
   jdText: string,
