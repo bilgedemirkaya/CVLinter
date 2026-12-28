@@ -7,6 +7,7 @@ import {
   type JobMatch,
   type ParseResponse,
   type Profile,
+  type SampleMatch,
 } from "@/lib/api";
 import { useReportEdits } from "@/components/report/ReportEdits";
 import {
@@ -29,19 +30,23 @@ export function JobMatchPanel({
   result,
   profile,
   onClose,
+  sample,
 }: {
   result: ParseResponse;
   profile: Profile;
   onClose: () => void;
+  sample?: SampleMatch;
 }) {
   const { fixes } = useReportEdits();
-  const [jdText, setJdText] = useState("");
-  const [match, setMatch] = useState<JobMatch | null>(null);
+  const [jdText, setJdText] = useState(sample?.jd_text ?? "");
+  const [match, setMatch] = useState<JobMatch | null>(sample?.match ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // the edits the current match was made with, to know when it's out of
   // date, and the score before the last re-check
-  const [matchedFixes, setMatchedFixes] = useState("");
+  const [matchedFixes, setMatchedFixes] = useState(() =>
+    sample ? JSON.stringify(fixes) : "",
+  );
   const [previous, setPrevious] = useState<JobMatch | null>(null);
   const fixesKey = JSON.stringify(fixes);
 
@@ -107,6 +112,9 @@ export function JobMatchPanel({
           <Tailoring steps={match.tailoring} />
           {/* keyed by the match, so a re-check drops the old questions */}
           <InterviewPrep
+            initial={
+              sample && match === sample.match ? sample.questions : undefined
+            }
             key={match.method_version + match.readiness + match.asks.length}
             result={result}
             jdText={jdText}

@@ -22,11 +22,11 @@ export const metadata: Metadata = {
     template: "%s · Cvlinter",
   },
   description:
-    "Fix your CV, see your pay range, match it to a job. Free. We don't store your CV.",
+    "Fix your CV, see your pay range, match it to a job, prepare for the interview. Free. We don't store your CV.",
   openGraph: {
     title: "Cvlinter: a CV checker for software engineers",
     description:
-      "Fix your CV, see your pay range, match it to a job. Free. We don't store your CV.",
+      "Fix your CV, see your pay range, match it to a job, prepare for the interview. Free. We don't store your CV.",
     siteName: "Cvlinter",
     type: "website",
   },

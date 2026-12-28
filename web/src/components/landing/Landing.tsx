@@ -47,8 +47,8 @@ export function Landing({
           don&apos;t store your CV.
         </p>
         <p className="mt-2 text-sm text-ink-faint">
-          See what software reads, what to fix, and what you could earn. Free
-          and open source (MIT).{" "}
+          See what software reads, what to fix, what you could earn, and what a
+          job will ask you. Free and open source (MIT).{" "}
           <Link href="/privacy#register" className={inlineAction}>
             who sees your CV
           </Link>

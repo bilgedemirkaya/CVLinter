@@ -1,0 +1,267 @@
+{
+  "jd_text": "Senior Backend Engineer, Payments\nLedgerline · Berlin, hybrid (2 days in the office)\n€85,000 to €105,000 a year\n\nLedgerline runs card payments for 4,000 online shops. We're hiring a senior\nbackend engineer for the team that moves money: authorisations, refunds\nand payouts.\n\nWhat you'll do\n- Design and run Python services that process payment events from Kafka\n- Own PostgreSQL schemas and query performance for our busiest tables\n- Run services on Kubernetes in AWS, and share the on-call rotation\n- Work with product to shape new payment features from the first sketch\n\nWhat we're looking for\n- 5+ years building backend services in production\n- Strong Python, and solid PostgreSQL\n- Experience with event-driven systems (Kafka or similar)\n- Kubernetes in production\n- You explain technical trade-offs clearly to non-engineers\n\nNice to have\n- Payment systems or PCI DSS experience\n- Go\n",
+  "match": {
+    "asks": [
+      {
+        "ask": "Python backend services that process payment events",
+        "required": true,
+        "status": "listed",
+        "lines": [
+          {
+            "index": 8,
+            "kind": "skill",
+            "where": "skills",
+            "text": "Python"
+          }
+        ],
+        "similar": null,
+        "note": "Python appears only in skills list, not in any job.",
+        "next_step": "Move one service you own at Nova Analytics to Python, or lead a Python component in your current team."
+      },
+      {
+        "ask": "Event-driven systems like Kafka",
+        "required": true,
+        "status": "missing",
+        "lines": [],
+        "similar": null,
+        "note": "No work line shows event streams or message queues.",
+        "next_step": "Take on event-stream work in your current team, or build a small Kafka consumer service for an open dataset."
+      },
+      {
+        "ask": "PostgreSQL schemas and query performance",
+        "required": true,
+        "status": "have",
+        "lines": [
+          {
+            "index": 1,
+            "kind": "work",
+            "where": "Nova Analytics",
+            "text": "Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views"
+          }
+        ],
+        "similar": null,
+        "note": "Cut dashboard load time 44% using Postgres materialized views.",
+        "next_step": null
+      },
+      {
+        "ask": "Kubernetes in production",
+        "required": true,
+        "status": "missing",
+        "lines": [],
+        "similar": null,
+        "note": "Docker is listed, but no work line shows running Kubernetes.",
+        "next_step": "Pair with your platform team to move one service onto Kubernetes and own its rollout."
+      },
+      {
+        "ask": "Run services on AWS",
+        "required": true,
+        "status": "listed",
+        "lines": [
+          {
+            "index": 12,
+            "kind": "skill",
+            "where": "skills",
+            "text": "Infrastructure: AWS"
+          }
+        ],
+        "similar": null,
+        "note": "AWS is listed in skills, but no job line shows running services on it.",
+        "next_step": "Own the deployment and monitoring of one production service on AWS in your current role."
+      },
+      {
+        "ask": "Share the on-call rotation",
+        "required": true,
+        "status": "have",
+        "lines": [
+          {
+            "index": 2,
+            "kind": "work",
+            "where": "Nova Analytics",
+            "text": "Responsible for the ingestion pipeline and the weekly on-call rotation"
+          }
+        ],
+        "similar": null,
+        "note": "Ran the ingestion pipeline and weekly on-call rotation at Nova.",
+        "next_step": null
+      },
+      {
+        "ask": "Work with product to shape new features from the start",
+        "required": true,
+        "status": "have",
+        "lines": [
+          {
+            "index": 4,
+            "kind": "work",
+            "where": "Brightcart",
+            "text": "I designed the checkout A/B testing framework used by three product teams"
+          }
+        ],
+        "similar": null,
+        "note": "Designed a testing framework used by three product teams.",
+        "next_step": null
+      },
+      {
+        "ask": "Explain technical trade-offs to non-engineers",
+        "required": true,
+        "status": "have",
+        "lines": [
+          {
+            "index": 3,
+            "kind": "work",
+            "where": "Nova Analytics",
+            "text": "Built internal prototypes with Lovable so support teams could test admin flows before engineering built them"
+          }
+        ],
+        "similar": null,
+        "note": "Built prototypes for support teams, who are non-engineers.",
+        "next_step": null
+      },
+      {
+        "ask": "5+ years building backend services in production",
+        "required": true,
+        "status": "have",
+        "lines": [
+          {
+            "index": 5,
+            "kind": "work",
+            "where": "Brightcart",
+            "text": "Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
+          }
+        ],
+        "similar": null,
+        "note": "About 7.5 years total, including backend order service migration at Brightcart.",
+        "next_step": null
+      },
+      {
+        "ask": "Payment systems or PCI DSS experience",
+        "required": false,
+        "status": "missing",
+        "lines": [],
+        "similar": null,
+        "note": "No payments or PCI DSS work appears in the CV.",
+        "next_step": "Build a small payments project with a test card API, such as a checkout with refunds and webhooks."
+      },
+      {
+        "ask": "Go",
+        "required": false,
+        "status": "listed",
+        "lines": [
+          {
+            "index": 9,
+            "kind": "skill",
+            "where": "skills",
+            "text": "Go"
+          }
+        ],
+        "similar": null,
+        "note": "Go is listed in skills, but no job line uses it.",
+        "next_step": null
+      }
+    ],
+    "have": 5,
+    "listed": 3,
+    "close": 0,
+    "missing": 3,
+    "readiness": 6,
+    "posted_pay": {
+      "stated": true,
+      "low": 85000.0,
+      "high": 105000.0,
+      "currency": "EUR",
+      "period": "year"
+    },
+    "tailoring": [
+      {
+        "kind": "ask",
+        "where": "Nova Analytics",
+        "title": "Used Kafka here?",
+        "reason": "If you did, say so in this line, in your own words. If you didn't, leave it.",
+        "order": [],
+        "source": "Responsible for the ingestion pipeline and the weekly on-call rotation"
+      }
+    ],
+    "job": {
+      "country_code": "DE",
+      "city": "Berlin",
+      "us_state": null,
+      "years": 5,
+      "title": "Senior Backend Engineer, Payments",
+      "level": "senior",
+      "work_mode": "Hybrid"
+    },
+    "title_check": null,
+    "field_change": null,
+    "method_version": "jd-match/v19"
+  },
+  "questions": [
+    {
+      "kind": "dig-in",
+      "ask": "PostgreSQL schemas and query performance",
+      "question": "You moved aggregation into Postgres materialized views and cut p95 dashboard load by 44%. How did you measure that, and how often did the views refresh?",
+      "checking": "Whether the 44% result is measured properly and what part they personally handled.",
+      "line": {
+        "index": 1,
+        "kind": "work",
+        "where": "Nova Analytics",
+        "text": "Cut p95 dashboard load time 44%, from 2.7s to 1.5s, by moving aggregation into Postgres materialized views"
+      }
+    },
+    {
+      "kind": "dig-in",
+      "ask": "Share the on-call rotation",
+      "question": "You were responsible for the ingestion pipeline and the weekly on-call rotation. What was the worst page you got, and what did you change afterwards?",
+      "checking": "Real on-call experience, their own role in incidents, and the follow-up fixes they made.",
+      "line": {
+        "index": 2,
+        "kind": "work",
+        "where": "Nova Analytics",
+        "text": "Responsible for the ingestion pipeline and the weekly on-call rotation"
+      }
+    },
+    {
+      "kind": "dig-in",
+      "ask": "5+ years building backend services in production",
+      "question": "In the Rails to TypeScript order service migration, which services did you design yourself and which decisions came from the wider team?",
+      "checking": "Their personal ownership versus the team's share in the migration.",
+      "line": {
+        "index": 5,
+        "kind": "work",
+        "where": "Brightcart",
+        "text": "Migrated the legacy order service from a Rails monolith to five TypeScript services behind an API gateway, coordinating the rollout across web and mobile clients, writing migration runbooks for every stage, and pairing with support engineers through the cutover window so no customer orders were lost"
+      }
+    },
+    {
+      "kind": "dig-in",
+      "ask": "Explain technical trade-offs to non-engineers",
+      "question": "You built Lovable prototypes so support teams could test admin flows. What trade-off did you have to explain to them, and how did you put it?",
+      "checking": "Whether they can explain a real trade-off to non-technical people, with an example.",
+      "line": {
+        "index": 3,
+        "kind": "work",
+        "where": "Nova Analytics",
+        "text": "Built internal prototypes with Lovable so support teams could test admin flows before engineering built them"
+      }
+    },
+    {
+      "kind": "scenario",
+      "ask": "Event-driven systems like Kafka",
+      "question": "A refund consumer on Kafka processes the same refund twice after a restart. What would you check first?",
+      "checking": "Whether they understand duplicate delivery and making consumers safe to retry.",
+      "line": null
+    },
+    {
+      "kind": "scenario",
+      "ask": "Kubernetes in production",
+      "question": "A payments API pod keeps restarting after a deploy to production. What do you look at first, and in what order?",
+      "checking": "Their debugging order and how comfortable they are running services on Kubernetes.",
+      "line": null
+    },
+    {
+      "kind": "scenario",
+      "ask": "Payment systems or PCI DSS experience",
+      "question": "A developer wants to log full card numbers to debug a failed payout. How do you respond?",
+      "checking": "Awareness of card data handling rules and how they would push back on the change.",
+      "line": null
+    }
+  ]
+}
