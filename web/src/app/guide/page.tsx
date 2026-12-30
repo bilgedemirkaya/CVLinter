@@ -261,7 +261,9 @@ export default function GuidePage() {
         <span className="font-medium text-ink">ATS</span> (applicant tracking
         system) is what companies use to collect applications. If it reads
         something wrong, a recruiter may never see it. The score doesn&apos;t
-        judge your experience or your writing.
+        judge your experience or your writing. The report leads with how many
+        sections read cleanly (nothing in them cost a point); the 0 to 100 and
+        each section&apos;s share are under &quot;details&quot;.
       </p>
       <Table head={["Problem", "Costs", "Example"]} rows={PROBLEM_SIZES} />
       <Table head={["Section", "Weight", "Why"]} rows={SECTION_WEIGHTS} />
