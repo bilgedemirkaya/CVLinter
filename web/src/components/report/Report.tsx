@@ -119,6 +119,14 @@ export function Report({
         )}
       </header>
 
+      {!result.software_cv && (
+        <p className="mt-4 rounded-lg border border-warn/40 bg-warn/10 px-4 py-3 text-sm text-ink">
+          This doesn&apos;t look like a software engineer&apos;s CV. Cvlinter is
+          built for software roles, so the pay range, job match and some checks
+          may be off.
+        </p>
+      )}
+
       <div className="mt-4">
         <PayCheck inputs={result.pay_inputs} level={profile.level} />
       </div>

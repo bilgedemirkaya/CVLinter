@@ -109,6 +109,7 @@ export interface ParseResponse {
   // which parser read the file: Affinda, or our backup reader when
   // Affinda was unavailable
   reader: Reader;
+  software_cv: boolean;
   raw: Record<string, unknown>;
 }
 
