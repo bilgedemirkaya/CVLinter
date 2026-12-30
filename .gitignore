@@ -18,3 +18,11 @@ node_modules
 # editors and OS
 .DS_Store
 .vscode
+
+# agent debate and review notes: written locally, never published
+design-review/
+product-review/
+engineering-review/
+code-review-debate/
+launch-debate/
+direction-debate/
