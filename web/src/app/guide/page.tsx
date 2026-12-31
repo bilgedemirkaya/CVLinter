@@ -186,6 +186,13 @@ export default function GuidePage() {
         Upload your CV and you get four things. Each one is explained below,
         with the exact numbers we use.
       </p>
+      <p className="mt-3 text-sm leading-relaxed text-ink-soft">
+        <span className="font-medium text-ink">
+          Built for software engineers.
+        </span>{" "}
+        If your CV has no software title, computing degree or at least four
+        programming skills, the report says its results may be off.
+      </p>
 
       <table className="mt-6 w-full text-sm">
         <thead>

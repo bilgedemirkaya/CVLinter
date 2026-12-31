@@ -249,6 +249,9 @@ class ParseResponse(BaseModel):
     # which parser read the file: Affinda, or our own backup reader when
     # Affinda was unavailable. The read score means less on the backup.
     reader: Reader = "affinda"
+    # False when the CV reads like another field's (nursing, accounting):
+    # the report then warns that its checks and pay ranges may be off.
+    software_cv: bool = True
     raw: dict[str, Any] = {}
 
     def raw_text_has_section(self, section: str) -> bool:

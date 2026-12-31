@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 
 from app.checks.content import LineLint, known_words, lint_line
+from app.checks.field import looks_like_software_cv
 from app.checks.llm import detect_llm_content
 from app.checks.profile import PROFILE_RULES, detect_profile
 from app.checks.report import deterministic_findings
@@ -47,6 +48,7 @@ async def parse_upload(file: UploadFile) -> ParseResponse:
     raw, parser = await read_cv(content, file.filename or f"cv{extension}")
     response = map_resume(raw)
     response.reader = parser
+    response.software_cv = looks_like_software_cv(response)
     response.findings = deterministic_findings(raw, response)
     response.findings += await detect_llm_content(response)  # no-op unless CONTENT_LLM
     response.score = compute_score(response)  # parse lane only, by construction
