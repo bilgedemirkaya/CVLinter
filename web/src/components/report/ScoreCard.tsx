@@ -5,7 +5,8 @@ import Link from "next/link";
 import type { ParseScore, Reader } from "@/lib/api";
 import { inlineAction } from "@/components/ui/styles";
 
-/* The read score: one line, with the per-section bars behind "details".
+/* The read score: one plain line (how many sections software reads with
+   nothing lost), with the 0-100 and the per-section bars behind "details".
    It isn't the main event: the problems it counts are flagged on the CV
    itself. The breakdown stays one click away, so the number is never a
    black box. When our backup reader stood in for Affinda, the line says so:
@@ -34,6 +35,11 @@ function Bar({ value }: { value: number }) {
   );
 }
 
+// A section reads cleanly when nothing in it cost a point.
+function cleanSections(score: ParseScore) {
+  return score.sections.filter((s) => s.deductions.length === 0).length;
+}
+
 export function ScoreCard({
   score,
   reader,
@@ -53,16 +59,29 @@ export function ScoreCard({
     });
   }
 
+  const clean = cleanSections(score);
+  const total = score.sections.length;
+
   return (
     <section>
       <p className="text-sm text-ink-soft">
-        Read score{" "}
-        <span
-          className={`font-mono font-semibold tabular-nums ${textColor(score.overall)}`}
-        >
-          {score.overall}/100
-        </span>
-        .{" "}
+        {clean === total ? (
+          <>
+            Software reads{" "}
+            <span className="font-semibold text-good">every section</span> of
+            this CV cleanly.
+          </>
+        ) : (
+          <>
+            Software reads{" "}
+            <span
+              className={`font-mono font-semibold tabular-nums ${textColor(score.overall)}`}
+            >
+              {clean} of {total}
+            </span>{" "}
+            sections cleanly.
+          </>
+        )}{" "}
         <button
           type="button"
           aria-expanded={open}
@@ -84,6 +103,15 @@ export function ScoreCard({
 
       {open && (
         <div className="mt-3 max-w-xl space-y-2">
+          <p className="text-xs text-ink-soft">
+            Read score{" "}
+            <span
+              className={`font-mono font-semibold tabular-nums ${textColor(score.overall)}`}
+            >
+              {score.overall}/100
+            </span>
+            , by section:
+          </p>
           {score.sections.map((section) => (
             <div key={section.section}>
               <div className="flex items-center gap-3 font-mono text-xs">
